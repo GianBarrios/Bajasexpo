@@ -1,0 +1,596 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  View, Text, TextInput, TouchableOpacity, FlatList,
+  StyleSheet, Alert, Modal, ScrollView, ActivityIndicator, StatusBar,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { CampoForm, SeccionHeader } from '../components/FormField';
+import {
+  guardarEquipo, buscarEquipos, actualizarEquipo, eliminarEquipo,
+  obtenerEquipos,
+} from '../services/InventarioService';
+import { exportarInventarioExcel, filtrarEquipos } from '../services/ReporteInventarioService';
+
+// ─── Estado inicial del formulario ───────────────────────────────────────────
+
+const VACIO = {
+  activo: '', localidad: '', fecha: '', tecnico: '', ubicacion: '',
+  responsableActivo: '', empresa: '', ordenC: '', estado: '', garantia: '',
+  tipo: '', marca: '', modelo: '', serie: '', host: '', mac: '', ip: '',
+  almacenamiento: '', ram: '', arq: '', familia: '',
+  generacionSKU: '', frec: '', otros: '',
+};
+
+// ─── Tarjeta de equipo en la lista ───────────────────────────────────────────
+
+function TarjetaEquipo({ equipo, onVer, onEliminar }) {
+  return (
+    <TouchableOpacity style={styles.tarjeta} onPress={() => onVer(equipo)} activeOpacity={0.75}>
+      {/* Franja de color superior */}
+      <View style={{ height: 3, backgroundColor: '#2E7D32' }} />
+
+      <View style={{ padding: 14 }}>
+        <View style={styles.tarjetaTop}>
+          <View style={styles.badge}>
+            <Text style={styles.badgeTxt}>{equipo.activo || '—'}</Text>
+          </View>
+          {!!equipo.estado && (
+            <View style={styles.estadoBadge}>
+              <Text style={styles.estadoTxt}>{equipo.estado}</Text>
+            </View>
+          )}
+        </View>
+
+        <Text style={styles.tarjetaTitulo}>
+          {[equipo.marca, equipo.modelo].filter(Boolean).join(' ') || 'Sin descripción'}
+        </Text>
+        <Text style={styles.tarjetaSub}>
+          {[equipo.tipo, equipo.serie && `S/N: ${equipo.serie}`].filter(Boolean).join('  ·  ')}
+        </Text>
+        <Text style={styles.tarjetaMeta}>
+          {[equipo.empresa, equipo.responsableActivo].filter(Boolean).join('  ·  ')}
+        </Text>
+        {(equipo.host || equipo.ip) ? (
+          <Text style={styles.tarjetaRed}>
+            {[equipo.host && `Host: ${equipo.host}`, equipo.ip && `IP: ${equipo.ip}`].filter(Boolean).join('   ')}
+          </Text>
+        ) : null}
+
+        <View style={styles.tarjetaFoot}>
+          <Text style={styles.tarjetaFecha}>{equipo.fecha || ''}</Text>
+          <TouchableOpacity
+            onPress={() => onEliminar(equipo.id)}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: '#FFF1F1', alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={styles.eliminarIco}>🗑</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+// ─── Formulario de registro / edición ────────────────────────────────────────
+
+function FormularioEquipo({ visible, inicial, onGuardar, onCerrar }) {
+  const [datos, setDatos] = useState({ ...VACIO });
+  const set = (campo) => (valor) => setDatos(prev => ({ ...prev, [campo]: valor }));
+
+  useEffect(() => {
+    setDatos(inicial ? { ...VACIO, ...inicial } : { ...VACIO });
+  }, [inicial, visible]);
+
+  const handleGuardar = () => {
+    if (!datos.activo.trim()) {
+      Alert.alert('Campo requerido', 'El campo "Activo" es obligatorio.');
+      return;
+    }
+    onGuardar(datos);
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={onCerrar}>
+      <SafeAreaView style={styles.modalContainer} edges={['top', 'bottom']}>
+
+        {/* Header del modal */}
+        <View style={styles.modalHeader}>
+          <TouchableOpacity onPress={onCerrar} style={styles.modalCancelar}>
+            <Text style={styles.modalCancelarTxt}>✕ Cancelar</Text>
+          </TouchableOpacity>
+          <Text style={styles.modalTitulo}>
+            {inicial?.id ? 'Editar Equipo' : 'Registrar Equipo'}
+          </Text>
+          <TouchableOpacity onPress={handleGuardar} style={styles.modalGuardar}>
+            <Text style={styles.modalGuardarTxt}>Guardar</Text>
+          </TouchableOpacity>
+        </View>
+
+        <ScrollView
+          style={styles.formScroll}
+          contentContainerStyle={styles.formContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* ── IDENTIFICACIÓN ── */}
+          <SeccionHeader titulo="IDENTIFICACIÓN" icono="🏷️" />
+          <CampoForm label="Activo *"            value={datos.activo}            onChangeText={set('activo')} />
+          <CampoForm label="Localidad"           value={datos.localidad}         onChangeText={set('localidad')} />
+          <CampoForm label="Fecha"               value={datos.fecha}             onChangeText={set('fecha')}   placeholder="ej: 2025-05-20" />
+          <CampoForm label="Técnico"             value={datos.tecnico}           onChangeText={set('tecnico')} />
+          <CampoForm label="Ubicación"           value={datos.ubicacion}         onChangeText={set('ubicacion')} />
+          <CampoForm label="Responsable Activo"  value={datos.responsableActivo} onChangeText={set('responsableActivo')} />
+          <CampoForm label="Empresa"             value={datos.empresa}           onChangeText={set('empresa')} />
+          <CampoForm label="Orden C"             value={datos.ordenC}            onChangeText={set('ordenC')} />
+
+          {/* ── ESTADO ── */}
+          <SeccionHeader titulo="ESTADO" icono="📋" />
+          <CampoForm label="Estado"    value={datos.estado}   onChangeText={set('estado')}   placeholder="ej: Activo, En reparación, Baja" />
+          <CampoForm label="Garantía"  value={datos.garantia} onChangeText={set('garantia')} placeholder="ej: Hasta 2026-12-01" />
+
+          {/* ── EQUIPO ── */}
+          <SeccionHeader titulo="EQUIPO" icono="🖥️" />
+          <CampoForm label="Tipo"    value={datos.tipo}   onChangeText={set('tipo')}   placeholder="ej: Laptop, Desktop, Impresora" />
+          <CampoForm label="Marca"   value={datos.marca}  onChangeText={set('marca')}  placeholder="ej: HP, Dell, Lenovo" />
+          <CampoForm label="Modelo"  value={datos.modelo} onChangeText={set('modelo')} />
+          <CampoForm label="Serie"   value={datos.serie}  onChangeText={set('serie')} />
+
+          {/* ── RED ── */}
+          <SeccionHeader titulo="RED" icono="🌐" />
+          <CampoForm label="Host" value={datos.host} onChangeText={set('host')} />
+          <CampoForm label="MAC"  value={datos.mac}  onChangeText={set('mac')}  placeholder="ej: AA:BB:CC:DD:EE:FF" />
+          <CampoForm label="IP"   value={datos.ip}   onChangeText={set('ip')}   placeholder="ej: 192.168.1.100" keyboardType="numeric" />
+
+          {/* ── ESPECIFICACIONES ── */}
+          <SeccionHeader titulo="ESPECIFICACIONES TÉCNICAS" icono="⚙️" />
+          <CampoForm label="Almacenamiento"          value={datos.almacenamiento} onChangeText={set('almacenamiento')} placeholder="ej: 512 GB SSD" />
+          <CampoForm label="RAM"                     value={datos.ram}            onChangeText={set('ram')}            placeholder="ej: 16 GB DDR4" />
+          <CampoForm label="Arquitectura (Arq)"      value={datos.arq}            onChangeText={set('arq')}            placeholder="ej: 64-bit" />
+          <CampoForm label="Familia"                 value={datos.familia}        onChangeText={set('familia')}        placeholder="ej: Core i5" />
+          <CampoForm label="Generación / SKU / Sufijo" value={datos.generacionSKU} onChangeText={set('generacionSKU')} placeholder="ej: 12th Gen, U-series" />
+          <CampoForm label="Frecuencia (Frec)"       value={datos.frec}           onChangeText={set('frec')}           placeholder="ej: 2.40 GHz" />
+
+          {/* ── OTROS ── */}
+          <SeccionHeader titulo="OTROS" icono="📝" />
+          <CampoForm label="Observaciones" value={datos.otros} onChangeText={set('otros')} multiline lines={3} />
+
+          <View style={{ height: 40 }} />
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+// ─── Modal de Reportería ─────────────────────────────────────────────────────
+
+const FILTROS_VACIO = {
+  fechaDesde: '', fechaHasta: '',
+  tecnico: '', empresa: '', tipo: '',
+  estado: '', localidad: '', responsable: '', marca: '',
+};
+
+function ModalReporte({ visible, onCerrar }) {
+  const [filtros, setFiltros] = useState({ ...FILTROS_VACIO });
+  const [todosEquipos, setTodosEquipos] = useState([]);
+  const [generando, setGenerando] = useState(false);
+
+  const set = (campo) => (valor) => setFiltros(prev => ({ ...prev, [campo]: valor }));
+
+  useEffect(() => {
+    if (visible) obtenerEquipos().then(setTodosEquipos);
+  }, [visible]);
+
+  const equiposFiltrados = filtrarEquipos(todosEquipos, filtros);
+  const tieneFiltros = Object.values(filtros).some(v => v.trim() !== '');
+
+  const handleExportar = async () => {
+    setGenerando(true);
+    try {
+      await exportarInventarioExcel(equiposFiltrados);
+    } catch (e) {
+      Alert.alert('Error', e.message);
+    } finally {
+      setGenerando(false);
+    }
+  };
+
+  const handleLimpiar = () => setFiltros({ ...FILTROS_VACIO });
+
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={onCerrar}>
+      <SafeAreaView style={styles.modalContainer} edges={['top', 'bottom']}>
+
+        {/* Header */}
+        <View style={styles.modalHeader}>
+          <TouchableOpacity onPress={onCerrar} style={styles.modalCancelar}>
+            <Text style={styles.modalCancelarTxt}>✕ Cerrar</Text>
+          </TouchableOpacity>
+          <Text style={styles.modalTitulo}>📊 Reportería</Text>
+          <TouchableOpacity onPress={handleLimpiar} style={styles.modalLimpiar}>
+            <Text style={styles.modalLimpiarTxt}>Limpiar</Text>
+          </TouchableOpacity>
+        </View>
+
+        <ScrollView
+          style={styles.formScroll}
+          contentContainerStyle={styles.formContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* ── Resultado en tiempo real ── */}
+          <View style={styles.contadorReporte}>
+            <Text style={styles.contadorReporteNum}>{equiposFiltrados.length}</Text>
+            <Text style={styles.contadorReporteLbl}>
+              equipo{equiposFiltrados.length !== 1 ? 's' : ''} coinciden con los filtros
+            </Text>
+          </View>
+
+          {/* ── Rango de fechas ── */}
+          <SeccionHeader titulo="RANGO DE FECHAS" icono="📅" />
+          <View style={styles.rowDoble}>
+            <View style={styles.mitad}>
+              <CampoForm
+                label="Desde (YYYY-MM-DD)"
+                value={filtros.fechaDesde}
+                onChangeText={set('fechaDesde')}
+                placeholder="2025-01-01"
+              />
+            </View>
+            <View style={{ width: 10 }} />
+            <View style={styles.mitad}>
+              <CampoForm
+                label="Hasta (YYYY-MM-DD)"
+                value={filtros.fechaHasta}
+                onChangeText={set('fechaHasta')}
+                placeholder="2025-12-31"
+              />
+            </View>
+          </View>
+
+          {/* ── Filtros de texto ── */}
+          <SeccionHeader titulo="FILTRAR POR" icono="🔽" />
+          <CampoForm label="Técnico"           value={filtros.tecnico}     onChangeText={set('tecnico')}     placeholder="Nombre del técnico" />
+          <CampoForm label="Empresa"           value={filtros.empresa}     onChangeText={set('empresa')}     placeholder="Nombre de empresa" />
+          <CampoForm label="Localidad"         value={filtros.localidad}   onChangeText={set('localidad')}   placeholder="Ciudad o localidad" />
+          <CampoForm label="Responsable Activo" value={filtros.responsable} onChangeText={set('responsable')} placeholder="Nombre del responsable" />
+          <CampoForm label="Tipo de Equipo"    value={filtros.tipo}        onChangeText={set('tipo')}        placeholder="ej: Laptop, Desktop" />
+          <CampoForm label="Marca"             value={filtros.marca}       onChangeText={set('marca')}       placeholder="ej: HP, Dell, Lenovo" />
+          <CampoForm label="Estado"            value={filtros.estado}      onChangeText={set('estado')}      placeholder="ej: Activo, Baja" />
+
+          {/* ── Nota ── */}
+          {!tieneFiltros && (
+            <View style={styles.notaWrap}>
+              <Text style={styles.notaTxt}>
+                💡 Sin filtros se exportarán <Text style={{ fontWeight: 'bold' }}>todos</Text> los equipos registrados.
+              </Text>
+            </View>
+          )}
+
+          <View style={{ height: 20 }} />
+
+          {/* ── Botón exportar ── */}
+          <TouchableOpacity
+            style={[styles.btnExportar, (generando || equiposFiltrados.length === 0) && styles.btnExportarDis]}
+            onPress={handleExportar}
+            disabled={generando || equiposFiltrados.length === 0}
+          >
+            {generando ? (
+              <View style={styles.btnRow}>
+                <ActivityIndicator color="#fff" size="small" />
+                <Text style={[styles.btnExportarTxt, { marginLeft: 8 }]}>Generando Excel...</Text>
+              </View>
+            ) : (
+              <Text style={styles.btnExportarTxt}>
+                📥  Descargar Excel ({equiposFiltrados.length} equipos)
+              </Text>
+            )}
+          </TouchableOpacity>
+
+          <View style={{ height: 40 }} />
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+// ─── Pantalla principal ───────────────────────────────────────────────────────
+
+export default function InventarioScreen({ onMenuPress }) {
+  const [equipos, setEquipos] = useState([]);
+  const [query, setQuery] = useState('');
+  const [cargando, setCargando] = useState(true);
+  const [modalForm, setModalForm] = useState(false);
+  const [equipoEditar, setEquipoEditar] = useState(null);
+  const [modalReporte, setModalReporte] = useState(false);
+
+  const cargar = useCallback(async (q) => {
+    setCargando(true);
+    const lista = await buscarEquipos(q);
+    setEquipos(lista);
+    setCargando(false);
+  }, []);
+
+  useEffect(() => { cargar(''); }, [cargar]);
+
+  const handleBuscar = (txt) => {
+    setQuery(txt);
+    cargar(txt);
+  };
+
+  const handleGuardar = async (datos) => {
+    try {
+      if (datos.id) {
+        await actualizarEquipo(datos);
+      } else {
+        await guardarEquipo(datos);
+      }
+      setModalForm(false);
+      setEquipoEditar(null);
+      cargar(query);
+    } catch (e) {
+      Alert.alert('Error', `No se pudo guardar: ${e.message}`);
+    }
+  };
+
+  const handleEliminar = (id) => {
+    Alert.alert(
+      'Eliminar equipo',
+      '¿Estás seguro? Esta acción no se puede deshacer.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar', style: 'destructive',
+          onPress: async () => { await eliminarEquipo(id); cargar(query); },
+        },
+      ]
+    );
+  };
+
+  const handleVer = (equipo) => {
+    setEquipoEditar(equipo);
+    setModalForm(true);
+  };
+
+  const handleNuevo = () => {
+    setEquipoEditar(null);
+    setModalForm(true);
+  };
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      <StatusBar barStyle="light-content" backgroundColor="#0d2818" />
+
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={onMenuPress} style={styles.menuBtn}>
+          <Text style={styles.menuIco}>☰</Text>
+        </TouchableOpacity>
+        <Text style={styles.headerTitulo}>Inventario</Text>
+        <View style={styles.headerBtns}>
+          <TouchableOpacity onPress={() => setModalReporte(true)} style={styles.reporteBtn}>
+            <Text style={styles.reporteBtnTxt}>📊</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={handleNuevo} style={styles.nuevoBtn}>
+            <Text style={styles.nuevoBtnTxt}>＋ Nuevo</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Buscador */}
+      <View style={styles.buscadorWrap}>
+        <Text style={styles.buscadorIco}>🔍</Text>
+        <TextInput
+          style={styles.buscador}
+          placeholder="Buscar por activo, marca, serie, IP..."
+          placeholderTextColor="#B0BAC0"
+          value={query}
+          onChangeText={handleBuscar}
+        />
+        {query.length > 0 && (
+          <TouchableOpacity onPress={() => handleBuscar('')} hitSlop={{ top:8, bottom:8, left:8, right:8 }}>
+            <Text style={styles.clearTxt}>✕</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {/* Contador */}
+      <View style={styles.contadorWrap}>
+        <Text style={styles.contadorTxt}>
+          {cargando
+            ? 'Cargando...'
+            : `${equipos.length} equipo${equipos.length !== 1 ? 's' : ''} registrado${equipos.length !== 1 ? 's' : ''}`}
+        </Text>
+      </View>
+
+      {/* Contenido */}
+      {cargando ? (
+        <ActivityIndicator color="#2E7D32" size="large" style={{ marginTop: 40 }} />
+      ) : equipos.length === 0 ? (
+        <View style={styles.vacio}>
+          <Text style={styles.vacioIco}>🖥️</Text>
+          <Text style={styles.vacioTxt}>
+            {query ? 'Sin resultados para esa búsqueda' : 'No hay equipos registrados aún'}
+          </Text>
+          {!query && (
+            <TouchableOpacity style={styles.vacioBtnNuevo} onPress={handleNuevo}>
+              <Text style={styles.vacioBtnTxt}>＋ Registrar primer equipo</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      ) : (
+        <FlatList
+          data={equipos}
+          keyExtractor={(e) => String(e.id)}
+          renderItem={({ item }) => (
+            <TarjetaEquipo
+              equipo={item}
+              onVer={handleVer}
+              onEliminar={handleEliminar}
+            />
+          )}
+          contentContainerStyle={styles.lista}
+          showsVerticalScrollIndicator={false}
+        />
+      )}
+
+      {/* Formulario modal */}
+      <FormularioEquipo
+        visible={modalForm}
+        inicial={equipoEditar}
+        onGuardar={handleGuardar}
+        onCerrar={() => { setModalForm(false); setEquipoEditar(null); }}
+      />
+
+      {/* Modal de reportería */}
+      <ModalReporte
+        visible={modalReporte}
+        onCerrar={() => setModalReporte(false)}
+      />
+    </SafeAreaView>
+  );
+}
+
+// ─── Estilos ──────────────────────────────────────────────────────────────────
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#F0F4F0' },
+
+  // Header
+  header: {
+    backgroundColor: '#0d2818',
+    flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14, paddingVertical: 12,
+  },
+  menuBtn: { },
+  menuIco: {
+    color: '#fff', fontSize: 18,
+    width: 34, height: 34, borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    textAlign: 'center', lineHeight: 34,
+    overflow: 'hidden',
+  },
+  headerTitulo: {
+    color: '#fff', fontSize: 17, fontWeight: 'bold',
+    flex: 1, textAlign: 'center', letterSpacing: 0.5,
+  },
+  headerBtns: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  reporteBtn: {
+    width: 34, height: 34, borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  reporteBtnTxt: { fontSize: 17 },
+  nuevoBtn: {
+    backgroundColor: '#4CAF50', borderRadius: 10,
+    paddingHorizontal: 12, paddingVertical: 6,
+  },
+  nuevoBtnTxt: { color: '#fff', fontSize: 13, fontWeight: 'bold' },
+
+  // Buscador
+  buscadorWrap: {
+    flexDirection: 'row', alignItems: 'center',
+    backgroundColor: '#fff', margin: 12, borderRadius: 14,
+    borderWidth: 1, borderColor: '#E8EEE8', paddingHorizontal: 12,
+    elevation: 2, shadowColor: '#000',
+    shadowOpacity: 0.06, shadowOffset: { width: 0, height: 1 }, shadowRadius: 4,
+  },
+  buscadorIco: { fontSize: 16, marginRight: 8, opacity: 0.5 },
+  buscador: { flex: 1, paddingVertical: 11, fontSize: 14, color: '#1a2a1a' },
+  clearTxt: { color: '#B0B8B0', fontSize: 15, paddingLeft: 8 },
+
+  // Contador
+  contadorWrap: { paddingHorizontal: 16, marginBottom: 4 },
+  contadorTxt: { fontSize: 12, color: '#6B7B6B', fontWeight: '500' },
+
+  // Lista
+  lista: { paddingHorizontal: 12, paddingBottom: 30 },
+
+  // Tarjeta
+  tarjeta: {
+    backgroundColor: '#fff', borderRadius: 16,
+    overflow: 'hidden', marginBottom: 10,
+    elevation: 2, shadowColor: '#000',
+    shadowOpacity: 0.07, shadowOffset: { width: 0, height: 1 }, shadowRadius: 4,
+  },
+  tarjetaTop: { flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 8 },
+  badge: {
+    backgroundColor: '#E8F5E9', borderRadius: 8,
+    paddingHorizontal: 10, paddingVertical: 4,
+    borderWidth: 1, borderColor: '#C8E6C9',
+  },
+  badgeTxt: { color: '#1B5E20', fontSize: 12, fontWeight: 'bold' },
+  estadoBadge: {
+    backgroundColor: '#F5F5F5', borderRadius: 20,
+    paddingHorizontal: 8, paddingVertical: 3,
+    borderWidth: 1, borderColor: '#E0E0E0',
+  },
+  estadoTxt: { color: '#5a6a5a', fontSize: 10.5, fontWeight: '600' },
+  tarjetaTitulo: { fontSize: 15, fontWeight: 'bold', color: '#1a2a1a', marginBottom: 3 },
+  tarjetaSub: { fontSize: 12.5, color: '#5a6a5a', marginBottom: 2 },
+  tarjetaMeta: { fontSize: 12, color: '#8A9A8A', marginBottom: 2 },
+  tarjetaRed: { fontSize: 11, color: '#2E7D32', marginBottom: 4 },
+  tarjetaFoot: {
+    flexDirection: 'row', justifyContent: 'space-between',
+    alignItems: 'center', marginTop: 8, paddingTop: 8,
+    borderTopWidth: 1, borderTopColor: '#F0F4F0',
+  },
+  tarjetaFecha: { fontSize: 11, color: '#AAB8AA' },
+  eliminarIco: { fontSize: 18 },
+
+  // Estado vacío
+  vacio: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
+  vacioIco: { fontSize: 52, marginBottom: 16 },
+  vacioTxt: { fontSize: 15, color: '#7A8A7A', textAlign: 'center', marginBottom: 28, lineHeight: 22 },
+  vacioBtnNuevo: {
+    backgroundColor: '#1B5E20', borderRadius: 14,
+    paddingHorizontal: 28, paddingVertical: 13,
+    elevation: 3, shadowColor: '#1B5E20',
+    shadowOpacity: 0.4, shadowOffset: { width: 0, height: 3 }, shadowRadius: 8,
+  },
+  vacioBtnTxt: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
+
+  // Modal formulario y reporte (compartidos)
+  modalContainer: { flex: 1, backgroundColor: '#F0F4F0' },
+  modalHeader: {
+    backgroundColor: '#0d2818', flexDirection: 'row',
+    alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 12, paddingVertical: 12,
+  },
+  modalCancelar: { padding: 4 },
+  modalCancelarTxt: { color: 'rgba(255,255,255,0.7)', fontSize: 13 },
+  modalTitulo: { color: '#fff', fontSize: 15, fontWeight: 'bold', flex: 1, textAlign: 'center' },
+  modalGuardar: {
+    backgroundColor: '#4CAF50', borderRadius: 10,
+    paddingHorizontal: 14, paddingVertical: 7,
+  },
+  modalGuardarTxt: { color: '#fff', fontSize: 13, fontWeight: 'bold' },
+  modalLimpiar: { padding: 4 },
+  modalLimpiarTxt: { color: 'rgba(255,255,255,0.8)', fontSize: 13 },
+  formScroll: { flex: 1 },
+  formContent: { padding: 16 },
+
+  // Reportería
+  rowDoble: { flexDirection: 'row' },
+  mitad: { flex: 1 },
+  contadorReporte: {
+    backgroundColor: '#E8F5E9', borderRadius: 16,
+    padding: 18, alignItems: 'center', marginBottom: 10,
+    borderWidth: 1, borderColor: '#A5D6A7',
+  },
+  contadorReporteNum: { fontSize: 44, fontWeight: 'bold', color: '#1B5E20' },
+  contadorReporteLbl: { fontSize: 13, color: '#2E7D32', marginTop: 2 },
+  notaWrap: {
+    backgroundColor: '#FFFDE7', borderRadius: 12,
+    padding: 12, marginTop: 8, borderWidth: 1, borderColor: '#FFE082',
+  },
+  notaTxt: { fontSize: 13, color: '#6D4C41', lineHeight: 19 },
+  btnExportar: {
+    backgroundColor: '#1B5E20', borderRadius: 14,
+    paddingVertical: 16, alignItems: 'center',
+    elevation: 4, shadowColor: '#1B5E20',
+    shadowOpacity: 0.45, shadowOffset: { width: 0, height: 4 }, shadowRadius: 10,
+  },
+  btnExportarDis: { backgroundColor: '#A0A0A0', elevation: 0, shadowOpacity: 0 },
+  btnExportarTxt: { color: '#fff', fontSize: 16, fontWeight: 'bold', letterSpacing: 0.5 },
+  btnRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+});

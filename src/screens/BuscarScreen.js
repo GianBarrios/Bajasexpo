@@ -1,0 +1,835 @@
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import {
+  View, Text, TextInput, TouchableOpacity, StyleSheet,
+  FlatList, Modal, Alert, ActivityIndicator, Image, ScrollView, StatusBar,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  obtenerRegistros, buscarRegistros,
+  eliminarRegistro, existeArchivo,
+  actualizarEstadoBaja,
+} from '../services/StorageService';
+import { compartirArchivo } from '../services/ExcelService';
+import { compartirPDF } from '../services/PdfService';
+
+// ─── Utilidades ───────────────────────────────────────────────────────────────
+
+function formatFecha(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+}
+
+function val(v) {
+  return v && v.toString().trim() ? v.toString().trim() : '—';
+}
+
+// ─── Configuración de estados ─────────────────────────────────────────────────
+
+const ESTADOS = ['Pendiente de firmar', 'Firmadas', 'Entregadas a AF', 'De baja'];
+
+const ESTADO_CFG = {
+  'Pendiente de firmar': { bg:'#FFF8E1', txt:'#F57F17', dot:'#F9A825', border:'#FFE082' },
+  'Firmadas':            { bg:'#E3F2FD', txt:'#1565C0', dot:'#1E88E5', border:'#90CAF9' },
+  'Entregadas a AF':     { bg:'#E8F5E9', txt:'#2E7D32', dot:'#43A047', border:'#A5D6A7' },
+  'De baja':             { bg:'#FCE4EC', txt:'#880E4F', dot:'#E91E63', border:'#F48FB1' },
+};
+
+function BadgeEstado({ estado, size = 'sm' }) {
+  const cfg = ESTADO_CFG[estado] || { bg:'#F5F5F5', txt:'#616161', dot:'#9E9E9E', border:'#E0E0E0' };
+  const pad = size === 'lg' ? { paddingHorizontal: 12, paddingVertical: 6 } : { paddingHorizontal: 8, paddingVertical: 4 };
+  return (
+    <View style={[styles.badge, { backgroundColor: cfg.bg, borderColor: cfg.border }, pad]}>
+      <View style={[styles.badgeDot, { backgroundColor: cfg.dot }]} />
+      <Text style={[styles.badgeTxt, { color: cfg.txt }, size === 'lg' && { fontSize: 12 }]}>
+        {estado}
+      </Text>
+    </View>
+  );
+}
+
+// ─── Tarjeta de registro ──────────────────────────────────────────────────────
+
+function TarjetaRegistro({ item, onPress }) {
+  const d      = item.diagnostico || {};
+  const b      = item.bajas       || {};
+  const estado = b.estado || 'Pendiente de firmar';
+
+  const tieneArchivos = item.archivos?.xlsx || item.archivos?.pdf;
+  const tieneFortos   = item.fotos?.foto1 || item.fotos?.foto2;
+
+  return (
+    <TouchableOpacity style={styles.tarjeta} onPress={() => onPress(item)} activeOpacity={0.75}>
+      {/* Franja superior de color */}
+      <View style={[styles.tarjetaStripe, { backgroundColor: ESTADO_CFG[estado]?.dot || '#9E9E9E' }]} />
+
+      <View style={styles.tarjetaBody}>
+        {/* Fila: código + estado */}
+        <View style={styles.tarjetaTop}>
+          <View style={styles.codigoBadge}>
+            <Text style={styles.codigoTxt}>{val(d.codigoActivo)}</Text>
+          </View>
+          <BadgeEstado estado={estado} />
+        </View>
+
+        {/* Nombre */}
+        <Text style={styles.tarjetaNombre} numberOfLines={1}>{val(d.nombre)}</Text>
+
+        {/* Empresa · equipo */}
+        <Text style={styles.tarjetaSub} numberOfLines={1}>
+          {[d.empresa, d.equipo].filter(v => v?.trim()).join('  ·  ') || '—'}
+        </Text>
+
+        {/* Marca / modelo */}
+        {d.marcaModelo?.trim() ? (
+          <Text style={styles.tarjetaMeta} numberOfLines={1}>{d.marcaModelo}</Text>
+        ) : null}
+
+        {/* Footer */}
+        <View style={styles.tarjetaFoot}>
+          <Text style={styles.tarjetaFecha}>{formatFecha(item.fechaCreacion)}</Text>
+          <View style={styles.tarjetaPills}>
+            {tieneFortos   && <View style={styles.pill}><Text style={styles.pillTxt}>📷 Fotos</Text></View>}
+            {tieneArchivos && <View style={[styles.pill, styles.pillArchivo]}><Text style={styles.pillTxt}>📎 Archivos</Text></View>}
+          </View>
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+// ─── Modal de detalle ─────────────────────────────────────────────────────────
+
+function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado }) {
+  const [compartiendo,    setCompartiendo]    = useState(false);
+  const [estadoActual,    setEstadoActual]    = useState('');
+  const [guardandoEstado, setGuardandoEstado] = useState(false);
+
+  useEffect(() => {
+    if (registro) setEstadoActual(registro.bajas?.estado || 'Pendiente de firmar');
+  }, [registro]);
+
+  if (!registro) return null;
+  const d = registro.diagnostico || {};
+  const b = registro.bajas       || {};
+
+  const handleCambiarEstado = async (nuevoEstado) => {
+    if (nuevoEstado === estadoActual) return;
+    setGuardandoEstado(true);
+    try {
+      await actualizarEstadoBaja(registro.id, nuevoEstado);
+      setEstadoActual(nuevoEstado);
+      onActualizado(registro.id, nuevoEstado);
+    } catch (e) {
+      Alert.alert('Error', `No se pudo actualizar: ${e.message}`);
+    } finally {
+      setGuardandoEstado(false);
+    }
+  };
+
+  const handleCompartir = async (tipo) => {
+    setCompartiendo(true);
+    try {
+      const path  = tipo === 'xlsx' ? registro.archivos?.xlsx : registro.archivos?.pdf;
+      const existe = await existeArchivo(path);
+      if (!existe) {
+        Alert.alert('Archivo no disponible', 'El archivo ya no se encuentra en el dispositivo. Vuelve a generar el reporte desde el formulario.');
+        return;
+      }
+      if (tipo === 'xlsx') await compartirArchivo(path);
+      else                 await compartirPDF(path);
+    } catch (e) {
+      Alert.alert('Error', e.message);
+    } finally {
+      setCompartiendo(false);
+    }
+  };
+
+  const handleEliminar = () => {
+    Alert.alert(
+      'Eliminar registro',
+      `¿Eliminar "${val(d.codigoActivo)}"? Esta acción no se puede deshacer.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar', style: 'destructive',
+          onPress: async () => {
+            await eliminarRegistro(registro.id);
+            onEliminado(registro.id);
+            onClose();
+          },
+        },
+      ],
+    );
+  };
+
+  function Fila({ label, valor }) {
+    return (
+      <View style={styles.detalleRow}>
+        <Text style={styles.detalleLabel}>{label}</Text>
+        <Text style={styles.detalleValor}>{val(valor)}</Text>
+      </View>
+    );
+  }
+
+  function Seccion({ titulo, children }) {
+    return (
+      <View style={styles.detalleSeccion}>
+        <View style={styles.detalleSeccionHeader}>
+          <View style={styles.detalleSeccionDot} />
+          <Text style={styles.detalleSeccionTitulo}>{titulo}</Text>
+        </View>
+        {children}
+      </View>
+    );
+  }
+
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView style={styles.detalleContainer} edges={['top', 'bottom']}>
+        <StatusBar barStyle="light-content" backgroundColor="#0d2818" />
+
+        {/* Header */}
+        <View style={styles.detalleHeader}>
+          <TouchableOpacity onPress={onClose} style={styles.detalleBtnBack} hitSlop={{ top:8, bottom:8, left:8, right:8 }}>
+            <View style={styles.detalleBtnBackInner}>
+              <Text style={styles.detalleBtnBackTxt}>←</Text>
+            </View>
+          </TouchableOpacity>
+          <View style={styles.detalleTituloWrap}>
+            <Text style={styles.detalleTitulo} numberOfLines={1}>{val(d.codigoActivo)}</Text>
+            <Text style={styles.detalleSubtitulo} numberOfLines={1}>{val(d.nombre)}</Text>
+          </View>
+          <TouchableOpacity onPress={handleEliminar} style={styles.detalleBtnDelete} hitSlop={{ top:8, bottom:8, left:8, right:8 }}>
+            <View style={styles.detalleBtnDeleteInner}>
+              <Text style={styles.detalleBtnDeleteTxt}>🗑</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* Selector de estado */}
+        <View style={styles.estadoPanel}>
+          <Text style={styles.estadoPanelLabel}>Estado del expediente</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.estadoPanelScroll}>
+            {ESTADOS.map((op) => {
+              const activo = estadoActual === op;
+              const cfg    = ESTADO_CFG[op] || {};
+              return (
+                <TouchableOpacity
+                  key={op}
+                  style={[
+                    styles.estadoOpBtn,
+                    { borderColor: activo ? cfg.dot : '#E0E0E0' },
+                    activo && { backgroundColor: cfg.bg },
+                  ]}
+                  onPress={() => handleCambiarEstado(op)}
+                  disabled={guardandoEstado}
+                >
+                  <View style={[styles.estadoOpDot, { backgroundColor: activo ? cfg.dot : '#D0D0D0' }]} />
+                  <Text style={[styles.estadoOpTxt, activo && { color: cfg.txt, fontWeight: '700' }]}>{op}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+          {guardandoEstado && <ActivityIndicator size="small" color="#2E7D32" style={{ position:'absolute', right:16, top:32 }} />}
+        </View>
+
+        <ScrollView contentContainerStyle={styles.detalleScroll} showsVerticalScrollIndicator={false}>
+
+          {/* Badge estado + fecha */}
+          <View style={styles.detalleTopInfo}>
+            <BadgeEstado estado={estadoActual} size="lg" />
+            <Text style={styles.detalleFecha}>Guardado el {formatFecha(registro.fechaCreacion)}</Text>
+          </View>
+
+          {/* Datos del usuario */}
+          <Seccion titulo="Datos del usuario">
+            <Fila label="Nombre"  valor={d.nombre} />
+            <Fila label="Código"  valor={d.codigo} />
+            <Fila label="Empresa" valor={d.empresa} />
+            <Fila label="Puesto"  valor={d.puesto} />
+            <Fila label="Área"    valor={d.area} />
+          </Seccion>
+
+          {/* Equipo */}
+          <Seccion titulo="Descripción del equipo">
+            <Fila label="Código Activo"  valor={d.codigoActivo} />
+            <Fila label="Equipo"         valor={d.equipo} />
+            <Fila label="Marca / Modelo" valor={d.marcaModelo} />
+            <Fila label="S.O."           valor={d.sistemaOperativo} />
+            <Fila label="Procesador"     valor={d.procesador} />
+            <Fila label="Memoria RAM"    valor={d.memoriaRam} />
+            <Fila label="Disco Usado"    valor={d.discoUsado} />
+            <Fila label="Disco Libre"    valor={d.discoLibre} />
+          </Seccion>
+
+          {/* Diagnóstico */}
+          {(d.descripcionFalla || d.causaFalla || d.solucion) ? (
+            <Seccion titulo="Diagnóstico técnico">
+              {d.descripcionFalla ? (
+                <View style={styles.bloqueTexto}>
+                  <Text style={styles.bloqueTxtLabel}>Descripción de la falla</Text>
+                  <Text style={styles.bloqueTxt}>{d.descripcionFalla}</Text>
+                </View>
+              ) : null}
+              {d.causaFalla ? (
+                <View style={styles.bloqueTexto}>
+                  <Text style={styles.bloqueTxtLabel}>Causa de la falla</Text>
+                  <Text style={styles.bloqueTxt}>{d.causaFalla}</Text>
+                </View>
+              ) : null}
+              {d.solucion ? (
+                <View style={styles.bloqueTexto}>
+                  <Text style={styles.bloqueTxtLabel}>Solución</Text>
+                  <Text style={styles.bloqueTxt}>{d.solucion}</Text>
+                </View>
+              ) : null}
+            </Seccion>
+          ) : null}
+
+          {/* Baja */}
+          <Seccion titulo="Baja de activo">
+            <Fila label="N° Compañía"   valor={b.numCompania} />
+            <Fila label="Fecha de baja" valor={b.fechaBaja} />
+            <Fila label="Procede cobro" valor={b.procedeSI ? 'SÍ' : b.procedeNO ? 'NO' : '—'} />
+            {b.procedeSI ? <Fila label="Colaborador" valor={b.colaboradorCobrar} /> : null}
+          </Seccion>
+
+          {/* Fotos */}
+          {(registro.fotos?.foto1?.uri || registro.fotos?.foto2?.uri) ? (
+            <Seccion titulo="Fotografías">
+              <View style={styles.fotosRow}>
+                {registro.fotos?.foto1?.uri && (
+                  <Image source={{ uri: registro.fotos.foto1.uri }} style={styles.fotoMini} resizeMode="cover" />
+                )}
+                {registro.fotos?.foto2?.uri && (
+                  <Image source={{ uri: registro.fotos.foto2.uri }} style={styles.fotoMini} resizeMode="cover" />
+                )}
+              </View>
+            </Seccion>
+          ) : null}
+
+          {/* Compartir */}
+          <View style={styles.compartirSection}>
+            <Text style={styles.compartirTitulo}>Compartir archivos</Text>
+
+            {compartiendo && (
+              <View style={styles.compartirLoading}>
+                <ActivityIndicator color="#2E7D32" size="small" />
+                <Text style={styles.compartirLoadingTxt}>Preparando archivo...</Text>
+              </View>
+            )}
+
+            <TouchableOpacity
+              style={[styles.shareBtn, styles.shareBtnExcel, !registro.archivos?.xlsx && styles.shareBtnDis]}
+              onPress={() => handleCompartir('xlsx')}
+              disabled={compartiendo || !registro.archivos?.xlsx}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.shareIcoWrap, { backgroundColor: '#E8F5E9' }]}>
+                <Text style={styles.shareIco}>📊</Text>
+              </View>
+              <View style={styles.shareTxts}>
+                <Text style={styles.shareTitulo}>Compartir Excel</Text>
+                <Text style={styles.shareSub}>Con formato, fórmulas y fotos</Text>
+              </View>
+              <Text style={styles.shareArrow}>›</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.shareBtn, styles.shareBtnPdf, !registro.archivos?.pdf && styles.shareBtnDis]}
+              onPress={() => handleCompartir('pdf')}
+              disabled={compartiendo || !registro.archivos?.pdf}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.shareIcoWrap, { backgroundColor: '#FEE2E2' }]}>
+                <Text style={styles.shareIco}>📄</Text>
+              </View>
+              <View style={styles.shareTxts}>
+                <Text style={styles.shareTitulo}>Compartir PDF</Text>
+                <Text style={styles.shareSub}>Listo para imprimir o enviar</Text>
+              </View>
+              <Text style={styles.shareArrow}>›</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.shareBtnAmbos,
+                (!registro.archivos?.xlsx || !registro.archivos?.pdf) && styles.shareBtnDis,
+              ]}
+              onPress={async () => {
+                await handleCompartir('xlsx');
+                setTimeout(() => handleCompartir('pdf'), 1500);
+              }}
+              disabled={compartiendo || !registro.archivos?.xlsx || !registro.archivos?.pdf}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.shareBtnAmbosTxt}>📤  Compartir ambos archivos</Text>
+            </TouchableOpacity>
+          </View>
+
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+// ─── Pantalla principal ───────────────────────────────────────────────────────
+
+export default function BuscarScreen({ onMenuPress, onNuevo }) {
+  const [query,          setQuery]          = useState('');
+  const [registros,      setRegistros]      = useState([]);
+  const [cargando,       setCargando]       = useState(true);
+  const [seleccion,      setSeleccion]      = useState(null);
+  const [modalAbierto,   setModalAbierto]   = useState(false);
+  const [filtroEstado,   setFiltroEstado]   = useState('');
+  const [dropdownVisible,setDropdownVisible]= useState(false);
+
+  const cargarRegistros = useCallback(async (texto = '') => {
+    setCargando(true);
+    try {
+      const resultado = texto.trim()
+        ? await buscarRegistros(texto)
+        : await obtenerRegistros();
+      setRegistros(resultado);
+    } catch {
+      setRegistros([]);
+    } finally {
+      setCargando(false);
+    }
+  }, []);
+
+  useEffect(() => { cargarRegistros(''); }, [cargarRegistros]);
+
+  useEffect(() => {
+    const t = setTimeout(() => cargarRegistros(query), 300);
+    return () => clearTimeout(t);
+  }, [query, cargarRegistros]);
+
+  const registrosFiltrados = useMemo(() => {
+    if (!filtroEstado) return registros;
+    return registros.filter(r => (r.bajas?.estado || 'Pendiente de firmar') === filtroEstado);
+  }, [registros, filtroEstado]);
+
+  const abrirDetalle  = item => { setSeleccion(item); setModalAbierto(true); };
+  const onEliminado   = id   => setRegistros(prev => prev.filter(r => r.id !== id));
+  const onActualizado = (id, nuevoEstado) =>
+    setRegistros(prev => prev.map(r => r.id === id ? { ...r, bajas: { ...r.bajas, estado: nuevoEstado } } : r));
+  const toggleFiltro  = e => setFiltroEstado(prev => prev === e ? '' : e);
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      <StatusBar barStyle="light-content" backgroundColor="#0d2818" />
+
+      {/* ── Header ── */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={onMenuPress} style={styles.headerBtn} hitSlop={{ top:8, bottom:8, left:8, right:8 }}>
+          <View style={styles.headerBtnInner}>
+            <Text style={styles.headerBtnIco}>☰</Text>
+          </View>
+        </TouchableOpacity>
+
+        <Text style={styles.headerTitle}>Bajas</Text>
+
+        <View style={styles.headerRight}>
+          <TouchableOpacity
+            style={[styles.headerBtn2, filtroEstado && styles.headerBtn2Active]}
+            onPress={() => setDropdownVisible(v => !v)}
+          >
+            <Text style={styles.headerBtn2Txt}>{filtroEstado ? '●' : '⊟'} Filtrar</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.nuevoBtn} onPress={onNuevo}>
+            <Text style={styles.nuevoBtnTxt}>＋ Nuevo</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* ── Dropdown de filtro ── */}
+      {dropdownVisible && (
+        <View style={styles.dropdown}>
+          <TouchableOpacity
+            style={[styles.dropdownItem, !filtroEstado && styles.dropdownItemActivo]}
+            onPress={() => { setFiltroEstado(''); setDropdownVisible(false); }}
+          >
+            <View style={[styles.dropdownDot, { backgroundColor: '#9E9E9E' }]} />
+            <Text style={[styles.dropdownTxt, !filtroEstado && { color:'#1B5E20', fontWeight:'bold' }]}>Todos los estados</Text>
+            {!filtroEstado && <Text style={styles.dropdownCheck}>✓</Text>}
+          </TouchableOpacity>
+          {ESTADOS.map(estado => {
+            const activo = filtroEstado === estado;
+            const cfg    = ESTADO_CFG[estado];
+            return (
+              <TouchableOpacity
+                key={estado}
+                style={[styles.dropdownItem, activo && { backgroundColor: cfg.bg }]}
+                onPress={() => { toggleFiltro(estado); setDropdownVisible(false); }}
+              >
+                <View style={[styles.dropdownDot, { backgroundColor: cfg.dot }]} />
+                <Text style={[styles.dropdownTxt, activo && { color: cfg.txt, fontWeight: 'bold' }]}>{estado}</Text>
+                {activo && <Text style={[styles.dropdownCheck, { color: cfg.txt }]}>✓</Text>}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
+
+      {/* ── Buscador ── */}
+      <View style={styles.buscadorWrap}>
+        <Text style={styles.buscadorIco}>🔍</Text>
+        <TextInput
+          style={styles.buscador}
+          placeholder="Código activo, nombre, empresa, modelo..."
+          placeholderTextColor="#B0BAC0"
+          value={query}
+          onChangeText={setQuery}
+          returnKeyType="search"
+        />
+        {query.length > 0 && (
+          <TouchableOpacity onPress={() => setQuery('')} style={styles.clearBtn} hitSlop={{ top:8, bottom:8, left:8, right:8 }}>
+            <Text style={styles.clearTxt}>✕</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {/* ── Contador ── */}
+      <View style={styles.contadorWrap}>
+        <Text style={styles.contadorTxt}>
+          {cargando
+            ? 'Cargando...'
+            : `${registrosFiltrados.length} registro${registrosFiltrados.length !== 1 ? 's' : ''}${filtroEstado ? ` · ${filtroEstado}` : ''}`}
+        </Text>
+        {filtroEstado ? (
+          <TouchableOpacity onPress={() => setFiltroEstado('')} style={styles.clearFiltroBtn}>
+            <Text style={styles.clearFiltroTxt}>Limpiar filtro ✕</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+
+      {/* ── Lista ── */}
+      {cargando ? (
+        <View style={styles.loadingWrap}>
+          <ActivityIndicator color="#1B5E20" size="large" />
+          <Text style={styles.loadingTxt}>Cargando registros...</Text>
+        </View>
+      ) : (
+        <FlatList
+          data={registrosFiltrados}
+          keyExtractor={item => String(item.id)}
+          renderItem={({ item }) => <TarjetaRegistro item={item} onPress={abrirDetalle} />}
+          ListEmptyComponent={() => (
+            <View style={styles.vacio}>
+              <View style={styles.vacioIcoWrap}>
+                <Text style={styles.vacioIco}>{query || filtroEstado ? '🔍' : '📂'}</Text>
+              </View>
+              <Text style={styles.vacioTitulo}>
+                {query || filtroEstado ? 'Sin resultados' : 'Sin registros guardados'}
+              </Text>
+              <Text style={styles.vacioSub}>
+                {query
+                  ? `No se encontraron registros para "${query}"`
+                  : filtroEstado
+                    ? `No hay bajas en estado "${filtroEstado}"`
+                    : 'Crea un reporte de baja y guárdalo para verlo aquí.'}
+              </Text>
+              {!query && !filtroEstado && (
+                <TouchableOpacity style={styles.vacioBtnNuevo} onPress={onNuevo} activeOpacity={0.85}>
+                  <Text style={styles.vacioBtnTxt}>＋ Crear primer reporte</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+          contentContainerStyle={styles.lista}
+          showsVerticalScrollIndicator={false}
+        />
+      )}
+
+      <ModalDetalle
+        registro={seleccion}
+        visible={modalAbierto}
+        onClose={() => setModalAbierto(false)}
+        onEliminado={onEliminado}
+        onActualizado={onActualizado}
+      />
+    </SafeAreaView>
+  );
+}
+
+// ─── Estilos ──────────────────────────────────────────────────────────────────
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#F0F4F0' },
+
+  // ── Header ──
+  header: {
+    backgroundColor: '#0d2818',
+    flexDirection: 'row', alignItems: 'center',
+    paddingHorizontal: 14, paddingVertical: 12,
+    gap: 8,
+  },
+  headerBtn: { },
+  headerBtnInner: {
+    width: 34, height: 34, borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  headerBtnIco: { color: '#fff', fontSize: 18 },
+  headerTitle: {
+    flex: 1, color: '#fff', fontSize: 17, fontWeight: 'bold',
+    textAlign: 'center', letterSpacing: 0.5,
+  },
+  headerRight: { flexDirection: 'row', gap: 8 },
+  headerBtn2: {
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)',
+    borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6,
+  },
+  headerBtn2Active: { backgroundColor: '#4CAF50', borderColor: '#4CAF50' },
+  headerBtn2Txt:    { color: '#fff', fontSize: 12, fontWeight: '600' },
+  nuevoBtn: {
+    backgroundColor: '#4CAF50', borderRadius: 10,
+    paddingHorizontal: 12, paddingVertical: 6,
+  },
+  nuevoBtnTxt: { color: '#fff', fontSize: 13, fontWeight: 'bold' },
+
+  // ── Dropdown ──
+  dropdown: {
+    position: 'absolute', top: 62, right: 14, zIndex: 200,
+    backgroundColor: '#fff', borderRadius: 16,
+    elevation: 12, shadowColor: '#000',
+    shadowOpacity: 0.18, shadowOffset: { width: 0, height: 4 }, shadowRadius: 10,
+    minWidth: 220, overflow: 'hidden',
+  },
+  dropdownItem: {
+    flexDirection: 'row', alignItems: 'center',
+    paddingHorizontal: 16, paddingVertical: 13,
+    borderBottomWidth: 1, borderBottomColor: '#F5F5F5',
+  },
+  dropdownItemActivo: { backgroundColor: '#F5FAF5' },
+  dropdownDot:   { width: 8, height: 8, borderRadius: 4, marginRight: 10 },
+  dropdownTxt:   { flex: 1, fontSize: 13.5, color: '#333' },
+  dropdownCheck: { fontSize: 13, color: '#1B5E20', marginLeft: 6 },
+
+  // ── Buscador ──
+  buscadorWrap: {
+    flexDirection: 'row', alignItems: 'center',
+    backgroundColor: '#fff', margin: 12,
+    borderRadius: 14, borderWidth: 1, borderColor: '#E8EEE8',
+    paddingHorizontal: 12,
+    elevation: 2, shadowColor: '#000',
+    shadowOpacity: 0.06, shadowOffset: { width: 0, height: 1 }, shadowRadius: 4,
+  },
+  buscadorIco: { fontSize: 16, marginRight: 8, opacity: 0.5 },
+  buscador:    { flex: 1, paddingVertical: 11, fontSize: 14, color: '#1a2a1a' },
+  clearBtn:    { padding: 4 },
+  clearTxt:    { color: '#B0B8B0', fontSize: 15 },
+
+  // ── Contador ──
+  contadorWrap: {
+    flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16, marginBottom: 4,
+  },
+  contadorTxt:     { fontSize: 12, color: '#6B7B6B', fontWeight: '500' },
+  clearFiltroBtn:  { },
+  clearFiltroTxt:  { fontSize: 11, color: '#2E7D32', fontWeight: '600' },
+
+  // ── Lista ──
+  lista: { paddingHorizontal: 12, paddingBottom: 30 },
+
+  // ── Loading ──
+  loadingWrap: { alignItems: 'center', paddingTop: 60, gap: 12 },
+  loadingTxt:  { fontSize: 13, color: '#9E9E9E' },
+
+  // ── Tarjeta ──
+  tarjeta: {
+    backgroundColor: '#fff', borderRadius: 16,
+    marginBottom: 10, overflow: 'hidden',
+    elevation: 2, shadowColor: '#000',
+    shadowOpacity: 0.07, shadowOffset: { width: 0, height: 1 }, shadowRadius: 4,
+  },
+  tarjetaStripe: { height: 3 },
+  tarjetaBody:   { padding: 14 },
+  tarjetaTop:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+
+  // Badge código
+  codigoBadge: {
+    backgroundColor: '#E8F5E9', borderRadius: 8,
+    paddingHorizontal: 10, paddingVertical: 4,
+    borderWidth: 1, borderColor: '#C8E6C9',
+  },
+  codigoTxt: { color: '#1B5E20', fontSize: 12, fontWeight: 'bold' },
+
+  // Badge estado
+  badge: {
+    flexDirection: 'row', alignItems: 'center',
+    borderRadius: 20, borderWidth: 1,
+    gap: 5,
+  },
+  badgeDot: { width: 6, height: 6, borderRadius: 3 },
+  badgeTxt: { fontSize: 10.5, fontWeight: '600' },
+
+  tarjetaNombre: { fontSize: 15, fontWeight: 'bold', color: '#1a2a1a', marginBottom: 3 },
+  tarjetaSub:    { fontSize: 12.5, color: '#5a6a5a', marginBottom: 2 },
+  tarjetaMeta:   { fontSize: 12, color: '#8A9A8A', marginBottom: 6 },
+
+  tarjetaFoot: {
+    flexDirection: 'row', justifyContent: 'space-between',
+    alignItems: 'center', marginTop: 8,
+    paddingTop: 8, borderTopWidth: 1, borderTopColor: '#F0F4F0',
+  },
+  tarjetaFecha: { fontSize: 11, color: '#AAB8AA' },
+  tarjetaPills: { flexDirection: 'row', gap: 6 },
+  pill: {
+    backgroundColor: '#F5F5F5', borderRadius: 20,
+    paddingHorizontal: 8, paddingVertical: 3,
+  },
+  pillArchivo: { backgroundColor: '#E8F5E9' },
+  pillTxt:     { fontSize: 10, color: '#6B7B6B', fontWeight: '500' },
+
+  // ── Vacío ──
+  vacio:       { alignItems: 'center', paddingTop: 60, paddingHorizontal: 32 },
+  vacioIcoWrap:{
+    width: 80, height: 80, borderRadius: 24,
+    backgroundColor: '#E8F5E9',
+    alignItems: 'center', justifyContent: 'center',
+    marginBottom: 16,
+  },
+  vacioIco:    { fontSize: 40 },
+  vacioTitulo: { fontSize: 17, fontWeight: 'bold', color: '#3a4a3a', marginBottom: 8, textAlign: 'center' },
+  vacioSub:    { fontSize: 13.5, color: '#8A9A8A', textAlign: 'center', lineHeight: 20, marginBottom: 28 },
+  vacioBtnNuevo: {
+    backgroundColor: '#1B5E20', borderRadius: 14,
+    paddingHorizontal: 28, paddingVertical: 13,
+  },
+  vacioBtnTxt: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
+
+  // ── Modal detalle ──
+  detalleContainer: { flex: 1, backgroundColor: '#F0F4F0' },
+  detalleHeader: {
+    backgroundColor: '#0d2818',
+    flexDirection: 'row', alignItems: 'center',
+    paddingHorizontal: 12, paddingVertical: 12, gap: 10,
+  },
+  detalleBtnBack: {},
+  detalleBtnBackInner: {
+    width: 34, height: 34, borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  detalleBtnBackTxt: { color: '#fff', fontSize: 18, fontWeight: 'bold' },
+  detalleTituloWrap: { flex: 1 },
+  detalleTitulo:     { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+  detalleSubtitulo:  { color: 'rgba(255,255,255,0.55)', fontSize: 11, marginTop: 1 },
+  detalleBtnDelete:  {},
+  detalleBtnDeleteInner: {
+    width: 34, height: 34, borderRadius: 10,
+    backgroundColor: 'rgba(239,68,68,0.2)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  detalleBtnDeleteTxt: { fontSize: 16 },
+
+  // Selector de estado
+  estadoPanel: {
+    backgroundColor: '#fff', borderBottomWidth: 1,
+    borderBottomColor: '#E8EEE8', paddingTop: 12, paddingBottom: 12,
+  },
+  estadoPanelLabel: {
+    fontSize: 10, fontWeight: '700', color: '#8A9A8A',
+    textTransform: 'uppercase', letterSpacing: 1,
+    paddingHorizontal: 16, marginBottom: 10,
+  },
+  estadoPanelScroll:{ paddingHorizontal: 12, gap: 8, flexDirection: 'row' },
+  estadoOpBtn: {
+    flexDirection: 'row', alignItems: 'center',
+    borderWidth: 1.5, borderRadius: 20,
+    paddingHorizontal: 12, paddingVertical: 7,
+    backgroundColor: '#fff',
+    gap: 6,
+  },
+  estadoOpDot: { width: 7, height: 7, borderRadius: 4 },
+  estadoOpTxt: { fontSize: 12, color: '#777' },
+
+  // Detalle scroll
+  detalleScroll: { padding: 14, paddingBottom: 40 },
+  detalleTopInfo: {
+    flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  detalleFecha: { fontSize: 11, color: '#9E9E9E' },
+
+  // Secciones detalle
+  detalleSeccion: {
+    backgroundColor: '#fff', borderRadius: 16,
+    padding: 14, marginBottom: 10,
+    elevation: 1, shadowColor: '#000',
+    shadowOpacity: 0.05, shadowOffset: { width: 0, height: 1 }, shadowRadius: 3,
+  },
+  detalleSeccionHeader: {
+    flexDirection: 'row', alignItems: 'center',
+    marginBottom: 12, gap: 8,
+    paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#F0F4F0',
+  },
+  detalleSeccionDot: { width: 4, height: 16, borderRadius: 2, backgroundColor: '#1B5E20' },
+  detalleSeccionTitulo: { fontSize: 13, fontWeight: 'bold', color: '#1a2a1a' },
+  detalleRow: {
+    flexDirection: 'row', paddingVertical: 5,
+    borderBottomWidth: 1, borderBottomColor: '#F8FAF8',
+  },
+  detalleLabel: { width: '42%', fontSize: 12, color: '#8A9A8A', fontWeight: '500' },
+  detalleValor: { flex: 1, fontSize: 12, color: '#2a3a2a', lineHeight: 17 },
+
+  // Bloque texto
+  bloqueTexto: {
+    backgroundColor: '#F8FAF8', borderRadius: 10, padding: 10, marginBottom: 8,
+    borderLeftWidth: 3, borderLeftColor: '#A5D6A7',
+  },
+  bloqueTxtLabel: { fontSize: 10, color: '#8A9A8A', fontWeight: '700', marginBottom: 4, textTransform: 'uppercase' },
+  bloqueTxt:      { fontSize: 12.5, color: '#2a3a2a', lineHeight: 19 },
+
+  // Fotos
+  fotosRow: { flexDirection: 'row', gap: 10 },
+  fotoMini: {
+    flex: 1, height: 130, borderRadius: 12, backgroundColor: '#F0F4F0',
+  },
+
+  // Compartir
+  compartirSection: { marginTop: 4 },
+  compartirTitulo: {
+    fontSize: 13, fontWeight: 'bold', color: '#3a4a3a',
+    marginBottom: 12, textAlign: 'center',
+    textTransform: 'uppercase', letterSpacing: 0.5,
+  },
+  compartirLoading: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 8, marginBottom: 12,
+  },
+  compartirLoadingTxt: { fontSize: 13, color: '#8A9A8A' },
+  shareBtn: {
+    flexDirection: 'row', alignItems: 'center',
+    backgroundColor: '#fff', borderRadius: 14,
+    padding: 12, marginBottom: 10,
+    borderWidth: 1,
+    elevation: 1, shadowColor: '#000',
+    shadowOpacity: 0.05, shadowOffset: { width: 0, height: 1 }, shadowRadius: 3,
+    gap: 12,
+  },
+  shareBtnExcel: { borderColor: '#A5D6A7' },
+  shareBtnPdf:   { borderColor: '#FCA5A5' },
+  shareBtnDis:   { opacity: 0.4 },
+  shareIcoWrap: {
+    width: 42, height: 42, borderRadius: 12,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  shareIco:  { fontSize: 22 },
+  shareTxts: { flex: 1 },
+  shareTitulo: { fontSize: 13.5, fontWeight: 'bold', color: '#1a2a1a' },
+  shareSub:    { fontSize: 11, color: '#8A9A8A', marginTop: 1 },
+  shareArrow:  { fontSize: 22, color: '#CCC', fontWeight: '300' },
+
+  shareBtnAmbos: {
+    backgroundColor: '#1B5E20', borderRadius: 14,
+    paddingVertical: 14, paddingHorizontal: 20,
+    alignItems: 'center', marginBottom: 10,
+  },
+  shareBtnAmbosTxt: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
+});

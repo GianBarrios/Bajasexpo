@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "Bajas AF",
+    "slug": "bajas-af",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/logo.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/logo.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/logo.png",
+        "backgroundColor": "#ffffff"
+      },
+      "permissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.INTERNET",
+        "android.permission.RECORD_AUDIO"
+      ],
+      "package": "com.grupohame.bajasaf"
+    },
+    "plugins": [
+      [
+        "expo-file-system",
+        {
+          "storageAccess": "readWrite"
+        }
+      ],
+      "expo-asset",
+      "@react-native-community/datetimepicker",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "La app necesita acceso a tus fotos para adjuntarlas al reporte.",
+          "cameraPermission": "La app necesita acceso a la cámara para tomar fotos del equipo."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "93700be0-41a1-4821-9e55-25e2db6c67c6"
+      }
+    }
+  }
+}
