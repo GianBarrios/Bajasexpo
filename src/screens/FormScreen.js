@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import DiagnosticoTab from './DiagnosticoTab';
 import BajasTab from './BajasTab';
 import FotosTab from './FotosTab';
+import FirmaTab from './FirmaTab';
 import { generarReporte, compartirArchivo } from '../services/ExcelService';
 import { generarPDF, compartirPDF } from '../services/PdfService';
 import { guardarRegistro } from '../services/StorageService';
@@ -33,6 +34,7 @@ const TABS = [
   { label: '🔧 Diagnóstico', key: 'diag' },
   { label: '📋 Baja AF', key: 'baja' },
   { label: '📷 Fotos', key: 'fotos' },
+  { label: '✍️ Firma', key: 'firma' },
 ];
 
 export default function FormScreen({ onVolver, onMenuPress }) {
@@ -40,6 +42,7 @@ export default function FormScreen({ onVolver, onMenuPress }) {
   const [diagnostico, setDiagnostico] = useState({ ...diagnosticoInicial });
   const [bajas, setBajas] = useState({ ...bajasInicial });
   const [fotos, setFotos] = useState({ foto1: null, foto2: null });
+  const [firma, setFirma] = useState(null);
   const [generando, setGenerando] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [archivos, setArchivos] = useState({ xlsx: null, pdf: null });
@@ -113,11 +116,11 @@ export default function FormScreen({ onVolver, onMenuPress }) {
       // 1. Generar ambos archivos en paralelo
       const [xlsxPath, pdfPath] = await Promise.all([
         generarReporte(diagnostico, bajas, fotos),
-        generarPDF(diagnostico, bajas, fotos),
+        generarPDF(diagnostico, bajas, fotos, firma),
       ]);
 
       // 2. Guardar el registro en almacenamiento local
-      await guardarRegistro(diagnostico, bajas, fotos, { xlsx: xlsxPath, pdf: pdfPath });
+      await guardarRegistro(diagnostico, bajas, fotos, { xlsx: xlsxPath, pdf: pdfPath }, firma);
 
       // 3. Mostrar modal de éxito
       setArchivos({ xlsx: xlsxPath, pdf: pdfPath });
@@ -159,6 +162,7 @@ export default function FormScreen({ onVolver, onMenuPress }) {
         {tabActiva === 0 && <DiagnosticoTab data={diagnostico} onChange={setDiagnostico} />}
         {tabActiva === 1 && <BajasTab data={bajas} onChange={setBajas} />}
         {tabActiva === 2 && <FotosTab fotos={fotos} onChange={setFotos} />}
+        {tabActiva === 3 && <FirmaTab firma={firma} onChange={setFirma} />}
       </View>
 
       <TouchableOpacity

@@ -1,6 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import { supabase } from './SupabaseService';
 import { WEB_API_URL } from '../config';
+import { sanitizarObjeto } from '../utils/sanitizar';
 
 const FOTOS_DIR = `${FileSystem.documentDirectory}fotos_guardadas/`;
 
@@ -52,7 +53,7 @@ async function subirFotoDrive(uriLocal, fileName) {
     console.log('Foto subida a Google Drive:', driveId);
     return driveId;
   } catch (e) {
-    console.warn('No se pudo subir foto a Google Drive:', e.message);
+    console.warn(`[StorageService] No se pudo subir ${fileName} a Drive:`, e.message);
     return null;
   }
 }
@@ -72,26 +73,37 @@ function rowToRegistro(row) {
 
 // ─── API pública ─────────────────────────────────────────────────────────────
 
-export async function guardarRegistro(diagnostico, bajas, fotos, archivos) {
-  const { data: { user } } = await supabase.auth.getUser();
+export async function guardarRegistro(diagnostico, bajas, fotos, archivos, firma) {
+  // getSession() lee desde AsyncStorage sin necesidad de red, más fiable en móvil
+  const { data: { session } } = await supabase.auth.getSession();
+  const user = session?.user;
   if (!user) throw new Error('No autenticado');
+
+  // Sanitizar todos los campos de texto antes de guardar
+  diagnostico = sanitizarObjeto(diagnostico);
+  bajas       = sanitizarObjeto(bajas);
 
   // 1. Copiar fotos a ubicación permanente local (para Excel/PDF en el celular)
   const localId  = Date.now().toString();
-  const foto1Uri = await copiarFotoSegura(fotos?.foto1?.uri, localId, 1);
-  const foto2Uri = await copiarFotoSegura(fotos?.foto2?.uri, localId, 2);
+  const [foto1Uri, foto2Uri] = await Promise.all([
+    copiarFotoSegura(fotos?.foto1?.uri, localId, 1),
+    copiarFotoSegura(fotos?.foto2?.uri, localId, 2),
+  ]);
 
-  // 2. Subir fotos a Google Drive vía el servidor web (la clave OAuth nunca sale del servidor)
+  // 2. Subir fotos a Google Drive vía el servidor web en paralelo
+  //    (la clave OAuth nunca sale del servidor)
   const ts = localId;
-  const foto1DriveId = await subirFotoDrive(foto1Uri, `${ts}_foto1.jpg`);
-  const foto2DriveId = await subirFotoDrive(foto2Uri, `${ts}_foto2.jpg`);
+  const [foto1DriveId, foto2DriveId] = await Promise.all([
+    subirFotoDrive(foto1Uri, `${ts}_foto1.jpg`),
+    subirFotoDrive(foto2Uri, `${ts}_foto2.jpg`),
+  ]);
 
   const { data, error } = await supabase
     .from('registros')
     .insert({
       tecnico_id: user.id,
       diagnostico,
-      bajas,
+      bajas: { ...bajas, firma: firma || null },
       fotos: {
         // uri     → para generar Excel/PDF localmente en el celular
         // driveId → para mostrar la foto en el dashboard web
@@ -114,7 +126,7 @@ export async function guardarRegistro(diagnostico, bajas, fotos, archivos) {
     .from('profiles')
     .select('nombre')
     .eq('id', user.id)
-    .single();
+    .maybeSingle();
 
   // Sincronizar con Google Sheets (no bloquea si falla)
   const registro = rowToRegistro(data);
