@@ -72,7 +72,7 @@ export default function DrawerMenu({ open, onClose, onNavigate, screenActual, pe
           <View style={styles.headerCircle} />
 
           <Image source={require('../../assets/logo.png')} style={styles.logo} resizeMode="contain" />
-          <Text style={styles.drawerTitulo}>PAHOSA</Text>
+          <Text style={styles.drawerTitulo}>Soporte Tecnico</Text>
           <Text style={styles.drawerSub}>Gestión de Activos Fijos</Text>
 
           {/* Usuario */}

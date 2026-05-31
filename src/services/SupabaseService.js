@@ -17,11 +17,8 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON, {
   },
 });
 
-/** Login con email (o usuario@pahosa.app) y contraseña */
-export async function login(usuarioOEmail, password) {
-  const email = usuarioOEmail.includes('@')
-    ? usuarioOEmail
-    : `${usuarioOEmail}@pahosa.app`;
+/** Login con email completo y contraseña */
+export async function login(email, password) {
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) throw error;
   return data;
@@ -34,7 +31,8 @@ export async function logout() {
 
 /** Obtiene el perfil del usuario actual (nombre, rol, empresa) */
 export async function obtenerPerfil() {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { session } } = await supabase.auth.getSession();
+  const user = session?.user;
   if (!user) return null;
   const { data, error } = await supabase
     .from('profiles')

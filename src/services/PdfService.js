@@ -16,6 +16,7 @@ import { Asset } from 'expo-asset';
 
 // ─── Color ────────────────────────────────────────────────────────────────────
 const BLACK = rgb(0, 0, 0);
+const WHITE = rgb(1, 1, 1);
 
 // ─── Tamaños de fuente ────────────────────────────────────────────────────────
 const FS      = 8;   // campos normales
@@ -54,6 +55,13 @@ function chk(page, checked, x, y, font) {
   if (checked) page.drawText('X', { x, y, size: 7, font, color: BLACK });
 }
 
+/**
+ * Cubre un "0" pre-impreso del template con un rectángulo blanco.
+ */
+function cover(page, x, y, w = 10, h = 10) {
+  page.drawRectangle({ x: x - 1, y: y - 1, width: w, height: h, color: WHITE });
+}
+
 // ─── Conversión base64 → Uint8Array (para imágenes en React Native) ───────────
 
 function b64ToBytes(b64) {
@@ -83,87 +91,86 @@ function b64ToBytes(b64) {
 // Ajusta estas constantes si algún campo queda desplazado.
 
 const P1 = {
-  // DATOS DEL USUARIO
-  nombre:           { x:  85, y: 650 },
-  codigo:           { x: 490, y: 650 },
-  empresa:          { x:  85, y: 637 },
-  puesto:           { x: 380, y: 637 },
-  area:             { x: 165, y: 624 },
+  // DATOS DEL USUARIO — extraído de template_pdf.pdf (plantilla en blanco)
+  nombre:           { x: 173, y: 657 },
+  codigo:           { x: 457, y: 657 },
+  empresa:          { x: 158, y: 644 },
+  puesto:           { x: 369, y: 644 },
+  area:             { x: 307, y: 631 },
 
-  // DESCRIPCIÓN DEL EQUIPO
-  codigoActivo:     { x: 110, y: 600 },
-  procesador:       { x: 380, y: 600 },
-  equipo:           { x:  85, y: 587 },
-  memoriaRam:       { x: 380, y: 587 },
-  marcaModelo:      { x: 130, y: 574 },
-  tarjetaMadre:     { x: 380, y: 574 },
-  sistemaOperativo: { x: 145, y: 561 },
-  discoUsado:       { x: 405, y: 561 },
-  discoLibre:       { x: 498, y: 561 },
+  // DESCRIPCIÓN DEL EQUIPO — extraído de template_pdf.pdf
+  codigoActivo:     { x: 194, y: 604 },
+  procesador:       { x: 424, y: 604 },
+  equipo:           { x: 184, y: 591 },
+  memoriaRam:       { x: 424, y: 591 },
+  marcaModelo:      { x: 184, y: 578 },
+  tarjetaMadre:     { x: 424, y: 578 },
+  sistemaOperativo: { x: 209, y: 565 },
+  discoUsado:       { x: 406, y: 565 },
+  discoLibre:       { x: 476, y: 565 },
 
-  // DIAGNÓSTICO (multilínea, desde la primera línea hacia abajo)
-  descFalla:        { x:  40, y: 530, lines: 8,  lh: 11 },
-  causaFalla:       { x:  40, y: 437, lines: 5,  lh: 10 },
-  solucion:         { x:  40, y: 388, lines: 5,  lh: 10 },
-  observaciones:    { x:  40, y: 337, lines: 8,  lh: 10 },
+  // DIAGNÓSTICO — extraído de template_pdf.pdf
+  descFalla:     { x: 72, y: 525, lines: 8, lh: 13 },
+  causaFalla:    { x: 72, y: 455, lines: 5, lh: 13 },
+  solucion:      { x: 72, y: 385, lines: 5, lh: 13 },
+  observaciones: { x: 72, y: 315, lines: 8, lh: 13 },
 
-  // FIRMAS (fila "Nombre del Responsable del AF")
-  firmaResponsableNombre: { x: 220, y: 233 },
-  firmaImagen:            { x: 450, y: 218, w: 110, h: 14 },
+  // FIRMAS — extraído de template_pdf.pdf
+  firmaResponsableNombre: { x: 246, y: 235 },
+  firmaImagen:            { x: 437, y: 231, w: 90, h: 12 },
 };
 
 // ─── Coordenadas — Página 2: BAJAS ───────────────────────────────────────────
 
 const P2 = {
-  // Encabezado
-  numCompania:  { x: 130, y: 666 },
-  compania:     { x: 270, y: 666 },
+  // Encabezado — extraído de template_pdf.pdf (plantilla en blanco)
+  numCompania:  { x: 168, y: 670 },
+  compania:     { x: 356, y: 670 },
 
   // DATOS DEL ACTIVO
-  codigoActivo: { x: 175, y: 636 },
-  fechaBaja:    { x: 430, y: 636 },
-  descripcion:  { x: 125, y: 619 },
-  nombreResp:   { x: 175, y: 599 },
-  codigoResp:   { x: 450, y: 599 },
+  codigoActivo: { x: 218, y: 637 },
+  fechaBaja:    { x: 429, y: 637 },
+  descripcion:  { x: 282, y: 620 },
+  nombreResp:   { x: 160, y: 603 },
+  codigoResp:   { x: 484, y: 603 },
 
-  // POR BAJA DE ACTIVO FIJO — checkboxes
-  cbFuncionalidad: { x: 293, y: 567 },
-  cbDeterioro:     { x: 378, y: 567 },
-  cbVenta:         { x: 463, y: 567 },
-  cbRobo:          { x: 537, y: 567 },
-  cbCatastrofe:    { x: 296, y: 553 },
-  cbMalUso:        { x: 387, y: 553 },
-  cbSI:            { x: 325, y: 539 },
-  cbNO:            { x: 393, y: 539 },
+  // POR BAJA DE ACTIVO FIJO — checkboxes (extraído de template_pdf.pdf)
+  cbFuncionalidad: { x: 238, y: 569 },
+  cbDeterioro:     { x: 327, y: 569 },
+  cbVenta:         { x: 413, y: 569 },
+  cbRobo:          { x: 501, y: 569 },
+  cbCatastrofe:    { x: 236, y: 552 },
+  cbMalUso:        { x: 326, y: 552 },
+  cbSI:            { x: 236, y: 535 },
+  cbNO:            { x: 327, y: 535 },
 
-  colaborador: { x: 175, y: 522 },
-  codColab:    { x: 490, y: 522 },
+  colaborador: { x: 175, y: 518 },
+  codColab:    { x: 484, y: 518 },
 
-  // EXPLICACIÓN DEL MOTIVO (3 secciones × 3 líneas)
+  // EXPLICACIÓN DEL MOTIVO — extraído de template_pdf.pdf
   descFalla: [
-    { x: 40, y: 479 }, { x: 40, y: 466 }, { x: 40, y: 453 },
+    { x: 86, y: 479 }, { x: 86, y: 462 }, { x: 86, y: 445 },
   ],
   causaFalla: [
-    { x: 40, y: 436 }, { x: 40, y: 423 }, { x: 40, y: 410 },
+    { x: 86, y: 428 }, { x: 86, y: 411 }, { x: 86, y: 394 },
   ],
   solucion: [
-    { x: 40, y: 393 }, { x: 40, y: 380 }, { x: 40, y: 367 },
+    { x: 86, y: 377 }, { x: 86, y: 360 }, { x: 86, y: 343 },
   ],
 
-  // DOCUMENTOS QUE ACOMPAÑAN — columna Si / No por documento
-  // Orden: [xSi, xNo, y]
-  denuncia:    { xSi: 201, xNo: 219, y: 337 },
-  reclamo:     { xSi: 381, xNo: 399, y: 337 },
-  acta:        { xSi: 488, xNo: 507, y: 337 },
-  factura:     { xSi: 201, xNo: 219, y: 317 },
-  diagnostico: { xSi: 381, xNo: 399, y: 317 },
-  fotografia:  { xSi: 488, xNo: 507, y: 317 },
+  // DOCUMENTOS QUE ACOMPAÑAN — extraído de template_pdf.pdf
+  denuncia:    { xSi: 177, xNo: 197, y: 353 },
+  reclamo:     { xSi: 332, xNo: 351, y: 353 },
+  acta:        { xSi: 486, xNo: 506, y: 353 },
+  factura:     { xSi: 177, xNo: 197, y: 336 },
+  diagnostico: { xSi: 332, xNo: 351, y: 336 },
+  fotografia:  { xSi: 486, xNo: 506, y: 336 },
 };
 
 // ─── Coordenadas — Página 3: FOTOS ───────────────────────────────────────────
 
 const P3 = {
-  codigoActivo: { x: 200, y: 800 },
+  codigoActivo: { x:  60, y: 732 },
   foto1:        { x:  35, y: 500, w: 250, h: 200 },
   foto2:        { x: 310, y: 500, w: 250, h: 200 },
 };
@@ -185,6 +192,30 @@ export async function generarPDF(diagnostico, bajas, fotos, firma) {
   const fontB  = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   const pages  = pdfDoc.getPages();
   const [p1, p2, p3] = pages;
+
+  // ── Cubrir "0" pre-impresos del template ─────────────────────────────────
+  // Página 1
+  cover(p1, 305.7, 234.1);                        // fila Responsable del AF
+  // Página 2
+  cover(p2, 221.0, 637.2);                        // Código de Activo
+  cover(p2, 386.8, 669.9);                        // N° de compañía
+  cover(p2, 480.5, 603.3);                        // Código responsable
+  cover(p2, 282.9, 603.6, 20);                    // "0,00" descripción
+  cover(p2,  86.1, 428.0);                        // explicación línea 1
+  cover(p2,  86.1, 444.9);                        // explicación línea 2
+  cover(p2,  86.1, 461.8);                        // explicación línea 3
+  cover(p2,  86.1, 478.8);                        // explicación línea 4
+  // Página 3
+  cover(p3,  78.1, 732.7);                        // código activo
+
+  // ── Cubrir cuadros rojos del template ────────────────────────────────────
+  // P1: "Área donde labora"
+  p1.drawRectangle({ x: 140, y: 628, width: 432, height: 11, color: WHITE });
+  // P2: "N° de compañía"
+  p2.drawRectangle({ x: 130, y: 665, width: 80,  height: 13, color: WHITE });
+  // P2: "Fecha de baja" — cubre cuadro rojo y redibuja línea negra
+  p2.drawRectangle({ x: 350, y: 632, width: 224, height: 17, color: WHITE });
+  p2.drawLine({ start: { x: 350, y: 632 }, end: { x: 530, y: 632 }, thickness: 0.5, color: BLACK });
 
   // ── Página 1: DIAGNÓSTICO ─────────────────────────────────────────────────
 
@@ -210,7 +241,7 @@ export async function generarPDF(diagnostico, bajas, fotos, firma) {
   multi(p1, d.observaciones,    P1.observaciones.x, P1.observaciones.y, font, P1.observaciones.lines, P1.observaciones.lh);
 
   // Nombre del Responsable en la fila de firmas
-  txt(p1, d.nombre, P1.firmaResponsableNombre.x, P1.firmaResponsableNombre.y, fontB, FS_SM);
+  txt(p1, d.nombre, P1.firmaResponsableNombre.x, P1.firmaResponsableNombre.y, font, FS_SM);
 
   // Imagen de firma digital
   if (firma) {

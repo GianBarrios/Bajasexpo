@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { View, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { View, ActivityIndicator, PanResponder, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import DrawerMenu from './src/components/DrawerMenu';
@@ -11,6 +11,9 @@ import LoginScreen from './src/screens/LoginScreen';
 import CambiarPasswordScreen from './src/screens/CambiarPasswordScreen';
 import { supabase, obtenerPerfil } from './src/services/SupabaseService';
 
+const INACTIVIDAD_MS = 5 * 60 * 1000; // 5 minutos
+const ADVERTENCIA_MS = 30 * 1000;     // avisar 30 s antes
+
 export default function App() {
   const [session,      setSession]      = useState(null);
   const [perfil,       setPerfil]       = useState(null);
@@ -18,6 +21,67 @@ export default function App() {
   const [screen,       setScreen]       = useState('bajas');
   const [drawerOpen,   setDrawerOpen]   = useState(false);
   const [showForm,     setShowForm]     = useState(false);
+  const [advertencia,  setAdvertencia]  = useState(false);
+  const [segundos,     setSegundos]     = useState(30);
+
+  const timerPrincipal = useRef(null);
+  const timerAviso     = useRef(null);
+  const timerCuenta    = useRef(null);
+
+  const cerrarPorInactividad = useCallback(async () => {
+    clearTimeout(timerPrincipal.current);
+    clearTimeout(timerAviso.current);
+    clearInterval(timerCuenta.current);
+    setAdvertencia(false);
+    await supabase.auth.signOut();
+  }, []);
+
+  const reiniciarTimer = useCallback(() => {
+    if (!session) return; // solo cuando hay sesión activa
+    clearTimeout(timerPrincipal.current);
+    clearTimeout(timerAviso.current);
+    clearInterval(timerCuenta.current);
+    setAdvertencia(false);
+    setSegundos(30);
+
+    timerAviso.current = setTimeout(() => {
+      setAdvertencia(true);
+      setSegundos(30);
+      let s = 30;
+      timerCuenta.current = setInterval(() => {
+        s -= 1;
+        setSegundos(s);
+        if (s <= 0) clearInterval(timerCuenta.current);
+      }, 1000);
+    }, INACTIVIDAD_MS - ADVERTENCIA_MS);
+
+    timerPrincipal.current = setTimeout(cerrarPorInactividad, INACTIVIDAD_MS);
+  }, [session, cerrarPorInactividad]);
+
+  // Iniciar/detener timer cuando cambia la sesión
+  useEffect(() => {
+    if (session) {
+      reiniciarTimer();
+    } else {
+      clearTimeout(timerPrincipal.current);
+      clearTimeout(timerAviso.current);
+      clearInterval(timerCuenta.current);
+      setAdvertencia(false);
+    }
+    return () => {
+      clearTimeout(timerPrincipal.current);
+      clearTimeout(timerAviso.current);
+      clearInterval(timerCuenta.current);
+    };
+  }, [session]); // eslint-disable-line
+
+  // PanResponder: detecta cualquier toque y reinicia el timer (sin consumir el toque)
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponderCapture: () => { return false; },
+      onMoveShouldSetPanResponderCapture:  () => { return false; },
+    })
+  ).current;
 
   useEffect(() => {
     // Sesión inicial
@@ -126,14 +190,62 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      {renderScreen()}
-      <DrawerMenu
-        open={drawerOpen}
-        onClose={cerrarMenu}
-        onNavigate={navegarA}
-        screenActual={screen}
-        perfil={perfil}
-      />
+      {/* View exterior detecta toques y reinicia el timer sin consumirlos */}
+      <View
+        style={{ flex: 1 }}
+        onTouchStart={reiniciarTimer}
+        onTouchMove={reiniciarTimer}
+      >
+        {renderScreen()}
+        <DrawerMenu
+          open={drawerOpen}
+          onClose={cerrarMenu}
+          onNavigate={navegarA}
+          screenActual={screen}
+          perfil={perfil}
+        />
+
+        {/* Banner de advertencia de inactividad */}
+        {advertencia && (
+          <View style={estilos.bannerWrap} pointerEvents="box-none">
+            <View style={estilos.banner}>
+              <Text style={estilos.bannerTxt}>
+                ⚠ Sesión cerrará en <Text style={estilos.bannerSeg}>{segundos}s</Text> por inactividad
+              </Text>
+              <TouchableOpacity style={estilos.bannerBtn} onPress={reiniciarTimer}>
+                <Text style={estilos.bannerBtnTxt}>Seguir conectado</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+      </View>
     </SafeAreaProvider>
   );
 }
+
+const estilos = StyleSheet.create({
+  bannerWrap: {
+    position: 'absolute', bottom: 24, left: 16, right: 16,
+    alignItems: 'center',
+  },
+  banner: {
+    backgroundColor: '#78350f',
+    borderWidth: 1,
+    borderColor: '#d97706',
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    shadowColor: '#000',
+    shadowOpacity: 0.3,
+    shadowOffset: { width: 0, height: 3 },
+    shadowRadius: 6,
+    elevation: 8,
+  },
+  bannerTxt:    { color: '#fef3c7', fontSize: 13, flex: 1 },
+  bannerSeg:    { fontWeight: 'bold', color: '#fde68a' },
+  bannerBtn:    { backgroundColor: '#d97706', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
+  bannerBtnTxt: { color: '#1c1917', fontWeight: 'bold', fontSize: 12 },
+});

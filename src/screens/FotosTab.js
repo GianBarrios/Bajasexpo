@@ -23,7 +23,7 @@ export default function FotosTab({ fotos, onChange }) {
     }
     const result = await ImagePicker.launchCameraAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 0.7,
+      quality: 0.4,
     });
     if (!result.canceled && result.assets[0]) {
       onChange({ ...fotos, [`foto${numero}`]: { uri: result.assets[0].uri } });
@@ -38,7 +38,7 @@ export default function FotosTab({ fotos, onChange }) {
     }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 0.7,
+      quality: 0.4,
     });
     if (!result.canceled && result.assets[0]) {
       onChange({ ...fotos, [`foto${numero}`]: { uri: result.assets[0].uri } });

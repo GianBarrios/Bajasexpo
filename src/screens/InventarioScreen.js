@@ -74,13 +74,16 @@ function TarjetaEquipo({ equipo, onVer, onEliminar }) {
 
 // ─── Formulario de registro / edición ────────────────────────────────────────
 
-function FormularioEquipo({ visible, inicial, onGuardar, onCerrar }) {
+function FormularioEquipo({ visible, inicial, nombreTecnico, onGuardar, onCerrar }) {
   const [datos, setDatos] = useState({ ...VACIO });
   const set = (campo) => (valor) => setDatos(prev => ({ ...prev, [campo]: valor }));
 
   useEffect(() => {
-    setDatos(inicial ? { ...VACIO, ...inicial } : { ...VACIO });
-  }, [inicial, visible]);
+    setDatos(inicial
+      ? { ...VACIO, ...inicial }
+      : { ...VACIO, tecnico: nombreTecnico || '' }
+    );
+  }, [inicial, visible, nombreTecnico]);
 
   const handleGuardar = () => {
     if (!datos.activo.trim()) {
@@ -117,7 +120,14 @@ function FormularioEquipo({ visible, inicial, onGuardar, onCerrar }) {
           <CampoForm label="Activo *"            value={datos.activo}            onChangeText={set('activo')} />
           <CampoForm label="Localidad"           value={datos.localidad}         onChangeText={set('localidad')} />
           <CampoForm label="Fecha"               value={datos.fecha}             onChangeText={set('fecha')}   placeholder="ej: 2025-05-20" />
-          <CampoForm label="Técnico"             value={datos.tecnico}           onChangeText={set('tecnico')} />
+          {/* Técnico se asigna automáticamente desde el perfil del usuario logueado */}
+          <View style={{ marginBottom: 12 }}>
+            <Text style={{ fontSize: 12, color: '#64748b', marginBottom: 4, fontWeight: '500' }}>Técnico</Text>
+            <View style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={{ fontSize: 14, color: '#94a3b8' }}>👤  </Text>
+              <Text style={{ fontSize: 14, color: '#64748b' }}>{datos.tecnico || 'Se asigna automáticamente'}</Text>
+            </View>
+          </View>
           <CampoForm label="Ubicación"           value={datos.ubicacion}         onChangeText={set('ubicacion')} />
           <CampoForm label="Responsable Activo"  value={datos.responsableActivo} onChangeText={set('responsableActivo')} />
           <CampoForm label="Empresa"             value={datos.empresa}           onChangeText={set('empresa')} />
@@ -301,6 +311,18 @@ export default function InventarioScreen({ onMenuPress }) {
   const [modalForm, setModalForm] = useState(false);
   const [equipoEditar, setEquipoEditar] = useState(null);
   const [modalReporte, setModalReporte] = useState(false);
+  const [nombreTecnico, setNombreTecnico] = useState('');
+
+  // Cargar nombre del técnico logueado para mostrarlo en el formulario
+  useEffect(() => {
+    import('../services/SupabaseService').then(({ supabase }) => {
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (!session?.user) return;
+        supabase.from('profiles').select('nombre').eq('id', session.user.id).maybeSingle()
+          .then(({ data }) => { if (data?.nombre) setNombreTecnico(data.nombre); });
+      });
+    });
+  }, []);
 
   const cargar = useCallback(async (q) => {
     setCargando(true);
@@ -436,6 +458,7 @@ export default function InventarioScreen({ onMenuPress }) {
       <FormularioEquipo
         visible={modalForm}
         inicial={equipoEditar}
+        nombreTecnico={nombreTecnico}
         onGuardar={handleGuardar}
         onCerrar={() => { setModalForm(false); setEquipoEditar(null); }}
       />

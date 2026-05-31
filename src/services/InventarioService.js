@@ -1,4 +1,21 @@
 import { supabase } from './SupabaseService';
+import { WEB_API_URL } from '../config';
+import { sanitizarObjeto } from '../utils/sanitizar';
+
+// ─── Sincronización con Google Sheets ────────────────────────────────────────
+
+async function sincronizarSheet(accion, equipo) {
+  try {
+    await fetch(`${WEB_API_URL}/api/sheets-sync`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ accion, registro: equipo }),
+    });
+  } catch (e) {
+    // No bloquear la operación si el sync falla
+    console.warn('[InventarioService] Sheet sync error:', e.message);
+  }
+}
 
 // ─── Mapeo app ↔ base de datos ───────────────────────────────────────────────
 
@@ -65,8 +82,19 @@ function rowToEquipo(row) {
 // ─── API pública ─────────────────────────────────────────────────────────────
 
 export async function guardarEquipo(equipo) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { session } } = await supabase.auth.getSession();
+  const user = session?.user;
   if (!user) throw new Error('No autenticado');
+
+  // Obtener nombre del técnico desde el perfil del usuario logueado
+  const { data: perfil } = await supabase
+    .from('profiles')
+    .select('nombre')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  // Forzar técnico = nombre del usuario logueado
+  equipo = sanitizarObjeto({ ...equipo, tecnico: perfil?.nombre || equipo.tecnico || '' });
 
   const { data, error } = await supabase
     .from('inventario')
@@ -75,7 +103,9 @@ export async function guardarEquipo(equipo) {
     .single();
 
   if (error) throw error;
-  return rowToEquipo(data);
+  const equipoGuardado = rowToEquipo(data);
+  sincronizarSheet('crear_inventario', equipoGuardado); // fire-and-forget
+  return equipoGuardado;
 }
 
 export async function obtenerEquipos() {
@@ -106,8 +136,18 @@ export async function buscarEquipos(query) {
 }
 
 export async function actualizarEquipo(equipo) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { session } } = await supabase.auth.getSession();
+  const user = session?.user;
   if (!user) throw new Error('No autenticado');
+
+  // Mantener el técnico como el usuario logueado que está editando
+  const { data: perfil } = await supabase
+    .from('profiles')
+    .select('nombre')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  equipo = sanitizarObjeto({ ...equipo, tecnico: perfil?.nombre || equipo.tecnico || '' });
 
   const { error } = await supabase
     .from('inventario')
@@ -115,6 +155,7 @@ export async function actualizarEquipo(equipo) {
     .eq('id', equipo.id);
 
   if (error) throw error;
+  sincronizarSheet('actualizar_inventario', equipo); // fire-and-forget
 }
 
 export async function eliminarEquipo(id) {
@@ -123,6 +164,7 @@ export async function eliminarEquipo(id) {
     .delete()
     .eq('id', id);
   if (error) throw error;
+  sincronizarSheet('eliminar_inventario', { id }); // fire-and-forget
 }
 
 /** Busca un equipo exacto por código de activo (para autocompletar en el formulario) */

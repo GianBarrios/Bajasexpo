@@ -1,20 +1,28 @@
 {
   "expo": {
-    "name": "Bajas AF",
+    "name": "Soporte Tecnico",
     "slug": "bajas-af",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/logo.png",
+    "updates": {
+      "enabled": true,
+      "fallbackToCacheTimeout": 0,
+      "url": "https://u.expo.dev/93700be0-41a1-4821-9e55-25e2db6c67c6"
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "icon": "./assets/logo1.png",
     "userInterfaceStyle": "light",
     "splash": {
-      "image": "./assets/logo.png",
+      "image": "./assets/logo1.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#1a6fd4"
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/logo.png",
-        "backgroundColor": "#ffffff"
+        "foregroundImage": "./assets/logo1.png",
+        "backgroundColor": "#1a6fd4"
       },
       "permissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
