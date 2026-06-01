@@ -24,14 +24,27 @@ const FS_SM   = 7;   // texto de firma (nombre responsable)
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function s(v) { return v ? String(v).trim() : ''; }
+/** Convierte a MAYÚSCULAS y elimina espacios extremos */
+function s(v) { return v ? String(v).trim().toUpperCase() : ''; }
 
 /**
- * Dibuja una línea de texto si el valor no está vacío.
+ * Dibuja una línea de texto alineada a la izquierda si el valor no está vacío.
  */
 function txt(page, value, x, y, font, size = FS) {
   const text = s(value);
   if (!text) return;
+  page.drawText(text, { x, y, size, font, color: BLACK });
+}
+
+/**
+ * Dibuja texto CENTRADO entre xStart y xEnd en la fila y.
+ * Si el texto es más ancho que el campo, cae al inicio (nunca desborda por izquierda).
+ */
+function txtC(page, value, xStart, xEnd, y, font, size = FS) {
+  const text = s(value);
+  if (!text) return;
+  const textWidth = font.widthOfTextAtSize(text, size);
+  const x = xStart + Math.max(0, (xEnd - xStart - textWidth) / 2);
   page.drawText(text, { x, y, size, font, color: BLACK });
 }
 
@@ -88,53 +101,53 @@ function b64ToBytes(b64) {
 }
 
 // ─── Coordenadas — Página 1: DIAGNÓSTICO ─────────────────────────────────────
-// Ajusta estas constantes si algún campo queda desplazado.
+// xStart / xEnd delimitan el ancho del campo (para centrar el texto).
 
 const P1 = {
-  // DATOS DEL USUARIO — extraído de template_pdf.pdf (plantilla en blanco)
-  nombre:           { x: 173, y: 657 },
-  codigo:           { x: 457, y: 657 },
-  empresa:          { x: 158, y: 644 },
-  puesto:           { x: 369, y: 644 },
-  area:             { x: 307, y: 631 },
+  // DATOS DEL USUARIO
+  // xStart / xEnd = bordes exactos de la celda medidos de las líneas del template.
+  nombre:           { xStart: 114, xEnd: 363, y: 657 },
+  codigo:           { xStart: 447, xEnd: 511, y: 657 },
+  empresa:          { xStart: 114, xEnd: 299, y: 644 },
+  puesto:           { xStart: 331, xEnd: 511, y: 644 },
+  area:             { xStart: 157, xEnd: 511, y: 631 },
 
-  // DESCRIPCIÓN DEL EQUIPO — extraído de template_pdf.pdf
-  codigoActivo:     { x: 194, y: 604 },
-  procesador:       { x: 424, y: 604 },
-  equipo:           { x: 184, y: 591 },
-  memoriaRam:       { x: 424, y: 591 },
-  marcaModelo:      { x: 184, y: 578 },
-  tarjetaMadre:     { x: 424, y: 578 },
-  sistemaOperativo: { x: 209, y: 565 },
-  discoUsado:       { x: 406, y: 565 },
-  discoLibre:       { x: 476, y: 565 },
+  // DESCRIPCIÓN DEL EQUIPO
+  codigoActivo:     { xStart: 125, xEnd: 289, y: 604 },
+  procesador:       { xStart: 363, xEnd: 511, y: 604 },
+  equipo:           { xStart: 125, xEnd: 289, y: 591 },
+  memoriaRam:       { xStart: 363, xEnd: 511, y: 591 },
+  marcaModelo:      { xStart: 135, xEnd: 289, y: 578 },
+  tarjetaMadre:     { xStart: 363, xEnd: 511, y: 578 },
+  sistemaOperativo: { xStart: 146, xEnd: 289, y: 565 },
+  discoUsado:       { xStart: 394, xEnd: 437, y: 565 },
+  discoLibre:       { xStart: 468, xEnd: 511, y: 565 },
 
-  // DIAGNÓSTICO — extraído de template_pdf.pdf
+  // DIAGNÓSTICO — multi-línea: solo usan x de inicio
   descFalla:     { x: 72, y: 525, lines: 8, lh: 13 },
   causaFalla:    { x: 72, y: 455, lines: 5, lh: 13 },
   solucion:      { x: 72, y: 385, lines: 5, lh: 13 },
   observaciones: { x: 72, y: 315, lines: 8, lh: 13 },
 
-  // FIRMAS — extraído de template_pdf.pdf
+  // FIRMAS
   firmaResponsableNombre: { x: 246, y: 235 },
-  firmaImagen:            { x: 437, y: 231, w: 90, h: 12 },
+  firmaImagen:            { x: 437, y: 215, w: 90, h: 50 },
 };
 
 // ─── Coordenadas — Página 2: BAJAS ───────────────────────────────────────────
 
 const P2 = {
-  // Encabezado — extraído de template_pdf.pdf (plantilla en blanco)
-  numCompania:  { x: 168, y: 670 },
-  compania:     { x: 356, y: 670 },
+  // xStart / xEnd = bordes exactos de la celda medidos de las líneas del template.
+  numCompania:  { xStart: 129, xEnd: 206, y: 670 },
+  compania:     { xStart: 250, xEnd: 526, y: 670 },
 
-  // DATOS DEL ACTIVO
-  codigoActivo: { x: 218, y: 637 },
-  fechaBaja:    { x: 429, y: 637 },
-  descripcion:  { x: 282, y: 620 },
-  nombreResp:   { x: 160, y: 603 },
-  codigoResp:   { x: 484, y: 603 },
+  codigoActivo: { xStart: 151, xEnd: 294, y: 637 },
+  fechaBaja:    { xStart: 350, xEnd: 515, y: 637 },
+  descripcion:  { xStart: 129, xEnd: 515, y: 620 },
+  nombreResp:   { xStart: 162, xEnd: 416, y: 603 },
+  codigoResp:   { xStart: 449, xEnd: 515, y: 603 },
 
-  // POR BAJA DE ACTIVO FIJO — checkboxes (extraído de template_pdf.pdf)
+  // Checkboxes — solo usan x puntual
   cbFuncionalidad: { x: 238, y: 569 },
   cbDeterioro:     { x: 327, y: 569 },
   cbVenta:         { x: 413, y: 569 },
@@ -144,10 +157,10 @@ const P2 = {
   cbSI:            { x: 236, y: 535 },
   cbNO:            { x: 327, y: 535 },
 
-  colaborador: { x: 175, y: 518 },
-  codColab:    { x: 484, y: 518 },
+  colaborador: { xStart: 162, xEnd: 416, y: 518 },
+  codColab:    { xStart: 449, xEnd: 515, y: 518 },
 
-  // EXPLICACIÓN DEL MOTIVO — extraído de template_pdf.pdf
+  // EXPLICACIÓN DEL MOTIVO — multi-línea
   descFalla: [
     { x: 86, y: 479 }, { x: 86, y: 462 }, { x: 86, y: 445 },
   ],
@@ -158,7 +171,7 @@ const P2 = {
     { x: 86, y: 377 }, { x: 86, y: 360 }, { x: 86, y: 343 },
   ],
 
-  // DOCUMENTOS QUE ACOMPAÑAN — extraído de template_pdf.pdf
+  // DOCUMENTOS QUE ACOMPAÑAN — checkboxes SI/NO
   denuncia:    { xSi: 177, xNo: 197, y: 353 },
   reclamo:     { xSi: 332, xNo: 351, y: 353 },
   acta:        { xSi: 486, xNo: 506, y: 353 },
@@ -170,7 +183,7 @@ const P2 = {
 // ─── Coordenadas — Página 3: FOTOS ───────────────────────────────────────────
 
 const P3 = {
-  codigoActivo: { x:  60, y: 732 },
+  codigoActivo: { xStart: 35, xEnd: 560, y: 732 },
   foto1:        { x:  35, y: 500, w: 250, h: 200 },
   foto2:        { x: 310, y: 500, w: 250, h: 200 },
 };
@@ -219,21 +232,21 @@ export async function generarPDF(diagnostico, bajas, fotos, firma) {
 
   // ── Página 1: DIAGNÓSTICO ─────────────────────────────────────────────────
 
-  txt(p1, d.nombre,           P1.nombre.x,           P1.nombre.y,           font);
-  txt(p1, d.codigo,           P1.codigo.x,           P1.codigo.y,           font);
-  txt(p1, d.empresa,          P1.empresa.x,          P1.empresa.y,          font);
-  txt(p1, d.puesto,           P1.puesto.x,           P1.puesto.y,           font);
-  txt(p1, d.area,             P1.area.x,             P1.area.y,             font);
+  txtC(p1, d.nombre,           P1.nombre.xStart,           P1.nombre.xEnd,           P1.nombre.y,           font);
+  txtC(p1, d.codigo,           P1.codigo.xStart,           P1.codigo.xEnd,           P1.codigo.y,           font);
+  txtC(p1, d.empresa,          P1.empresa.xStart,          P1.empresa.xEnd,          P1.empresa.y,          font);
+  txtC(p1, d.puesto,           P1.puesto.xStart,           P1.puesto.xEnd,           P1.puesto.y,           font);
+  txtC(p1, d.area,             P1.area.xStart,             P1.area.xEnd,             P1.area.y,             font);
 
-  txt(p1, d.codigoActivo,     P1.codigoActivo.x,     P1.codigoActivo.y,     font);
-  txt(p1, d.procesador,       P1.procesador.x,       P1.procesador.y,       font);
-  txt(p1, d.equipo,           P1.equipo.x,           P1.equipo.y,           font);
-  txt(p1, d.memoriaRam,       P1.memoriaRam.x,       P1.memoriaRam.y,       font);
-  txt(p1, d.marcaModelo,      P1.marcaModelo.x,      P1.marcaModelo.y,      font);
-  txt(p1, d.tarjetaMadre,     P1.tarjetaMadre.x,     P1.tarjetaMadre.y,     font);
-  txt(p1, d.sistemaOperativo, P1.sistemaOperativo.x, P1.sistemaOperativo.y, font);
-  txt(p1, d.discoUsado,       P1.discoUsado.x,       P1.discoUsado.y,       font);
-  txt(p1, d.discoLibre,       P1.discoLibre.x,       P1.discoLibre.y,       font);
+  txtC(p1, d.codigoActivo,     P1.codigoActivo.xStart,     P1.codigoActivo.xEnd,     P1.codigoActivo.y,     font);
+  txtC(p1, d.procesador,       P1.procesador.xStart,       P1.procesador.xEnd,       P1.procesador.y,       font);
+  txtC(p1, d.equipo,           P1.equipo.xStart,           P1.equipo.xEnd,           P1.equipo.y,           font);
+  txtC(p1, d.memoriaRam,       P1.memoriaRam.xStart,       P1.memoriaRam.xEnd,       P1.memoriaRam.y,       font);
+  txtC(p1, d.marcaModelo,      P1.marcaModelo.xStart,      P1.marcaModelo.xEnd,      P1.marcaModelo.y,      font);
+  txtC(p1, d.tarjetaMadre,     P1.tarjetaMadre.xStart,     P1.tarjetaMadre.xEnd,     P1.tarjetaMadre.y,     font);
+  txtC(p1, d.sistemaOperativo, P1.sistemaOperativo.xStart, P1.sistemaOperativo.xEnd, P1.sistemaOperativo.y, font);
+  txtC(p1, d.discoUsado,       P1.discoUsado.xStart,       P1.discoUsado.xEnd,       P1.discoUsado.y,       font);
+  txtC(p1, d.discoLibre,       P1.discoLibre.xStart,       P1.discoLibre.xEnd,       P1.discoLibre.y,       font);
 
   multi(p1, d.descripcionFalla, P1.descFalla.x, P1.descFalla.y, font, P1.descFalla.lines, P1.descFalla.lh);
   multi(p1, d.causaFalla,       P1.causaFalla.x, P1.causaFalla.y, font, P1.causaFalla.lines, P1.causaFalla.lh);
@@ -257,14 +270,14 @@ export async function generarPDF(diagnostico, bajas, fotos, firma) {
 
   // ── Página 2: BAJAS ───────────────────────────────────────────────────────
 
-  txt(p2, b.numCompania,  P2.numCompania.x,  P2.numCompania.y,  font);
-  txt(p2, d.empresa,      P2.compania.x,     P2.compania.y,     font);
+  txtC(p2, b.numCompania, P2.numCompania.xStart, P2.numCompania.xEnd, P2.numCompania.y, font);
+  txtC(p2, d.empresa,     P2.compania.xStart,    P2.compania.xEnd,    P2.compania.y,    font);
 
-  txt(p2, d.codigoActivo,   P2.codigoActivo.x, P2.codigoActivo.y, font);
-  txt(p2, b.fechaBaja,      P2.fechaBaja.x,    P2.fechaBaja.y,    font);
-  txt(p2, [d.equipo, d.marcaModelo].filter(Boolean).join('  '), P2.descripcion.x, P2.descripcion.y, font);
-  txt(p2, d.nombre,  P2.nombreResp.x, P2.nombreResp.y, font);
-  txt(p2, d.codigo,  P2.codigoResp.x, P2.codigoResp.y, font);
+  txtC(p2, d.codigoActivo, P2.codigoActivo.xStart, P2.codigoActivo.xEnd, P2.codigoActivo.y, font);
+  txtC(p2, b.fechaBaja,    P2.fechaBaja.xStart,    P2.fechaBaja.xEnd,    P2.fechaBaja.y,    font);
+  txtC(p2, [d.equipo, d.marcaModelo].filter(Boolean).join('  '), P2.descripcion.xStart, P2.descripcion.xEnd, P2.descripcion.y, font);
+  txtC(p2, d.nombre, P2.nombreResp.xStart, P2.nombreResp.xEnd, P2.nombreResp.y, font);
+  txtC(p2, d.codigo, P2.codigoResp.xStart, P2.codigoResp.xEnd, P2.codigoResp.y, font);
 
   chk(p2, b.motivoFuncionalidad, P2.cbFuncionalidad.x, P2.cbFuncionalidad.y, font);
   chk(p2, b.motivoDeterioro,     P2.cbDeterioro.x,     P2.cbDeterioro.y,     font);
@@ -275,8 +288,8 @@ export async function generarPDF(diagnostico, bajas, fotos, firma) {
   chk(p2, b.procedeSI,           P2.cbSI.x,            P2.cbSI.y,            font);
   chk(p2, b.procedeNO,           P2.cbNO.x,            P2.cbNO.y,            font);
 
-  txt(p2, b.colaboradorCobrar,  P2.colaborador.x, P2.colaborador.y, font);
-  txt(p2, b.codigoColaborador,  P2.codColab.x,    P2.codColab.y,    font);
+  txtC(p2, b.colaboradorCobrar, P2.colaborador.xStart, P2.colaborador.xEnd, P2.colaborador.y, font);
+  txtC(p2, b.codigoColaborador, P2.codColab.xStart,    P2.codColab.xEnd,    P2.codColab.y,    font);
 
   // Texto multilínea de explicación (hasta 3 líneas por sección)
   const wrapLine = (text, idx) => s(text).split('\n')[idx] || '';
@@ -298,7 +311,7 @@ export async function generarPDF(diagnostico, bajas, fotos, firma) {
 
   // ── Página 3: FOTOS ───────────────────────────────────────────────────────
 
-  txt(p3, d.codigoActivo, P3.codigoActivo.x, P3.codigoActivo.y, fontB, 11);
+  txtC(p3, d.codigoActivo, P3.codigoActivo.xStart, P3.codigoActivo.xEnd, P3.codigoActivo.y, fontB, 11);
 
   if (fotos?.foto1?.uri) {
     try {
