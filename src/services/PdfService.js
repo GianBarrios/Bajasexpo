@@ -156,7 +156,7 @@ const P1 = {
 
   // FIRMAS
   firmaResponsableNombre: { x: 246, y: 235 },
-  firmaImagen:            { x: 437, y: 215, w: 90, h: 50 },
+  firmaImagen:            { x: 355, y: 222, w: 155, h: 55 },
 };
 
 // ─── Coordenadas — Página 2: BAJAS ───────────────────────────────────────────
