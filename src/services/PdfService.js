@@ -62,6 +62,31 @@ function multi(page, value, x, yStart, font, maxLines = 8, lineH = 10, size = FS
 }
 
 /**
+ * Prepara líneas de texto para la zona de explicación (P2):
+ * - Elimina líneas vacías (no deja huecos entre filas)
+ * - Hace word-wrap para que cada línea quepa en maxWidth puntos
+ */
+function prepLines(value, maxWidth, font, size = FS) {
+  const result = [];
+  for (const raw of s(value).split('\n')) {
+    if (!raw.trim()) continue;
+    const words = raw.split(' ');
+    let cur = '';
+    for (const word of words) {
+      const test = cur ? cur + ' ' + word : word;
+      if (font.widthOfTextAtSize(test, size) <= maxWidth) {
+        cur = test;
+      } else {
+        if (cur) result.push(cur);
+        cur = word;
+      }
+    }
+    if (cur) result.push(cur);
+  }
+  return result;
+}
+
+/**
  * Marca un checkbox con "X" si checked === true.
  */
 function chk(page, checked, x, y, font) {
@@ -183,7 +208,7 @@ const P2 = {
 // ─── Coordenadas — Página 3: FOTOS ───────────────────────────────────────────
 
 const P3 = {
-  codigoActivo: { xStart: 35, xEnd: 560, y: 732 },
+  codigoActivo: { xStart: 49, xEnd: 115, y: 732 },
   foto1:        { x:  35, y: 500, w: 250, h: 200 },
   foto2:        { x: 310, y: 500, w: 250, h: 200 },
 };
@@ -292,10 +317,14 @@ export async function generarPDF(diagnostico, bajas, fotos, firma) {
   txtC(p2, b.codigoColaborador, P2.codColab.xStart,    P2.codColab.xEnd,    P2.codColab.y,    font);
 
   // Texto multilínea de explicación (hasta 3 líneas por sección)
-  const wrapLine = (text, idx) => s(text).split('\n')[idx] || '';
-  for (let i = 0; i < P2.descFalla.length; i++)  txt(p2, wrapLine(d.descripcionFalla, i), P2.descFalla[i].x,  P2.descFalla[i].y,  font);
-  for (let i = 0; i < P2.causaFalla.length; i++) txt(p2, wrapLine(d.causaFalla, i),       P2.causaFalla[i].x, P2.causaFalla[i].y, font);
-  for (let i = 0; i < P2.solucion.length; i++)   txt(p2, wrapLine(d.solucion, i),          P2.solucion[i].x,   P2.solucion[i].y,   font);
+  // prepLines elimina líneas vacías y hace word-wrap al ancho disponible (418 pt)
+  const EXP_MAX = 418;
+  const descLines  = prepLines(d.descripcionFalla, EXP_MAX, font);
+  const causaLines = prepLines(d.causaFalla,        EXP_MAX, font);
+  const solLines   = prepLines(d.solucion,          EXP_MAX, font);
+  for (let i = 0; i < Math.min(descLines.length,  P2.descFalla.length);  i++) txt(p2, descLines[i],  P2.descFalla[i].x,  P2.descFalla[i].y,  font);
+  for (let i = 0; i < Math.min(causaLines.length, P2.causaFalla.length); i++) txt(p2, causaLines[i], P2.causaFalla[i].x, P2.causaFalla[i].y, font);
+  for (let i = 0; i < Math.min(solLines.length,   P2.solucion.length);   i++) txt(p2, solLines[i],   P2.solucion[i].x,   P2.solucion[i].y,   font);
 
   // Documentos que acompañan (Si / No)
   const doc = (pg, field, val) => {
@@ -311,7 +340,7 @@ export async function generarPDF(diagnostico, bajas, fotos, firma) {
 
   // ── Página 3: FOTOS ───────────────────────────────────────────────────────
 
-  txtC(p3, d.codigoActivo, P3.codigoActivo.xStart, P3.codigoActivo.xEnd, P3.codigoActivo.y, fontB, 11);
+  txtC(p3, d.codigoActivo, P3.codigoActivo.xStart, P3.codigoActivo.xEnd, P3.codigoActivo.y, font, FS);
 
   if (fotos?.foto1?.uri) {
     try {
