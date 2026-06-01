@@ -60,7 +60,7 @@ const HTML_FIRMA = `
     bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
     const W = bgCanvas.width;
     const H = bgCanvas.height;
-    const guiaY = Math.round(H * 0.68);
+    const guiaY = Math.round(H * 0.50);
 
     // Línea guía
     bgCtx.beginPath();
