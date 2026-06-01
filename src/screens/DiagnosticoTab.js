@@ -57,13 +57,13 @@ export default function DiagnosticoTab({ data, onChange }) {
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <SeccionHeader titulo="DATOS DEL USUARIO RESPONSABLE" icono="👤" />
       <CampoForm label="Nombre" value={data.nombre} onChangeText={set('nombre')} />
-      <CampoForm label="Código" value={data.codigo} onChangeText={set('codigo')} />
+      <CampoForm label="Código" value={data.codigo} onChangeText={set('codigo')} numeric />
       <CampoForm label="Empresa" value={data.empresa} onChangeText={set('empresa')} />
       <CampoForm label="Puesto" value={data.puesto} onChangeText={set('puesto')} />
       <CampoForm label="Área en donde labora" value={data.area} onChangeText={set('area')} />
 
       <SeccionHeader titulo="DESCRIPCIÓN DEL EQUIPO" icono="🖥️" />
-      <CampoForm label="Código de Activo" value={data.codigoActivo} onChangeText={set('codigoActivo')} />
+      <CampoForm label="Código de Activo" value={data.codigoActivo} onChangeText={set('codigoActivo')} numeric />
 
       {/* Indicador de búsqueda */}
       {buscando && (

@@ -38,7 +38,7 @@ export default function BajasTab({ data, onChange }) {
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
 
       <SeccionHeader titulo="DATOS DEL ACTIVO" icono="📋" />
-      <CampoForm label="N° de Compañía" value={data.numCompania} onChangeText={set('numCompania')} keyboardType="numeric" />
+      <CampoForm label="N° de Compañía" value={data.numCompania} onChangeText={set('numCompania')} numeric />
 
       <Text style={styles.label}>Fecha de Baja</Text>
       <TouchableOpacity style={styles.dateBtn} onPress={() => setMostrarFecha(true)}>
@@ -94,7 +94,7 @@ export default function BajasTab({ data, onChange }) {
       {data.procedeSI && (
         <>
           <CampoForm label="Colaborador a cobrar" value={data.colaboradorCobrar} onChangeText={set('colaboradorCobrar')} />
-          <CampoForm label="Código del colaborador" value={data.codigoColaborador} onChangeText={set('codigoColaborador')} />
+          <CampoForm label="Código del colaborador" value={data.codigoColaborador} onChangeText={set('codigoColaborador')} numeric />
         </>
       )}
 

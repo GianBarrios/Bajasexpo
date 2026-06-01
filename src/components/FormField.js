@@ -3,7 +3,12 @@ import { View, Text, TextInput, StyleSheet } from 'react-native';
 
 const LINE_H = 34; // altura de cada línea visible
 
-export function CampoForm({ label, value, onChangeText, multiline = false, lines = 3, placeholder, keyboardType = 'default' }) {
+export function CampoForm({ label, value, onChangeText, multiline = false, lines = 3, placeholder, keyboardType = 'default', numeric = false }) {
+  // Si numeric=true, filtra el texto para que solo pasen dígitos
+  const handleChange = (text) => {
+    onChangeText(numeric ? text.replace(/[^0-9]/g, '') : text);
+  };
+
   if (multiline) {
     return (
       <View style={styles.wrapper}>
@@ -25,7 +30,7 @@ export function CampoForm({ label, value, onChangeText, multiline = false, lines
           <TextInput
             style={[styles.multilineInput, { height: lines * LINE_H, lineHeight: LINE_H }]}
             value={value}
-            onChangeText={onChangeText}
+            onChangeText={handleChange}
             placeholder={placeholder}
             placeholderTextColor="#aaa"
             multiline
@@ -43,10 +48,10 @@ export function CampoForm({ label, value, onChangeText, multiline = false, lines
       <TextInput
         style={styles.input}
         value={value}
-        onChangeText={onChangeText}
+        onChangeText={handleChange}
         placeholder={placeholder}
         placeholderTextColor="#aaa"
-        keyboardType={keyboardType}
+        keyboardType={numeric ? 'number-pad' : keyboardType}
         textAlignVertical="center"
       />
     </View>
