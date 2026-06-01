@@ -21,108 +21,110 @@ const HTML_FIRMA = `
     touch-action:none;
   }
   #wrap {
-    position:relative;
     border:2px dashed #9ca3af;
     border-radius:12px;
     overflow:hidden;
     background:#fff;
   }
-  /* Canvas de fondo: línea guía (no se exporta) */
-  #bg-canvas {
-    position:absolute;
-    top:0; left:0;
-    pointer-events:none;
-  }
-  /* Canvas de trazos: firma del usuario (se exporta) */
   #canvas {
-    position:relative;
-    background:transparent;
-    cursor:crosshair;
     display:block;
+    cursor:crosshair;
     touch-action:none;
   }
 </style>
 </head>
 <body>
 <div id="wrap">
-  <canvas id="bg-canvas"></canvas>
   <canvas id="canvas"></canvas>
 </div>
 
 <script>
-  const canvas   = document.getElementById('canvas');
-  const ctx      = canvas.getContext('2d');
-  const bgCanvas = document.getElementById('bg-canvas');
-  const bgCtx    = bgCanvas.getContext('2d');
-  const wrap     = document.getElementById('wrap');
+  const canvas = document.getElementById('canvas');
+  const ctx    = canvas.getContext('2d');
+  const wrap   = document.getElementById('wrap');
+
+  // Guardamos todos los trazos para poder re-dibujarlos sin la guía al exportar
+  let trazos   = [];   // [{pts:[{x,y},...]}]
+  let trazoActual = null;
 
   function dibujarGuia() {
-    bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
-    const W = bgCanvas.width;
-    const H = bgCanvas.height;
+    const W = canvas.width, H = canvas.height;
     const guiaY = Math.round(H * 0.50);
 
+    ctx.save();
     // Línea guía
-    bgCtx.beginPath();
-    bgCtx.moveTo(W * 0.06, guiaY);
-    bgCtx.lineTo(W * 0.94, guiaY);
-    bgCtx.strokeStyle = '#b0b0b0';
-    bgCtx.lineWidth = 1.5;
-    bgCtx.stroke();
-
+    ctx.beginPath();
+    ctx.moveTo(W * 0.06, guiaY);
+    ctx.lineTo(W * 0.94, guiaY);
+    ctx.strokeStyle = '#b0b0b0';
+    ctx.lineWidth   = 1.5;
+    ctx.stroke();
     // Etiqueta
-    bgCtx.font = '12px sans-serif';
-    bgCtx.fillStyle = '#b0b0b0';
-    bgCtx.fillText('Firme aquí', W * 0.06, guiaY - 5);
+    ctx.font      = '13px sans-serif';
+    ctx.fillStyle = '#b0b0b0';
+    ctx.fillText('Firme aquí ↓', W * 0.06, guiaY - 6);
+    ctx.restore();
+  }
+
+  function redibujarTodo() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    dibujarGuia();
+    ctx.strokeStyle = '#1a1a2e';
+    ctx.lineWidth   = 2.5;
+    ctx.lineCap     = 'round';
+    ctx.lineJoin    = 'round';
+    for (const t of trazos) {
+      if (t.pts.length < 2) continue;
+      ctx.beginPath();
+      ctx.moveTo(t.pts[0].x, t.pts[0].y);
+      for (let i = 1; i < t.pts.length; i++) ctx.lineTo(t.pts[i].x, t.pts[i].y);
+      ctx.stroke();
+    }
   }
 
   function resize() {
     const W = window.innerWidth  - 32;
     const H = window.innerHeight - 24;
-
-    // Preservar trazos del usuario
-    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-
-    canvas.width   = W;  canvas.height   = H;
-    bgCanvas.width = W;  bgCanvas.height = H;
+    canvas.width  = W;
+    canvas.height = H;
     wrap.style.width  = W + 'px';
     wrap.style.height = H + 'px';
-
-    ctx.putImageData(imgData, 0, 0);
-    ctx.lineWidth   = 2.5;
-    ctx.lineCap     = 'round';
-    ctx.lineJoin    = 'round';
-    ctx.strokeStyle = '#1a1a2e';
-
-    dibujarGuia();
+    redibujarTodo();
   }
   resize();
   window.addEventListener('resize', resize);
 
-  let drawing = false;
-
   function getPos(e) {
-    const r = canvas.getBoundingClientRect();
+    const r   = canvas.getBoundingClientRect();
     const src = e.touches ? e.touches[0] : e;
     return { x: src.clientX - r.left, y: src.clientY - r.top };
   }
 
+  let drawing = false;
+
   function start(e) {
     e.preventDefault();
     drawing = true;
-    const {x,y} = getPos(e);
+    const p = getPos(e);
+    trazoActual = { pts: [p] };
+    ctx.strokeStyle = '#1a1a2e';
+    ctx.lineWidth   = 2.5;
+    ctx.lineCap     = 'round';
+    ctx.lineJoin    = 'round';
     ctx.beginPath();
-    ctx.moveTo(x, y);
+    ctx.moveTo(p.x, p.y);
   }
   function move(e) {
     e.preventDefault();
-    if (!drawing) return;
-    const {x,y} = getPos(e);
-    ctx.lineTo(x, y);
+    if (!drawing || !trazoActual) return;
+    const p = getPos(e);
+    trazoActual.pts.push(p);
+    ctx.lineTo(p.x, p.y);
     ctx.stroke();
   }
   function end(e) {
     e.preventDefault();
+    if (trazoActual) { trazos.push(trazoActual); trazoActual = null; }
     drawing = false;
   }
 
@@ -139,10 +141,27 @@ const HTML_FIRMA = `
   function handleMsg(e) {
     const msg = e.data;
     if (msg === 'limpiar') {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      trazos = [];
+      trazoActual = null;
+      redibujarTodo();
     } else if (msg === 'exportar') {
-      // Exporta SOLO el canvas de trazos (sin la línea guía)
-      const png = canvas.toDataURL('image/png');
+      // Crear canvas temporal SOLO con trazos (sin línea guía) para el PDF
+      const off    = document.createElement('canvas');
+      off.width    = canvas.width;
+      off.height   = canvas.height;
+      const offCtx = off.getContext('2d');
+      offCtx.strokeStyle = '#1a1a2e';
+      offCtx.lineWidth   = 2.5;
+      offCtx.lineCap     = 'round';
+      offCtx.lineJoin    = 'round';
+      for (const t of trazos) {
+        if (t.pts.length < 2) continue;
+        offCtx.beginPath();
+        offCtx.moveTo(t.pts[0].x, t.pts[0].y);
+        for (let i = 1; i < t.pts.length; i++) offCtx.lineTo(t.pts[i].x, t.pts[i].y);
+        offCtx.stroke();
+      }
+      const png = off.toDataURL('image/png');
       window.ReactNativeWebView.postMessage(JSON.stringify({ tipo:'firma', data: png }));
     }
   }
