@@ -5,7 +5,7 @@
   },
   "build": {
     "preview": {
-      "channel": "preview",
+      "channel": "master",
       "android": {
         "buildType": "apk"
       }
