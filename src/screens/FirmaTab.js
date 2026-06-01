@@ -20,22 +20,51 @@ const HTML_FIRMA = `
     height:100vh; overflow:hidden;
     touch-action:none;
   }
-  #canvas {
-    background:#fff;
+  #wrap {
+    position:relative;
     border:2px dashed #9ca3af;
     border-radius:12px;
+    overflow:hidden;
+    background:#fff;
+  }
+  #canvas {
+    background:#fff;
     cursor:crosshair;
     display:block;
     touch-action:none;
   }
+  /* Línea guía — solo visual, NO se exporta al PNG */
+  #guide {
+    position:absolute;
+    left:8%; right:8%;
+    bottom:32%;
+    height:1px;
+    background:#b0b0b0;
+    pointer-events:none;
+  }
+  #guide-label {
+    position:absolute;
+    left:8%;
+    bottom:calc(32% + 4px);
+    font-size:10px;
+    color:#b0b0b0;
+    font-family:sans-serif;
+    pointer-events:none;
+    user-select:none;
+  }
 </style>
 </head>
 <body>
-<canvas id="canvas"></canvas>
+<div id="wrap">
+  <canvas id="canvas"></canvas>
+  <div id="guide"></div>
+  <div id="guide-label">Firme aquí ↓</div>
+</div>
 
 <script>
   const canvas = document.getElementById('canvas');
   const ctx    = canvas.getContext('2d');
+  const wrap   = document.getElementById('wrap');
 
   function resize() {
     const W = window.innerWidth  - 32;
@@ -44,6 +73,8 @@ const HTML_FIRMA = `
     const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
     canvas.width  = W;
     canvas.height = H;
+    wrap.style.width  = W + 'px';
+    wrap.style.height = H + 'px';
     ctx.putImageData(imgData, 0, 0);
     ctx.lineWidth   = 2.5;
     ctx.lineCap     = 'round';
