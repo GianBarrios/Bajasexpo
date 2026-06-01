@@ -27,59 +27,74 @@ const HTML_FIRMA = `
     overflow:hidden;
     background:#fff;
   }
+  /* Canvas de fondo: línea guía (no se exporta) */
+  #bg-canvas {
+    position:absolute;
+    top:0; left:0;
+    pointer-events:none;
+  }
+  /* Canvas de trazos: firma del usuario (se exporta) */
   #canvas {
-    background:#fff;
+    position:relative;
+    background:transparent;
     cursor:crosshair;
     display:block;
     touch-action:none;
-  }
-  /* Línea guía — solo visual, NO se exporta al PNG */
-  #guide {
-    position:absolute;
-    left:8%; right:8%;
-    bottom:32%;
-    height:1px;
-    background:#b0b0b0;
-    pointer-events:none;
-  }
-  #guide-label {
-    position:absolute;
-    left:8%;
-    bottom:calc(32% + 4px);
-    font-size:10px;
-    color:#b0b0b0;
-    font-family:sans-serif;
-    pointer-events:none;
-    user-select:none;
   }
 </style>
 </head>
 <body>
 <div id="wrap">
+  <canvas id="bg-canvas"></canvas>
   <canvas id="canvas"></canvas>
-  <div id="guide"></div>
-  <div id="guide-label">Firme aquí ↓</div>
 </div>
 
 <script>
-  const canvas = document.getElementById('canvas');
-  const ctx    = canvas.getContext('2d');
-  const wrap   = document.getElementById('wrap');
+  const canvas   = document.getElementById('canvas');
+  const ctx      = canvas.getContext('2d');
+  const bgCanvas = document.getElementById('bg-canvas');
+  const bgCtx    = bgCanvas.getContext('2d');
+  const wrap     = document.getElementById('wrap');
+
+  function dibujarGuia() {
+    bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+    const W = bgCanvas.width;
+    const H = bgCanvas.height;
+    const guiaY = Math.round(H * 0.68);
+
+    // Línea guía
+    bgCtx.beginPath();
+    bgCtx.moveTo(W * 0.06, guiaY);
+    bgCtx.lineTo(W * 0.94, guiaY);
+    bgCtx.strokeStyle = '#b0b0b0';
+    bgCtx.lineWidth = 1.5;
+    bgCtx.stroke();
+
+    // Etiqueta
+    bgCtx.font = '12px sans-serif';
+    bgCtx.fillStyle = '#b0b0b0';
+    bgCtx.fillText('Firme aquí', W * 0.06, guiaY - 5);
+  }
 
   function resize() {
     const W = window.innerWidth  - 32;
     const H = window.innerHeight - 24;
-    // guardar contenido actual
+
+    // Preservar trazos del usuario
     const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    canvas.width  = W;
-    canvas.height = H;
+
+    canvas.width   = W;  canvas.height   = H;
+    bgCanvas.width = W;  bgCanvas.height = H;
     wrap.style.width  = W + 'px';
     wrap.style.height = H + 'px';
+
     ctx.putImageData(imgData, 0, 0);
     ctx.lineWidth   = 2.5;
     ctx.lineCap     = 'round';
     ctx.lineJoin    = 'round';
     ctx.strokeStyle = '#1a1a2e';
+
+    dibujarGuia();
   }
   resize();
   window.addEventListener('resize', resize);
@@ -118,15 +133,15 @@ const HTML_FIRMA = `
   canvas.addEventListener('touchmove',  move,  { passive:false });
   canvas.addEventListener('touchend',   end,   { passive:false });
 
-  // Escuchar mensajes del nativo
-  document.addEventListener('message', handleMsg);   // Android
-  window.addEventListener('message',   handleMsg);   // iOS
+  document.addEventListener('message', handleMsg);
+  window.addEventListener('message',   handleMsg);
 
   function handleMsg(e) {
     const msg = e.data;
     if (msg === 'limpiar') {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     } else if (msg === 'exportar') {
+      // Exporta SOLO el canvas de trazos (sin la línea guía)
       const png = canvas.toDataURL('image/png');
       window.ReactNativeWebView.postMessage(JSON.stringify({ tipo:'firma', data: png }));
     }
