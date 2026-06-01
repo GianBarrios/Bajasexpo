@@ -185,14 +185,10 @@ const P2 = {
   colaborador: { xStart: 162, xEnd: 416, y: 518 },
   codColab:    { xStart: 449, xEnd: 515, y: 518 },
 
-  // EXPLICACIÓN DEL MOTIVO — multi-línea
-  descFalla: [
+  // Explicación del motivo — 9 líneas continuas (desc + causa + solución fluyen juntas)
+  explicacion: [
     { x: 86, y: 479 }, { x: 86, y: 462 }, { x: 86, y: 445 },
-  ],
-  causaFalla: [
     { x: 86, y: 428 }, { x: 86, y: 411 }, { x: 86, y: 394 },
-  ],
-  solucion: [
     { x: 86, y: 377 }, { x: 86, y: 360 }, { x: 86, y: 343 },
   ],
 
@@ -316,15 +312,16 @@ export async function generarPDF(diagnostico, bajas, fotos, firma) {
   txtC(p2, b.colaboradorCobrar, P2.colaborador.xStart, P2.colaborador.xEnd, P2.colaborador.y, font);
   txtC(p2, b.codigoColaborador, P2.codColab.xStart,    P2.codColab.xEnd,    P2.codColab.y,    font);
 
-  // Texto multilínea de explicación (hasta 3 líneas por sección)
-  // prepLines elimina líneas vacías y hace word-wrap al ancho disponible (418 pt)
+  // Explicación: las 9 líneas se llenan en orden con desc+causa+solución sin huecos
   const EXP_MAX = 418;
-  const descLines  = prepLines(d.descripcionFalla, EXP_MAX, font);
-  const causaLines = prepLines(d.causaFalla,        EXP_MAX, font);
-  const solLines   = prepLines(d.solucion,          EXP_MAX, font);
-  for (let i = 0; i < Math.min(descLines.length,  P2.descFalla.length);  i++) txt(p2, descLines[i],  P2.descFalla[i].x,  P2.descFalla[i].y,  font);
-  for (let i = 0; i < Math.min(causaLines.length, P2.causaFalla.length); i++) txt(p2, causaLines[i], P2.causaFalla[i].x, P2.causaFalla[i].y, font);
-  for (let i = 0; i < Math.min(solLines.length,   P2.solucion.length);   i++) txt(p2, solLines[i],   P2.solucion[i].x,   P2.solucion[i].y,   font);
+  const expLines = [
+    ...prepLines(d.descripcionFalla, EXP_MAX, font),
+    ...prepLines(d.causaFalla,       EXP_MAX, font),
+    ...prepLines(d.solucion,         EXP_MAX, font),
+  ];
+  for (let i = 0; i < Math.min(expLines.length, P2.explicacion.length); i++) {
+    txt(p2, expLines[i], P2.explicacion[i].x, P2.explicacion[i].y, font);
+  }
 
   // Documentos que acompañan (Si / No)
   const doc = (pg, field, val) => {
