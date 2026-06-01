@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
-  Alert, ActivityIndicator, Modal, ScrollView
+  Alert, ActivityIndicator, Modal, ScrollView,
+  KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DiagnosticoTab from './DiagnosticoTab';
@@ -158,27 +159,33 @@ export default function FormScreen({ onVolver, onMenuPress }) {
         ))}
       </View>
 
-      <View style={styles.content}>
-        {tabActiva === 0 && <DiagnosticoTab data={diagnostico} onChange={setDiagnostico} />}
-        {tabActiva === 1 && <BajasTab data={bajas} onChange={setBajas} />}
-        {tabActiva === 2 && <FotosTab fotos={fotos} onChange={setFotos} />}
-        {tabActiva === 3 && <FirmaTab firma={firma} onChange={setFirma} />}
-      </View>
-
-      <TouchableOpacity
-        style={[styles.fabBtn, generando && styles.fabBtnDisabled]}
-        onPress={handleGuardar}
-        disabled={generando}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={0}
       >
-        {generando ? (
-          <View style={styles.fabRow}>
-            <ActivityIndicator color="#fff" size="small" />
-            <Text style={[styles.fabTxt, { marginLeft: 8 }]}>Guardando reportes...</Text>
-          </View>
-        ) : (
-          <Text style={styles.fabTxt}>💾  Guardar y Generar Reportes</Text>
-        )}
-      </TouchableOpacity>
+        <View style={styles.content}>
+          {tabActiva === 0 && <DiagnosticoTab data={diagnostico} onChange={setDiagnostico} />}
+          {tabActiva === 1 && <BajasTab data={bajas} onChange={setBajas} />}
+          {tabActiva === 2 && <FotosTab fotos={fotos} onChange={setFotos} />}
+          {tabActiva === 3 && <FirmaTab firma={firma} onChange={setFirma} />}
+        </View>
+
+        <TouchableOpacity
+          style={[styles.fabBtn, generando && styles.fabBtnDisabled]}
+          onPress={handleGuardar}
+          disabled={generando}
+        >
+          {generando ? (
+            <View style={styles.fabRow}>
+              <ActivityIndicator color="#fff" size="small" />
+              <Text style={[styles.fabTxt, { marginLeft: 8 }]}>Guardando reportes...</Text>
+            </View>
+          ) : (
+            <Text style={styles.fabTxt}>💾  Guardar y Generar Reportes</Text>
+          )}
+        </TouchableOpacity>
+      </KeyboardAvoidingView>
 
       {/* Modal de éxito */}
       <Modal visible={modalVisible} transparent animationType="fade">
