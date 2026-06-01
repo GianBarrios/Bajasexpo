@@ -326,9 +326,8 @@ export async function generarReporte(diagnostico, bajas, fotos) {
   // 7. Generar ZIP final (mismo formato, solo celdas cambiadas)
   const outputB64 = await zip.generateAsync({ type: 'base64', compression: 'DEFLATE' });
 
-  const codigo = (diagnostico.codigoActivo || 'AF').replace(/[^a-zA-Z0-9]/g, '_');
-  const ts = new Date().toISOString().slice(0, 10);
-  const fileName = `Baja_${codigo}_${ts}.xlsx`;
+  const san      = (v) => (v || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+  const fileName = `AF${san(diagnostico.codigoActivo)}_${san(diagnostico.nombre)}_${san(diagnostico.equipo)}.xlsx`;
   const filePath = `${FileSystem.documentDirectory}${fileName}`;
 
   await FileSystem.writeAsStringAsync(filePath, outputB64, { encoding: 'base64' });

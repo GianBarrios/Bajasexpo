@@ -360,9 +360,8 @@ export async function generarPDF(diagnostico, bajas, fotos, firma) {
 
   const pdfB64 = await pdfDoc.saveAsBase64();
 
-  const codigo   = (d.codigoActivo || 'AF').replace(/[^a-zA-Z0-9]/g, '_');
-  const ts       = new Date().toISOString().slice(0, 10);
-  const fileName = `Baja_${codigo}_${ts}.pdf`;
+  const san      = (v) => (v || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+  const fileName = `AF${san(d.codigoActivo)}_${san(d.nombre)}_${san(d.equipo)}.pdf`;
   const filePath = `${FileSystem.documentDirectory}${fileName}`;
 
   await FileSystem.writeAsStringAsync(filePath, pdfB64, { encoding: 'base64' });
