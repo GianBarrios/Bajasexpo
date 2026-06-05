@@ -194,6 +194,41 @@ export async function actualizarEstadoBaja(id, nuevoEstado) {
   }).catch(e => console.warn('[sheets-sync estado]', e.message));
 }
 
+/**
+ * Re-sube a Google Drive las fotos que tienen URI local pero no tienen driveId.
+ * Útil para registros creados mientras el token OAuth estaba expirado.
+ * Retorna true si se actualizó algo, false si no había fotos pendientes.
+ */
+export async function resubirFotos(registro) {
+  const fotosActualizadas = {
+    foto1: registro.fotos?.foto1 ? { ...registro.fotos.foto1 } : null,
+    foto2: registro.fotos?.foto2 ? { ...registro.fotos.foto2 } : null,
+  };
+  let huboActualizacion = false;
+
+  for (const key of ['foto1', 'foto2']) {
+    const foto = fotosActualizadas[key];
+    if (foto?.uri && !foto?.driveId) {
+      const ts = Date.now().toString();
+      const driveId = await subirFotoDrive(foto.uri, `${ts}_${key}.jpg`);
+      if (driveId) {
+        fotosActualizadas[key] = { ...foto, driveId };
+        huboActualizacion = true;
+      }
+    }
+  }
+
+  if (!huboActualizacion) return false;
+
+  const { error } = await supabase
+    .from('registros')
+    .update({ fotos: fotosActualizadas })
+    .eq('id', registro.id);
+
+  if (error) throw error;
+  return fotosActualizadas;
+}
+
 export async function eliminarRegistro(id) {
   const { error } = await supabase
     .from('registros')

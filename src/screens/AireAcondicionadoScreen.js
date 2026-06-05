@@ -1,0 +1,591 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  View, Text, TextInput, TouchableOpacity, FlatList,
+  StyleSheet, Alert, Modal, ScrollView, ActivityIndicator,
+  StatusBar, Platform, KeyboardAvoidingView,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import {
+  guardarAc, obtenerAcs, buscarAcs, actualizarAc, eliminarAc,
+  CAPACIDADES, grsDesdeCapacidad,
+} from '../services/AcService';
+
+// ── Estado vacío ──────────────────────────────────────────────────────────────
+
+const VACIO = {
+  activo: '', responsable: '', ubicacion: '', anioServicio: '',
+  empresa: '', unidadNegocio: '', marca: '', capacidad: '', cultivo: '',
+  refrigerante: '', refrigeranteGrs: 0,
+};
+
+const CULTIVOS = ['Palma', 'Banano', 'Plátano'];
+
+// ── Selector de capacidad ─────────────────────────────────────────────────────
+
+function SelectorCapacidad({ valor, onChange }) {
+  return (
+    <View style={sf.selectorWrap}>
+      <Text style={sf.selectorLabel}>Capacidad (BTU) *</Text>
+      <View style={sf.selectorRow}>
+        {CAPACIDADES.map(cap => {
+          const activo = valor === cap;
+          return (
+            <TouchableOpacity
+              key={cap}
+              style={[sf.selectorBtn, activo && sf.selectorBtnActivo]}
+              onPress={() => onChange(cap)}
+              activeOpacity={0.7}
+            >
+              <Text style={[sf.selectorBtnTxt, activo && sf.selectorBtnTxtActivo]}>
+                {cap}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+// ── Selector de cultivo ───────────────────────────────────────────────────────
+
+function SelectorCultivo({ valor, onChange }) {
+  return (
+    <View style={sf.selectorWrap}>
+      <Text style={sf.selectorLabel}>Cultivo</Text>
+      <View style={sf.selectorRow}>
+        {CULTIVOS.map(c => {
+          const activo = valor === c;
+          return (
+            <TouchableOpacity
+              key={c}
+              style={[sf.cultivoBtn, activo && sf.cultivoBtnActivo]}
+              onPress={() => onChange(activo ? '' : c)}
+              activeOpacity={0.7}
+            >
+              <Text style={[sf.cultivoBtnTxt, activo && sf.cultivoBtnTxtActivo]}>
+                {c}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+// ── Selector de fecha ─────────────────────────────────────────────────────────
+
+function CampoFecha({ label, value, onChange }) {
+  const [show, setShow] = useState(false);
+
+  // Parsear "DD/MM/YYYY" a Date
+  const parseDate = (str) => {
+    if (!str) return new Date();
+    const parts = str.split('/');
+    if (parts.length === 3) return new Date(parts[2], parts[1] - 1, parts[0]);
+    return new Date();
+  };
+
+  const formatDate = (date) =>
+    `${String(date.getDate()).padStart(2,'0')}/${String(date.getMonth()+1).padStart(2,'0')}/${date.getFullYear()}`;
+
+  return (
+    <View style={sf.campoWrap}>
+      <Text style={sf.campoLabel}>{label}</Text>
+      <TouchableOpacity style={sf.fechaInput} onPress={() => setShow(true)} activeOpacity={0.7}>
+        <Text style={value ? sf.fechaTxt : sf.fechaPlaceholder}>
+          {value || 'Seleccionar fecha'}
+        </Text>
+        <Text style={{ fontSize: 16 }}>📅</Text>
+      </TouchableOpacity>
+      {show && (
+        <DateTimePicker
+          value={parseDate(value)}
+          mode="date"
+          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+          onChange={(_, date) => {
+            setShow(Platform.OS === 'ios');
+            if (date) onChange(formatDate(date));
+          }}
+        />
+      )}
+    </View>
+  );
+}
+
+// ── Campo simple ──────────────────────────────────────────────────────────────
+
+function Campo({ label, value, onChange, placeholder, required, keyboard }) {
+  // Filtrar para numeric: solo dígitos
+  const handleChange = (txt) => {
+    if (keyboard === 'numeric') onChange(txt.replace(/[^0-9]/g, ''));
+    else onChange(txt);
+  };
+  return (
+    <View style={sf.campoWrap}>
+      <Text style={sf.campoLabel}>{label}{required && ' *'}</Text>
+      <TextInput
+        style={sf.campoInput}
+        value={value}
+        onChangeText={handleChange}
+        placeholder={placeholder || ''}
+        placeholderTextColor="#B0BAC0"
+        keyboardType={keyboard || 'default'}
+      />
+    </View>
+  );
+}
+
+// ── Bloque de campos del formulario (reutilizado en Nuevo y Editar) ───────────
+
+function CamposFormAc({ form, set }) {
+  const grs = grsDesdeCapacidad(form.capacidad);
+  return (
+    <>
+      <Campo label="Activo"           value={form.activo}       onChange={set('activo')}       required keyboard="numeric" />
+      <Campo label="Responsable"      value={form.responsable}  onChange={set('responsable')}  />
+      <Campo label="Ubicación"        value={form.ubicacion}    onChange={set('ubicacion')}    />
+      <CampoFecha label="Año de puesta en servicio" value={form.anioServicio} onChange={set('anioServicio')} />
+      <Campo label="Empresa"          value={form.empresa}      onChange={set('empresa')}      keyboard="numeric" />
+      <Campo label="Unidad de Negocio" value={form.unidadNegocio} onChange={set('unidadNegocio')} />
+      <Campo label="Marca del Equipo" value={form.marca}        onChange={set('marca')}        />
+      <SelectorCultivo valor={form.cultivo} onChange={set('cultivo')} />
+      <Campo label="Refrigerante"     value={form.refrigerante} onChange={set('refrigerante')} />
+      <SelectorCapacidad valor={form.capacidad} onChange={set('capacidad')} />
+
+      {/* Refrigerante en grs — solo lectura */}
+      <View style={sf.campoWrap}>
+        <Text style={sf.campoLabel}>Refrigerante en GRS  (automático)</Text>
+        <View style={sf.campoInputReadonly}>
+          <Text style={sf.campoReadonlyTxt}>
+            {grs > 0 ? `${grs} grs` : '— selecciona la capacidad'}
+          </Text>
+        </View>
+      </View>
+    </>
+  );
+}
+
+// ── Tarjeta en la lista ───────────────────────────────────────────────────────
+
+function TarjetaAc({ ac, onPress }) {
+  return (
+    <TouchableOpacity style={tst.tarjeta} onPress={() => onPress(ac)} activeOpacity={0.75}>
+      <View style={{ height: 3, backgroundColor: '#1E88E5' }} />
+      <View style={{ padding: 14 }}>
+        <View style={tst.top}>
+          <View style={tst.activoBadge}>
+            <Text style={tst.activoTxt}>{ac.activo || '—'}</Text>
+          </View>
+          {!!ac.capacidad && (
+            <View style={tst.capBadge}>
+              <Text style={tst.capTxt}>{ac.capacidad} BTU</Text>
+            </View>
+          )}
+        </View>
+        <Text style={tst.marca}>{ac.marca || 'Sin marca'}</Text>
+        <Text style={tst.sub}>
+          {[ac.empresa, ac.ubicacion, ac.cultivo].filter(Boolean).join('  ·  ') || '—'}
+        </Text>
+        {ac.refrigeranteGrs > 0 && (
+          <View style={tst.refRow}>
+            <Text style={tst.refLabel}>Refrigerante: </Text>
+            <Text style={tst.refVal}>{ac.refrigerante || '—'}  ·  {ac.refrigeranteGrs} grs</Text>
+          </View>
+        )}
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+// ── Modal detalle / edición ───────────────────────────────────────────────────
+
+function ModalDetalle({ ac, visible, onClose, onGuardado, onEliminado }) {
+  const [modo,      setModo]      = useState('ver');
+  const [form,      setForm]      = useState(VACIO);
+  const [guardando, setGuardando] = useState(false);
+
+  useEffect(() => {
+    if (ac) { setForm({ ...ac }); setModo('ver'); }
+  }, [ac]);
+
+  if (!ac) return null;
+
+  const set = campo => val => {
+    if (campo === 'capacidad') {
+      setForm(f => ({ ...f, capacidad: val, refrigeranteGrs: grsDesdeCapacidad(val) }));
+    } else {
+      setForm(f => ({ ...f, [campo]: val }));
+    }
+  };
+
+  const handleGuardar = async () => {
+    if (!form.activo.trim())    return Alert.alert('Campo requerido', 'Ingresa el Activo.');
+    if (!form.capacidad.trim()) return Alert.alert('Campo requerido', 'Selecciona la Capacidad.');
+    setGuardando(true);
+    try {
+      await actualizarAc(form);
+      onGuardado({ ...form, refrigeranteGrs: grsDesdeCapacidad(form.capacidad) });
+      setModo('ver');
+    } catch (e) { Alert.alert('Error', e.message); }
+    finally { setGuardando(false); }
+  };
+
+  const handleEliminar = () =>
+    Alert.alert('Eliminar equipo', `¿Eliminar "${ac.activo || 'este equipo'}"?`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Eliminar', style: 'destructive', onPress: async () => {
+        await eliminarAc(ac.id); onEliminado(ac.id); onClose();
+      }},
+    ]);
+
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView style={det.container} edges={['top', 'bottom']}>
+        <StatusBar barStyle="light-content" backgroundColor="#0d2818" />
+        <View style={det.header}>
+          <TouchableOpacity onPress={onClose} style={det.btnBack}>
+            <View style={det.btnBackInner}><Text style={det.btnBackTxt}>←</Text></View>
+          </TouchableOpacity>
+          <View style={{ flex: 1, marginHorizontal: 8 }}>
+            <Text style={det.headerTitulo} numberOfLines={1}>{ac.activo || 'Equipo'}</Text>
+            <Text style={det.headerSub} numberOfLines={1}>{ac.marca || 'Aire Acondicionado'}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {modo === 'ver' && (
+              <TouchableOpacity onPress={() => setModo('editar')} style={det.btnEdit}>
+                <View style={det.btnEditInner}><Text style={{ fontSize: 16 }}>✏️</Text></View>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity onPress={handleEliminar} style={det.btnDel}>
+              <View style={det.btnDelInner}><Text style={{ fontSize: 16 }}>🗑</Text></View>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          {modo === 'ver' ? (
+            <>
+              <View style={det.seccion}>
+                <Text style={det.seccionTitulo}>Datos del Equipo</Text>
+                <Fila label="Activo"                    valor={ac.activo} />
+                <Fila label="Responsable"               valor={ac.responsable} />
+                <Fila label="Ubicación"                 valor={ac.ubicacion} />
+                <Fila label="Año de puesta en servicio" valor={ac.anioServicio} />
+                <Fila label="Empresa"                   valor={ac.empresa} />
+                <Fila label="Unidad de Negocio"         valor={ac.unidadNegocio} />
+                <Fila label="Marca"                     valor={ac.marca} />
+                <Fila label="Cultivo"                   valor={ac.cultivo} />
+              </View>
+              <View style={det.seccion}>
+                <Text style={det.seccionTitulo}>Refrigeración</Text>
+                <Fila label="Capacidad"         valor={ac.capacidad ? `${ac.capacidad} BTU` : '—'} />
+                <Fila label="Refrigerante"      valor={ac.refrigerante} />
+                <Fila label="Refrigerante (grs)" valor={ac.refrigeranteGrs ? `${ac.refrigeranteGrs} grs` : '—'} highlight />
+              </View>
+            </>
+          ) : (
+            <>
+              <CamposFormAc form={form} set={set} />
+              <TouchableOpacity
+                style={[det.btnGuardar, guardando && { opacity: 0.6 }]}
+                onPress={handleGuardar} disabled={guardando} activeOpacity={0.8}
+              >
+                {guardando ? <ActivityIndicator color="#fff" /> : <Text style={det.btnGuardarTxt}>Guardar cambios</Text>}
+              </TouchableOpacity>
+            </>
+          )}
+        </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+function Fila({ label, valor, highlight }) {
+  return (
+    <View style={det.fila}>
+      <Text style={det.filaLabel}>{label}</Text>
+      <Text style={[det.filaValor, highlight && det.filaHighlight]}>{valor || '—'}</Text>
+    </View>
+  );
+}
+
+// ── Modal nuevo ───────────────────────────────────────────────────────────────
+
+function ModalNuevo({ visible, onClose, onGuardado }) {
+  const [form,      setForm]      = useState(VACIO);
+  const [guardando, setGuardando] = useState(false);
+
+  const set = campo => val => {
+    if (campo === 'capacidad') {
+      setForm(f => ({ ...f, capacidad: val, refrigeranteGrs: grsDesdeCapacidad(val) }));
+    } else {
+      setForm(f => ({ ...f, [campo]: val }));
+    }
+  };
+
+  const handleGuardar = async () => {
+    if (!form.activo.trim())    return Alert.alert('Campo requerido', 'Ingresa el Activo.');
+    if (!form.capacidad.trim()) return Alert.alert('Campo requerido', 'Selecciona la Capacidad.');
+    setGuardando(true);
+    try {
+      const nuevo = await guardarAc(form);
+      onGuardado(nuevo);
+      setForm(VACIO);
+      onClose();
+    } catch (e) { Alert.alert('Error al guardar', e.message); }
+    finally { setGuardando(false); }
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={() => { setForm(VACIO); onClose(); }}>
+      <SafeAreaView style={det.container} edges={['top', 'bottom']}>
+        <StatusBar barStyle="light-content" backgroundColor="#0d2818" />
+        <View style={det.header}>
+          <TouchableOpacity onPress={() => { setForm(VACIO); onClose(); }} style={det.btnBack}>
+            <View style={det.btnBackInner}><Text style={det.btnBackTxt}>✕</Text></View>
+          </TouchableOpacity>
+          <View style={{ flex: 1, marginHorizontal: 8 }}>
+            <Text style={det.headerTitulo}>Nuevo Aire Acondicionado</Text>
+            <Text style={det.headerSub}>Registro de inventario</Text>
+          </View>
+        </View>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          <CamposFormAc form={form} set={set} />
+          <TouchableOpacity
+            style={[det.btnGuardar, guardando && { opacity: 0.6 }]}
+            onPress={handleGuardar} disabled={guardando} activeOpacity={0.8}
+          >
+            {guardando ? <ActivityIndicator color="#fff" /> : <Text style={det.btnGuardarTxt}>➕  Guardar equipo</Text>}
+          </TouchableOpacity>
+        </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+// ── Pantalla principal ────────────────────────────────────────────────────────
+
+export default function AireAcondicionadoScreen({ onMenuPress }) {
+  const [equipos,      setEquipos]      = useState([]);
+  const [cargando,     setCargando]     = useState(true);
+  const [query,        setQuery]        = useState('');
+  const [seleccion,    setSeleccion]    = useState(null);
+  const [modalDetalle, setModalDetalle] = useState(false);
+  const [modalNuevo,   setModalNuevo]   = useState(false);
+
+  const cargar = useCallback(async (txt = '') => {
+    setCargando(true);
+    try {
+      const res = txt.trim() ? await buscarAcs(txt) : await obtenerAcs();
+      setEquipos(res);
+    } catch (e) { Alert.alert('Error', e.message); setEquipos([]); }
+    finally { setCargando(false); }
+  }, []);
+
+  useEffect(() => { cargar(''); }, [cargar]);
+  useEffect(() => {
+    const t = setTimeout(() => cargar(query), 300);
+    return () => clearTimeout(t);
+  }, [query, cargar]);
+
+  return (
+    <SafeAreaView style={lst.container} edges={['top', 'bottom']}>
+      <StatusBar barStyle="light-content" backgroundColor="#0d2818" />
+
+      <View style={lst.header}>
+        <TouchableOpacity onPress={onMenuPress} style={lst.menuBtn} hitSlop={{ top:8,bottom:8,left:8,right:8 }}>
+          <View style={lst.menuBtnInner}><Text style={lst.menuIco}>☰</Text></View>
+        </TouchableOpacity>
+        <Text style={lst.headerTitulo}>Inventario A/C</Text>
+        <TouchableOpacity style={lst.nuevoBtn} onPress={() => setModalNuevo(true)}>
+          <Text style={lst.nuevoBtnTxt}>＋ Nuevo</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={lst.buscadorWrap}>
+        <Text style={lst.buscadorIco}>🔍</Text>
+        <TextInput
+          style={lst.buscador}
+          placeholder="Activo, empresa, marca, cultivo..."
+          placeholderTextColor="#B0BAC0"
+          value={query}
+          onChangeText={setQuery}
+          returnKeyType="search"
+        />
+        {query.length > 0 && (
+          <TouchableOpacity onPress={() => setQuery('')} hitSlop={{ top:8,bottom:8,left:8,right:8 }}>
+            <Text style={{ color: '#B0B8B0', fontSize: 15 }}>✕</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      <View style={{ paddingHorizontal: 16, marginBottom: 4 }}>
+        <Text style={{ fontSize: 12, color: '#6B7B6B' }}>
+          {cargando ? 'Cargando...' : `${equipos.length} equipo${equipos.length !== 1 ? 's' : ''}`}
+        </Text>
+      </View>
+
+      {cargando ? (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color="#1E88E5" size="large" />
+          <Text style={{ color: '#9E9E9E', marginTop: 12 }}>Cargando equipos...</Text>
+        </View>
+      ) : (
+        <FlatList
+          data={equipos}
+          keyExtractor={item => String(item.id)}
+          renderItem={({ item }) => <TarjetaAc ac={item} onPress={ac => { setSeleccion(ac); setModalDetalle(true); }} />}
+          contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 30 }}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={() => (
+            <View style={{ alignItems: 'center', paddingTop: 60, paddingHorizontal: 32 }}>
+              <View style={{ width: 80, height: 80, borderRadius: 24, backgroundColor: '#E3F2FD', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
+                <Text style={{ fontSize: 40 }}>❄️</Text>
+              </View>
+              <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#3a4a3a', marginBottom: 8 }}>
+                {query ? 'Sin resultados' : 'Sin equipos registrados'}
+              </Text>
+              <Text style={{ fontSize: 13, color: '#8A9A8A', textAlign: 'center', lineHeight: 20, marginBottom: 28 }}>
+                {query ? `No se encontraron equipos para "${query}"` : 'Toca "+ Nuevo" para registrar el primer equipo.'}
+              </Text>
+              {!query && (
+                <TouchableOpacity
+                  style={{ backgroundColor: '#1E88E5', borderRadius: 14, paddingHorizontal: 28, paddingVertical: 13 }}
+                  onPress={() => setModalNuevo(true)}
+                >
+                  <Text style={{ color: '#fff', fontSize: 14, fontWeight: 'bold' }}>＋ Registrar equipo</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+        />
+      )}
+
+      <ModalNuevo
+        visible={modalNuevo}
+        onClose={() => setModalNuevo(false)}
+        onGuardado={nuevo => setEquipos(prev => [nuevo, ...prev])}
+      />
+      <ModalDetalle
+        ac={seleccion}
+        visible={modalDetalle}
+        onClose={() => setModalDetalle(false)}
+        onGuardado={act => setEquipos(prev => prev.map(e => e.id === act.id ? act : e))}
+        onEliminado={id => setEquipos(prev => prev.filter(e => e.id !== id))}
+      />
+    </SafeAreaView>
+  );
+}
+
+// ── Estilos ───────────────────────────────────────────────────────────────────
+
+const sf = StyleSheet.create({
+  campoWrap:  { marginBottom: 14 },
+  campoLabel: { fontSize: 12, fontWeight: '700', color: '#555', marginBottom: 5, textTransform: 'uppercase', letterSpacing: 0.5 },
+  campoInput: {
+    borderWidth: 1, borderColor: '#D8E4D8', borderRadius: 12,
+    paddingHorizontal: 14, paddingVertical: 11,
+    fontSize: 14, color: '#1a2a1a', backgroundColor: '#FAFCFA',
+  },
+  campoInputReadonly: {
+    borderWidth: 1, borderColor: '#A5D6A7', borderRadius: 12,
+    paddingHorizontal: 14, paddingVertical: 13, backgroundColor: '#E8F5E9',
+  },
+  campoReadonlyTxt: { fontSize: 15, color: '#1B5E20', fontWeight: '700' },
+
+  // Fecha
+  fechaInput: {
+    borderWidth: 1, borderColor: '#D8E4D8', borderRadius: 12,
+    paddingHorizontal: 14, paddingVertical: 12, backgroundColor: '#FAFCFA',
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+  },
+  fechaTxt:         { fontSize: 14, color: '#1a2a1a' },
+  fechaPlaceholder: { fontSize: 14, color: '#B0BAC0' },
+
+  // Selector genérico
+  selectorWrap:  { marginBottom: 14 },
+  selectorLabel: { fontSize: 12, fontWeight: '700', color: '#555', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
+  selectorRow:   { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  selectorBtn: {
+    paddingHorizontal: 14, paddingVertical: 9,
+    borderRadius: 10, borderWidth: 1.5, borderColor: '#D0D8E8', backgroundColor: '#F5F7FF',
+  },
+  selectorBtnActivo:    { backgroundColor: '#1E88E5', borderColor: '#1565C0' },
+  selectorBtnTxt:       { fontSize: 13, color: '#555', fontWeight: '600' },
+  selectorBtnTxtActivo: { color: '#fff' },
+
+  // Cultivo
+  cultivoBtn: {
+    flex: 1, paddingVertical: 11, borderRadius: 12,
+    borderWidth: 1.5, borderColor: '#C8E6C9', backgroundColor: '#F1F8E9',
+    alignItems: 'center',
+  },
+  cultivoBtnActivo:    { backgroundColor: '#2E7D32', borderColor: '#1B5E20' },
+  cultivoBtnTxt:       { fontSize: 13, color: '#2E7D32', fontWeight: '700' },
+  cultivoBtnTxtActivo: { color: '#fff' },
+});
+
+const tst = StyleSheet.create({
+  tarjeta: {
+    backgroundColor: '#fff', borderRadius: 16, marginBottom: 10,
+    overflow: 'hidden', elevation: 2,
+    shadowColor: '#000', shadowOpacity: 0.07, shadowOffset: { width: 0, height: 1 }, shadowRadius: 4,
+  },
+  top:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+  activoBadge: { backgroundColor: '#E3F2FD', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: '#BBDEFB' },
+  activoTxt:   { color: '#1565C0', fontSize: 12, fontWeight: 'bold' },
+  capBadge:    { backgroundColor: '#E8EAF6', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: '#C5CAE9' },
+  capTxt:      { color: '#3949AB', fontSize: 11, fontWeight: '700' },
+  marca:       { fontSize: 15, fontWeight: 'bold', color: '#1a2a1a', marginBottom: 3 },
+  sub:         { fontSize: 12.5, color: '#5a6a5a', marginBottom: 4 },
+  refRow:      { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
+  refLabel:    { fontSize: 11.5, color: '#8A9A8A' },
+  refVal:      { fontSize: 11.5, color: '#1E88E5', fontWeight: '600' },
+});
+
+const lst = StyleSheet.create({
+  container:    { flex: 1, backgroundColor: '#F0F4F8' },
+  header:       { backgroundColor: '#0d2818', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, gap: 8 },
+  menuBtn:      {},
+  menuBtnInner: { width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
+  menuIco:      { color: '#fff', fontSize: 18 },
+  headerTitulo: { flex: 1, color: '#fff', fontSize: 17, fontWeight: 'bold', textAlign: 'center' },
+  nuevoBtn:     { backgroundColor: '#1E88E5', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6 },
+  nuevoBtnTxt:  { color: '#fff', fontSize: 13, fontWeight: 'bold' },
+  buscadorWrap: {
+    flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', margin: 12,
+    borderRadius: 14, borderWidth: 1, borderColor: '#D8E4EE', paddingHorizontal: 12,
+    elevation: 2, shadowColor: '#000', shadowOpacity: 0.06, shadowOffset: { width: 0, height: 1 }, shadowRadius: 4,
+  },
+  buscadorIco: { fontSize: 16, marginRight: 8, opacity: 0.5 },
+  buscador:    { flex: 1, paddingVertical: 11, fontSize: 14, color: '#1a2a2a' },
+});
+
+const det = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#F0F4F8' },
+  header:    { backgroundColor: '#0d2818', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 12, gap: 8 },
+  btnBack:   {},
+  btnBackInner:  { width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
+  btnBackTxt:    { color: '#fff', fontSize: 18, fontWeight: 'bold' },
+  headerTitulo:  { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+  headerSub:     { color: 'rgba(255,255,255,0.55)', fontSize: 11, marginTop: 1 },
+  btnEdit:       {},
+  btnEditInner:  { width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
+  btnDel:        {},
+  btnDelInner:   { width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(239,68,68,0.2)', alignItems: 'center', justifyContent: 'center' },
+  seccion:       { backgroundColor: '#fff', borderRadius: 16, padding: 14, marginBottom: 12, elevation: 1, shadowColor: '#000', shadowOpacity: 0.05, shadowOffset: { width: 0, height: 1 }, shadowRadius: 3 },
+  seccionTitulo: { fontSize: 11, fontWeight: '700', color: '#8A9A8A', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#F0F4F0' },
+  fila:          { flexDirection: 'row', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#F8FAF8' },
+  filaLabel:     { width: '45%', fontSize: 12, color: '#8A9A8A', fontWeight: '500' },
+  filaValor:     { flex: 1, fontSize: 12, color: '#2a3a2a', lineHeight: 17 },
+  filaHighlight: { color: '#1E88E5', fontWeight: '700', fontSize: 13 },
+  btnGuardar:    { backgroundColor: '#1E88E5', borderRadius: 14, paddingVertical: 15, alignItems: 'center', marginTop: 8, elevation: 2 },
+  btnGuardarTxt: { color: '#fff', fontSize: 15, fontWeight: 'bold' },
+});

@@ -1,33 +1,61 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, TouchableOpacity, Animated,
-  StyleSheet, Dimensions, Image, TouchableWithoutFeedback,
+  StyleSheet, Dimensions, Image,
+  TouchableWithoutFeedback, ScrollView,
 } from 'react-native';
 import { logout } from '../services/SupabaseService';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const DRAWER_W = Math.min(SCREEN_W * 0.78, 290);
 
-const ITEMS = [
-  { key: 'bajas',      label: 'Bajas',      desc: 'Reportes de baja'     },
-  { key: 'altas',      label: 'Altas',      desc: 'Registros de entrada' },
-  { key: 'inventario', label: 'Inventario', desc: 'Equipos registrados'  },
+// ── Estructura del menú ────────────────────────────────────────────────────────
+const SECCIONES = [
+  {
+    key: 'inventario',
+    label: 'Inventario',
+    emoji: '📦',
+    color: '#1E88E5',
+    bg: '#E3F2FD',
+    items: [
+      { key: 'inventario_ac',      label: 'Aire Acondicionado', emoji: '❄️' },
+      { key: 'inventario_computo', label: 'Cómputo',            emoji: '💻' },
+      { key: 'inventario_antenas', label: 'Antenas',            emoji: '📡' },
+    ],
+  },
+  {
+    key: 'formatos',
+    label: 'Formatos',
+    emoji: '📋',
+    color: '#43A047',
+    bg: '#E8F5E9',
+    items: [
+      { key: 'bajas',           label: 'Bajas',                    emoji: '📉' },
+      { key: 'entrega_equipo',  label: 'Entrega de Equipo',        emoji: '🔄' },
+      { key: 'eliminacion_info',label: 'Eliminación de Información',emoji: '🗑️' },
+    ],
+  },
+  {
+    key: 'informes',
+    label: 'Informes',
+    emoji: '📊',
+    color: '#8E24AA',
+    bg: '#F3E5F5',
+    items: [
+      { key: 'sala_reuniones',    label: 'Sala de Reuniones',  emoji: '🏢' },
+      { key: 'limpieza_gabinetes',label: 'Limpieza Gabinetes', emoji: '🧹' },
+    ],
+  },
 ];
 
-const ICONOS = {
-  bajas:      { emoji:'📉', color:'#EF5350', bg:'#FFEBEE' },
-  altas:      { emoji:'📈', color:'#43A047', bg:'#E8F5E9' },
-  inventario: { emoji:'📦', color:'#1E88E5', bg:'#E3F2FD' },
-};
-
-// ── Avatar con iniciales ────────────────────────────────────────────────────
+// ── Avatar con iniciales ───────────────────────────────────────────────────────
 function Avatar({ nombre, size = 44 }) {
   const iniciales = (nombre || 'U')
     .split(' ')
     .slice(0, 2)
     .map(p => p[0]?.toUpperCase() || '')
     .join('');
-  const colores = ['#43A047','#26A69A','#039BE5','#7E57C2','#EC407A','#FF7043'];
+  const colores = ['#43A047', '#26A69A', '#039BE5', '#7E57C2', '#EC407A', '#FF7043'];
   const color   = colores[(nombre || 'U').charCodeAt(0) % colores.length];
   return (
     <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 4, backgroundColor: color }]}>
@@ -36,9 +64,94 @@ function Avatar({ nombre, size = 44 }) {
   );
 }
 
+// ── Sección colapsable ─────────────────────────────────────────────────────────
+function Seccion({ seccion, screenActual, onNavigate, expandida, onToggle }) {
+  const anim = useRef(new Animated.Value(expandida ? 1 : 0)).current;
+
+  useEffect(() => {
+    Animated.timing(anim, {
+      toValue: expandida ? 1 : 0,
+      duration: 200,
+      useNativeDriver: false,
+    }).start();
+  }, [expandida]);
+
+  // Altura máxima estimada: 56px por ítem
+  const maxH = anim.interpolate({
+    inputRange:  [0, 1],
+    outputRange: [0, seccion.items.length * 56],
+  });
+
+  const hayItemActivo = seccion.items.some(i => i.key === screenActual);
+
+  return (
+    <View style={styles.seccionWrap}>
+      {/* Cabecera de sección */}
+      <TouchableOpacity
+        style={[styles.seccionHeader, hayItemActivo && styles.seccionHeaderActiva]}
+        onPress={onToggle}
+        activeOpacity={0.7}
+      >
+        <View style={[styles.seccionIcoWrap, { backgroundColor: seccion.bg }]}>
+          <Text style={styles.seccionIco}>{seccion.emoji}</Text>
+        </View>
+        <Text style={[
+          styles.seccionLabel,
+          hayItemActivo && { color: seccion.color, fontWeight: '700' },
+        ]}>
+          {seccion.label}
+        </Text>
+        <Text style={[styles.seccionArrow, expandida && styles.seccionArrowOpen]}>›</Text>
+      </TouchableOpacity>
+
+      {/* Sub-ítems animados */}
+      <Animated.View style={{ overflow: 'hidden', maxHeight: maxH }}>
+        {seccion.items.map((item) => {
+          const activo = screenActual === item.key;
+          return (
+            <TouchableOpacity
+              key={item.key}
+              style={[styles.subItem, activo && { backgroundColor: seccion.bg }]}
+              onPress={() => onNavigate(item.key)}
+              activeOpacity={0.7}
+            >
+              {activo && (
+                <View style={[styles.subIndicador, { backgroundColor: seccion.color }]} />
+              )}
+              <View style={styles.subIcoWrap}>
+                <Text style={styles.subIco}>{item.emoji}</Text>
+              </View>
+              <Text
+                style={[
+                  styles.subLabel,
+                  activo && { color: seccion.color, fontWeight: '700' },
+                ]}
+                numberOfLines={2}
+              >
+                {item.label}
+              </Text>
+              {activo && (
+                <View style={[styles.subCheck, { backgroundColor: seccion.color }]}>
+                  <Text style={styles.subCheckTxt}>✓</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          );
+        })}
+      </Animated.View>
+    </View>
+  );
+}
+
+// ── Drawer principal ───────────────────────────────────────────────────────────
 export default function DrawerMenu({ open, onClose, onNavigate, screenActual, perfil }) {
   const slide   = useRef(new Animated.Value(-DRAWER_W)).current;
   const overlay = useRef(new Animated.Value(0)).current;
+
+  // Sección activa empieza abierta; las demás cerradas
+  const seccionActiva = SECCIONES.find(s => s.items.some(i => i.key === screenActual))?.key
+    || 'formatos';
+  const [expandidas, setExpandidas] = useState({ [seccionActiva]: true });
 
   useEffect(() => {
     Animated.parallel([
@@ -55,6 +168,19 @@ export default function DrawerMenu({ open, onClose, onNavigate, screenActual, pe
     ]).start();
   }, [open]);
 
+  // Al navegar a un ítem, asegurarse de expandir su sección
+  const handleNavigate = (key) => {
+    const seccion = SECCIONES.find(s => s.items.some(i => i.key === key));
+    if (seccion) {
+      setExpandidas(prev => ({ ...prev, [seccion.key]: true }));
+    }
+    onNavigate(key);
+  };
+
+  const toggleSeccion = (key) => {
+    setExpandidas(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
   if (!open && slide._value === -DRAWER_W) return null;
 
   const esSupervisor = perfil?.rol === 'supervisor';
@@ -66,16 +192,14 @@ export default function DrawerMenu({ open, onClose, onNavigate, screenActual, pe
       </TouchableWithoutFeedback>
 
       <Animated.View style={[styles.drawer, { transform: [{ translateX: slide }] }]}>
+
         {/* ── Header ── */}
         <View style={styles.drawerHeader}>
-          {/* Círculo decorativo */}
           <View style={styles.headerCircle} />
-
           <Image source={require('../../assets/logo.png')} style={styles.logo} resizeMode="contain" />
           <Text style={styles.drawerTitulo}>Soporte Tecnico</Text>
           <Text style={styles.drawerSub}>Gestión de Activos Fijos</Text>
 
-          {/* Usuario */}
           {perfil && (
             <View style={styles.userWrap}>
               <Avatar nombre={perfil.nombre} />
@@ -96,37 +220,23 @@ export default function DrawerMenu({ open, onClose, onNavigate, screenActual, pe
           <Text style={styles.sepLabel}>MENÚ</Text>
         </View>
 
-        {/* ── Ítems ── */}
-        {ITEMS.map((item) => {
-          const activo = screenActual === item.key;
-          const ico    = ICONOS[item.key];
-          return (
-            <TouchableOpacity
-              key={item.key}
-              style={[styles.item, activo && styles.itemActivo]}
-              onPress={() => onNavigate(item.key)}
-              activeOpacity={0.7}
-            >
-              {/* Indicador izquierdo */}
-              {activo && <View style={styles.itemIndicador} />}
-
-              <View style={[styles.itemIcoWrap, activo && { backgroundColor: ico.bg }]}>
-                <Text style={styles.itemIco}>{ico.emoji}</Text>
-              </View>
-              <View style={styles.itemTexts}>
-                <Text style={[styles.itemLabel, activo && { color: '#1B5E20', fontWeight: 'bold' }]}>
-                  {item.label}
-                </Text>
-                <Text style={styles.itemDesc}>{item.desc}</Text>
-              </View>
-              {activo && (
-                <View style={[styles.itemCheck, { backgroundColor: ico.color }]}>
-                  <Text style={styles.itemCheckTxt}>✓</Text>
-                </View>
-              )}
-            </TouchableOpacity>
-          );
-        })}
+        {/* ── Secciones ── */}
+        <ScrollView
+          style={styles.menuScroll}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: 12 }}
+        >
+          {SECCIONES.map((seccion) => (
+            <Seccion
+              key={seccion.key}
+              seccion={seccion}
+              screenActual={screenActual}
+              onNavigate={handleNavigate}
+              expandida={!!expandidas[seccion.key]}
+              onToggle={() => toggleSeccion(seccion.key)}
+            />
+          ))}
+        </ScrollView>
 
         {/* ── Footer ── */}
         <View style={styles.footer}>
@@ -140,20 +250,20 @@ export default function DrawerMenu({ open, onClose, onNavigate, screenActual, pe
             </View>
             <Text style={styles.logoutTxt}>Cerrar sesión</Text>
           </TouchableOpacity>
-
           <Text style={styles.footerTxt}>v2.0.0 — GCTS-F-722 / F-726</Text>
         </View>
+
       </Animated.View>
     </View>
   );
 }
 
+// ── Estilos ────────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.55)',
   },
-
   drawer: {
     position: 'absolute', left: 0, top: 0, bottom: 0,
     width: DRAWER_W,
@@ -169,11 +279,8 @@ const styles = StyleSheet.create({
   // Header
   drawerHeader: {
     backgroundColor: '#0d2818',
-    paddingTop: 52,
-    paddingBottom: 24,
-    paddingHorizontal: 20,
-    position: 'relative',
-    overflow: 'hidden',
+    paddingTop: 52, paddingBottom: 24, paddingHorizontal: 20,
+    position: 'relative', overflow: 'hidden',
   },
   headerCircle: {
     position: 'absolute',
@@ -181,13 +288,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.05)',
     right: -40, top: -40,
   },
-  logo: {
-    width: 90, height: 38,
-    marginBottom: 6,
-    tintColor: '#fff',
-  },
-  drawerTitulo: { color: '#fff', fontSize: 15, fontWeight: 'bold', letterSpacing: 2 },
-  drawerSub:    { color: 'rgba(255,255,255,0.5)', fontSize: 11, marginTop: 2 },
+  logo:        { width: 90, height: 38, marginBottom: 6, tintColor: '#fff' },
+  drawerTitulo:{ color: '#fff', fontSize: 15, fontWeight: 'bold', letterSpacing: 2 },
+  drawerSub:   { color: 'rgba(255,255,255,0.5)', fontSize: 11, marginTop: 2 },
 
   // Usuario
   userWrap: {
@@ -197,12 +300,10 @@ const styles = StyleSheet.create({
     borderRadius: 14, padding: 10,
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
   },
-  avatar: {
-    alignItems: 'center', justifyContent: 'center',
-  },
+  avatar:    { alignItems: 'center', justifyContent: 'center' },
   avatarTxt: { color: '#fff', fontWeight: 'bold' },
   userInfo:  { flex: 1 },
-  userNombre: { color: '#fff', fontSize: 13, fontWeight: '700' },
+  userNombre:{ color: '#fff', fontSize: 13, fontWeight: '700' },
   rolBadge: {
     marginTop: 4, alignSelf: 'flex-start',
     backgroundColor: 'rgba(255,255,255,0.15)',
@@ -215,45 +316,66 @@ const styles = StyleSheet.create({
 
   // Separador
   sep: {
-    paddingHorizontal: 20, paddingVertical: 14,
+    paddingHorizontal: 20, paddingVertical: 10,
     borderBottomWidth: 1, borderBottomColor: '#F0F4F0',
   },
-  sepLabel: {
-    fontSize: 10, fontWeight: '700',
-    color: '#A0B0A0', letterSpacing: 1.5,
+  sepLabel: { fontSize: 10, fontWeight: '700', color: '#A0B0A0', letterSpacing: 1.5 },
+
+  // Scroll del menú
+  menuScroll: { flex: 1 },
+
+  // Sección
+  seccionWrap: { marginHorizontal: 8, marginTop: 4 },
+  seccionHeader: {
+    flexDirection: 'row', alignItems: 'center',
+    paddingVertical: 11, paddingHorizontal: 10,
+    borderRadius: 12,
+  },
+  seccionHeaderActiva: { backgroundColor: '#F8FFF8' },
+  seccionIcoWrap: {
+    width: 36, height: 36, borderRadius: 10,
+    alignItems: 'center', justifyContent: 'center',
+    marginRight: 10,
+  },
+  seccionIco:   { fontSize: 17 },
+  seccionLabel: { flex: 1, fontSize: 14, color: '#2a2a2a', fontWeight: '600' },
+  seccionArrow: {
+    fontSize: 20, color: '#B0B8B0', fontWeight: '300',
+    transform: [{ rotate: '0deg' }],
+  },
+  seccionArrowOpen: {
+    transform: [{ rotate: '90deg' }],
+    color: '#555',
   },
 
-  // Items
-  item: {
+  // Sub-ítems
+  subItem: {
     flexDirection: 'row', alignItems: 'center',
-    paddingVertical: 13, paddingHorizontal: 16,
-    marginHorizontal: 10, marginVertical: 2,
-    borderRadius: 12, position: 'relative',
+    paddingVertical: 10, paddingHorizontal: 10,
+    marginLeft: 12, marginRight: 0,
+    borderRadius: 10, marginBottom: 2,
+    position: 'relative',
   },
-  itemActivo: { backgroundColor: '#F0F9F0' },
-  itemIndicador: {
-    position: 'absolute', left: 0, top: 10, bottom: 10,
-    width: 3, backgroundColor: '#1B5E20', borderRadius: 2,
+  subIndicador: {
+    position: 'absolute', left: 0, top: 8, bottom: 8,
+    width: 3, borderRadius: 2,
   },
-  itemIcoWrap: {
-    width: 38, height: 38, borderRadius: 10,
+  subIcoWrap: {
+    width: 30, height: 30, borderRadius: 8,
     backgroundColor: '#F5F5F5',
     alignItems: 'center', justifyContent: 'center',
-    marginRight: 12,
+    marginRight: 10, marginLeft: 6,
   },
-  itemIco:    { fontSize: 18 },
-  itemTexts:  { flex: 1 },
-  itemLabel:  { fontSize: 15, color: '#2a2a2a', fontWeight: '500' },
-  itemDesc:   { fontSize: 11, color: '#9E9E9E', marginTop: 1 },
-  itemCheck: {
-    width: 22, height: 22, borderRadius: 11,
+  subIco:   { fontSize: 14 },
+  subLabel: { flex: 1, fontSize: 13, color: '#444', lineHeight: 18 },
+  subCheck: {
+    width: 20, height: 20, borderRadius: 10,
     alignItems: 'center', justifyContent: 'center',
   },
-  itemCheckTxt: { color: '#fff', fontSize: 11, fontWeight: 'bold' },
+  subCheckTxt: { color: '#fff', fontSize: 10, fontWeight: 'bold' },
 
   // Footer
   footer: {
-    marginTop: 'auto',
     paddingTop: 8, paddingBottom: 24,
     borderTopWidth: 1, borderTopColor: '#F0F0F0',
   },
@@ -270,8 +392,5 @@ const styles = StyleSheet.create({
   },
   logoutIco: { fontSize: 16 },
   logoutTxt: { fontSize: 14, color: '#E53935', fontWeight: '600' },
-  footerTxt: {
-    fontSize: 10, color: '#C0C8C0',
-    textAlign: 'center', marginTop: 8,
-  },
+  footerTxt: { fontSize: 10, color: '#C0C8C0', textAlign: 'center', marginTop: 8 },
 });

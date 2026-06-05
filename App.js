@@ -1,15 +1,44 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, ActivityIndicator, PanResponder, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import DrawerMenu from './src/components/DrawerMenu';
+import HomeScreen from './src/screens/HomeScreen';
 import FormScreen from './src/screens/FormScreen';
 import BuscarScreen from './src/screens/BuscarScreen';
-import AltasScreen from './src/screens/AltasScreen';
 import InventarioScreen from './src/screens/InventarioScreen';
+import AireAcondicionadoScreen from './src/screens/AireAcondicionadoScreen';
+import AntenasScreen from './src/screens/AntenasScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import CambiarPasswordScreen from './src/screens/CambiarPasswordScreen';
 import { supabase, obtenerPerfil } from './src/services/SupabaseService';
+
+// ── Pantalla genérica "Próximamente" ──────────────────────────────────────────
+function PantallaProxima({ onMenuPress, titulo, emoji, color }) {
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#F5F7F5' }} edges={['top','bottom']}>
+      <View style={{ backgroundColor: '#0d2818', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 14 }}>
+        <TouchableOpacity onPress={onMenuPress} style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: '#fff', fontSize: 18 }}>☰</Text>
+        </TouchableOpacity>
+        <Text style={{ flex: 1, color: '#fff', fontSize: 16, fontWeight: 'bold', textAlign: 'center', marginHorizontal: 8 }} numberOfLines={1}>{titulo.replace('\n', ' ')}</Text>
+        <View style={{ width: 36 }} />
+      </View>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 }}>
+        <View style={{ width: 90, height: 90, borderRadius: 26, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', marginBottom: 24, elevation: 4, shadowColor: '#000', shadowOpacity: 0.1, shadowOffset: { width: 0, height: 3 }, shadowRadius: 8 }}>
+          <Text style={{ fontSize: 44 }}>{emoji}</Text>
+        </View>
+        <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1a2a1a', textAlign: 'center', marginBottom: 10 }}>{titulo}</Text>
+        <View style={{ backgroundColor: color + '20', borderRadius: 20, paddingHorizontal: 18, paddingVertical: 8, borderWidth: 1, borderColor: color + '40' }}>
+          <Text style={{ fontSize: 13, color, fontWeight: '700' }}>🚧  Próximamente</Text>
+        </View>
+        <Text style={{ fontSize: 13, color: '#9E9E9E', textAlign: 'center', marginTop: 18, lineHeight: 20 }}>
+          Esta sección está en desarrollo.{'\n'}Estará disponible pronto.
+        </Text>
+      </View>
+    </SafeAreaView>
+  );
+}
 
 const INACTIVIDAD_MS = 5 * 60 * 1000; // 5 minutos
 const ADVERTENCIA_MS = 30 * 1000;     // avisar 30 s antes
@@ -18,7 +47,7 @@ export default function App() {
   const [session,      setSession]      = useState(null);
   const [perfil,       setPerfil]       = useState(null);
   const [cargandoAuth, setCargandoAuth] = useState(true);
-  const [screen,       setScreen]       = useState('bajas');
+  const [screen,       setScreen]       = useState('home'); // pantalla inicial = home
   const [drawerOpen,   setDrawerOpen]   = useState(false);
   const [showForm,     setShowForm]     = useState(false);
   const [advertencia,  setAdvertencia]  = useState(false);
@@ -103,7 +132,7 @@ export default function App() {
           setPerfil(p);
         } else {
           setPerfil(null);
-          setScreen('bajas');
+          setScreen('home');
           setShowForm(false);
         }
       }
@@ -166,6 +195,18 @@ export default function App() {
 
   // ── Con sesión → app principal ──
   const renderScreen = () => {
+    // ── Home ──
+    if (screen === 'home') {
+      return (
+        <HomeScreen
+          onMenuPress={abrirMenu}
+          onNavigate={navegarA}
+          perfil={perfil}
+        />
+      );
+    }
+
+    // ── Formatos: Bajas ──
     if (screen === 'bajas') {
       if (showForm) {
         return (
@@ -182,8 +223,28 @@ export default function App() {
         />
       );
     }
-    if (screen === 'altas')      return <AltasScreen      onMenuPress={abrirMenu} />;
-    if (screen === 'inventario') return <InventarioScreen onMenuPress={abrirMenu} />;
+
+    // ── Inventario: Cómputo ──
+    if (screen === 'inventario_computo') return <InventarioScreen onMenuPress={abrirMenu} />;
+
+    // ── Inventario: Aire Acondicionado ──
+    if (screen === 'inventario_ac') return <AireAcondicionadoScreen onMenuPress={abrirMenu} />;
+
+    // ── Inventario: Antenas ──
+    if (screen === 'inventario_antenas') return <AntenasScreen onMenuPress={abrirMenu} />;
+
+    // ── Pantallas en desarrollo ──
+    const PROXIMAS = {
+      entrega_equipo:   { titulo: 'Entrega de Equipo',               emoji: '🔄',  color: '#43A047' },
+      eliminacion_info: { titulo: 'Eliminación de Información',      emoji: '🗑️',  color: '#43A047' },
+      sala_reuniones:     { titulo: 'Sala de Reuniones',  emoji: '🏢', color: '#8E24AA' },
+      limpieza_gabinetes: { titulo: 'Limpieza Gabinetes', emoji: '🧹', color: '#8E24AA' },
+    };
+    if (PROXIMAS[screen]) {
+      const cfg = PROXIMAS[screen];
+      return <PantallaProxima onMenuPress={abrirMenu} titulo={cfg.titulo} emoji={cfg.emoji} color={cfg.color} />;
+    }
+
     return null;
   };
 

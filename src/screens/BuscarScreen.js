@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   obtenerRegistros, buscarRegistros,
   eliminarRegistro, existeArchivo,
-  actualizarEstadoBaja,
+  actualizarEstadoBaja, resubirFotos,
 } from '../services/StorageService';
 import { compartirArchivo } from '../services/ExcelService';
 import { compartirPDF } from '../services/PdfService';
@@ -100,10 +100,11 @@ function TarjetaRegistro({ item, onPress }) {
 
 // ─── Modal de detalle ─────────────────────────────────────────────────────────
 
-function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado }) {
+function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, onFotosResübidas }) {
   const [compartiendo,    setCompartiendo]    = useState(false);
   const [estadoActual,    setEstadoActual]    = useState('');
   const [guardandoEstado, setGuardandoEstado] = useState(false);
+  const [subiendoFotos,   setSubiendoFotos]   = useState(false);
 
   useEffect(() => {
     if (registro) setEstadoActual(registro.bajas?.estado || 'Pendiente de firmar');
@@ -161,6 +162,29 @@ function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado }
         },
       ],
     );
+  };
+
+  // ¿Hay fotos con URI local pero sin driveId? (pendientes de subir)
+  const fotosPendientes = (
+    (registro?.fotos?.foto1?.uri && !registro?.fotos?.foto1?.driveId) ||
+    (registro?.fotos?.foto2?.uri && !registro?.fotos?.foto2?.driveId)
+  );
+
+  const handleResubirFotos = async () => {
+    setSubiendoFotos(true);
+    try {
+      const fotosActualizadas = await resubirFotos(registro);
+      if (fotosActualizadas) {
+        Alert.alert('✓ Fotos subidas', 'Las fotos se subieron a Drive y ya serán visibles en el dashboard web.');
+        onFotosResübidas?.(registro.id, fotosActualizadas);
+      } else {
+        Alert.alert('Sin cambios', 'No se encontraron fotos pendientes de subir.');
+      }
+    } catch (e) {
+      Alert.alert('Error', `No se pudo subir: ${e.message}`);
+    } finally {
+      setSubiendoFotos(false);
+    }
   };
 
   function Fila({ label, valor }) {
@@ -306,6 +330,21 @@ function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado }
                   <Image source={{ uri: registro.fotos.foto2.uri }} style={styles.fotoMini} resizeMode="cover" />
                 )}
               </View>
+
+              {/* Botón re-subir si falta driveId */}
+              {fotosPendientes && (
+                <TouchableOpacity
+                  style={[styles.resubirBtn, subiendoFotos && { opacity: 0.6 }]}
+                  onPress={handleResubirFotos}
+                  disabled={subiendoFotos}
+                  activeOpacity={0.8}
+                >
+                  {subiendoFotos
+                    ? <ActivityIndicator size="small" color="#fff" />
+                    : <Text style={styles.resubirBtnTxt}>☁ Subir fotos al dashboard web</Text>
+                  }
+                </TouchableOpacity>
+              )}
             </Seccion>
           ) : null}
 
@@ -415,6 +454,10 @@ export default function BuscarScreen({ onMenuPress, onNuevo }) {
   const onEliminado   = id   => setRegistros(prev => prev.filter(r => r.id !== id));
   const onActualizado = (id, nuevoEstado) =>
     setRegistros(prev => prev.map(r => r.id === id ? { ...r, bajas: { ...r.bajas, estado: nuevoEstado } } : r));
+  const onFotosResübidas = (id, fotosActualizadas) => {
+    setRegistros(prev => prev.map(r => r.id === id ? { ...r, fotos: fotosActualizadas } : r));
+    setSeleccion(prev => prev?.id === id ? { ...prev, fotos: fotosActualizadas } : prev);
+  };
   const toggleFiltro  = e => setFiltroEstado(prev => prev === e ? '' : e);
 
   return (
@@ -549,6 +592,7 @@ export default function BuscarScreen({ onMenuPress, onNuevo }) {
         onClose={() => setModalAbierto(false)}
         onEliminado={onEliminado}
         onActualizado={onActualizado}
+        onFotosResübidas={onFotosResübidas}
       />
     </SafeAreaView>
   );
@@ -791,6 +835,13 @@ const styles = StyleSheet.create({
   fotoMini: {
     flex: 1, height: 130, borderRadius: 12, backgroundColor: '#F0F4F0',
   },
+  resubirBtn: {
+    marginTop: 12, backgroundColor: '#1565C0', borderRadius: 12,
+    paddingVertical: 11, paddingHorizontal: 16,
+    alignItems: 'center', justifyContent: 'center',
+    flexDirection: 'row',
+  },
+  resubirBtnTxt: { color: '#fff', fontSize: 13, fontWeight: '700' },
 
   // Compartir
   compartirSection: { marginTop: 4 },
