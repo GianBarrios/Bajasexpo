@@ -155,8 +155,10 @@ const P1 = {
   observaciones: { x: 72, y: 315, lines: 8, lh: 13 },
 
   // FIRMAS
+  // firmaImagen: cx/lineY son el CENTRO de la zona (centro horizontal + Y de la línea).
+  // El código calcula x = cx - w/2, y = lineY - h/2 para centrar siempre en la línea.
   firmaResponsableNombre: { x: 246, y: 235 },
-  firmaImagen:            { x: 395, y: 222, w: 155, h: 55 },
+  firmaImagen:            { cx: 472, lineY: 237, w: 155, h: 55 },
 };
 
 // ─── Coordenadas — Página 2: BAJAS ───────────────────────────────────────────
@@ -282,7 +284,10 @@ export async function generarPDF(diagnostico, bajas, fotos, firma) {
     try {
       const firmaBytes = b64ToBytes(firma);
       const firmaImg   = await pdfDoc.embedPng(firmaBytes);
-      const { w, h, x, y } = P1.firmaImagen;
+      const { cx, lineY, w, h } = P1.firmaImagen;
+      // Centra la imagen: horizontalmente en cx, verticalmente en lineY (la línea)
+      const x = cx - w / 2;
+      const y = lineY - h / 2;
       p1.drawImage(firmaImg, { x, y, width: w, height: h });
     } catch (e) {
       console.warn('[PdfService] No se pudo embeber firma:', e.message);
