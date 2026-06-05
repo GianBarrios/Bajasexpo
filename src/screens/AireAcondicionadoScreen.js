@@ -118,7 +118,6 @@ function CampoFecha({ label, value, onChange }) {
 // ── Campo simple ──────────────────────────────────────────────────────────────
 
 function Campo({ label, value, onChange, placeholder, required, keyboard }) {
-  // Filtrar para numeric: solo dígitos
   const handleChange = (txt) => {
     if (keyboard === 'numeric') onChange(txt.replace(/[^0-9]/g, ''));
     else onChange(txt);
@@ -133,6 +132,7 @@ function Campo({ label, value, onChange, placeholder, required, keyboard }) {
         placeholder={placeholder || ''}
         placeholderTextColor="#B0BAC0"
         keyboardType={keyboard || 'default'}
+        autoCapitalize={keyboard === 'numeric' ? 'none' : 'characters'}
       />
     </View>
   );

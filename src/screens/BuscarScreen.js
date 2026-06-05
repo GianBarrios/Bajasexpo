@@ -526,6 +526,7 @@ export default function BuscarScreen({ onMenuPress, onNuevo }) {
           value={query}
           onChangeText={setQuery}
           returnKeyType="search"
+          autoCapitalize="characters"
         />
         {query.length > 0 && (
           <TouchableOpacity onPress={() => setQuery('')} style={styles.clearBtn} hitSlop={{ top:8, bottom:8, left:8, right:8 }}>

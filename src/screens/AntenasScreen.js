@@ -92,7 +92,7 @@ function TipoBadge({ tipo }) {
 
 function Campo({ label, value, onChange, placeholder, required, keyboard, ipOnly }) {
   const handleChange = (txt) => {
-    if (ipOnly) onChange(txt.replace(/[^0-9.]/g, ''));  // solo números y puntos
+    if (ipOnly) onChange(txt.replace(/[^0-9.]/g, ''));
     else onChange(txt);
   };
   return (
@@ -105,7 +105,7 @@ function Campo({ label, value, onChange, placeholder, required, keyboard, ipOnly
         placeholder={placeholder || ''}
         placeholderTextColor="#B0BAC0"
         keyboardType={ipOnly ? 'decimal-pad' : (keyboard || 'default')}
-        autoCapitalize="none"
+        autoCapitalize={ipOnly ? 'none' : 'characters'}
       />
     </View>
   );

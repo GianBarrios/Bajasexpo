@@ -36,6 +36,7 @@ export function CampoForm({ label, value, onChangeText, multiline = false, lines
             multiline
             numberOfLines={lines}
             textAlignVertical="top"
+            autoCapitalize="characters"
           />
         </View>
       </View>
@@ -53,6 +54,7 @@ export function CampoForm({ label, value, onChangeText, multiline = false, lines
         placeholderTextColor="#aaa"
         keyboardType={numeric ? 'number-pad' : keyboardType}
         textAlignVertical="center"
+        autoCapitalize={numeric ? 'none' : 'characters'}
       />
     </View>
   );

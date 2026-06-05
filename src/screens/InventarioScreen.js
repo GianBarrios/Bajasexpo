@@ -406,6 +406,7 @@ export default function InventarioScreen({ onMenuPress }) {
           placeholderTextColor="#B0BAC0"
           value={query}
           onChangeText={handleBuscar}
+          autoCapitalize="characters"
         />
         {query.length > 0 && (
           <TouchableOpacity onPress={() => handleBuscar('')} hitSlop={{ top:8, bottom:8, left:8, right:8 }}>
