@@ -8,7 +8,9 @@ import {
   obtenerRegistros, buscarRegistros,
   eliminarRegistro, existeArchivo,
   actualizarEstadoBaja, resubirFotos,
+  sincronizarPendientes,
 } from '../services/StorageService';
+import { contarPendientes, eliminarDeColaOffline } from '../services/OfflineService';
 import { compartirArchivo } from '../services/ExcelService';
 import { compartirPDF } from '../services/PdfService';
 
@@ -54,14 +56,19 @@ function TarjetaRegistro({ item, onPress }) {
   const d      = item.diagnostico || {};
   const b      = item.bajas       || {};
   const estado = b.estado || 'Pendiente de firmar';
+  const esOffline = item._offline === true;
 
   const tieneArchivos = item.archivos?.xlsx || item.archivos?.pdf;
   const tieneFortos   = item.fotos?.foto1 || item.fotos?.foto2;
 
   return (
-    <TouchableOpacity style={styles.tarjeta} onPress={() => onPress(item)} activeOpacity={0.75}>
+    <TouchableOpacity
+      style={[styles.tarjeta, esOffline && styles.tarjetaOffline]}
+      onPress={() => onPress(item)}
+      activeOpacity={0.75}
+    >
       {/* Franja superior de color */}
-      <View style={[styles.tarjetaStripe, { backgroundColor: ESTADO_CFG[estado]?.dot || '#9E9E9E' }]} />
+      <View style={[styles.tarjetaStripe, { backgroundColor: esOffline ? '#D97706' : (ESTADO_CFG[estado]?.dot || '#9E9E9E') }]} />
 
       <View style={styles.tarjetaBody}>
         {/* Fila: código + estado */}
@@ -89,6 +96,11 @@ function TarjetaRegistro({ item, onPress }) {
         <View style={styles.tarjetaFoot}>
           <Text style={styles.tarjetaFecha}>{formatFecha(item.fechaCreacion)}</Text>
           <View style={styles.tarjetaPills}>
+            {esOffline && (
+              <View style={[styles.pill, styles.pillOffline]}>
+                <Text style={styles.pillTxtOffline}>📴 Sin sync</Text>
+              </View>
+            )}
             {tieneFortos   && <View style={styles.pill}><Text style={styles.pillTxt}>📷 Fotos</Text></View>}
             {tieneArchivos && <View style={[styles.pill, styles.pillArchivo]}><Text style={styles.pillTxt}>📎 Archivos</Text></View>}
           </View>
@@ -100,7 +112,7 @@ function TarjetaRegistro({ item, onPress }) {
 
 // ─── Modal de detalle ─────────────────────────────────────────────────────────
 
-function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, onFotosResübidas }) {
+function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, onFotosResübidas, onSincronizar }) {
   const [compartiendo,    setCompartiendo]    = useState(false);
   const [estadoActual,    setEstadoActual]    = useState('');
   const [guardandoEstado, setGuardandoEstado] = useState(false);
@@ -113,6 +125,7 @@ function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, 
   if (!registro) return null;
   const d = registro.diagnostico || {};
   const b = registro.bajas       || {};
+  const esOffline = registro._offline === true;
 
   const handleCambiarEstado = async (nuevoEstado) => {
     if (nuevoEstado === estadoActual) return;
@@ -147,21 +160,41 @@ function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, 
   };
 
   const handleEliminar = () => {
-    Alert.alert(
-      'Eliminar registro',
-      `¿Eliminar "${val(d.codigoActivo)}"? Esta acción no se puede deshacer.`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Eliminar', style: 'destructive',
-          onPress: async () => {
-            await eliminarRegistro(registro.id);
-            onEliminado(registro.id);
-            onClose();
+    if (esOffline) {
+      // Registro offline: eliminar de la cola local
+      const localId = registro.id.replace('offline_', '');
+      Alert.alert(
+        'Eliminar registro',
+        `¿Eliminar "${val(d.codigoActivo)}"? Este registro aún no se ha sincronizado.`,
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          {
+            text: 'Eliminar', style: 'destructive',
+            onPress: async () => {
+              await eliminarDeColaOffline(localId);
+              onEliminado(registro.id);
+              onClose();
+            },
           },
-        },
-      ],
-    );
+        ],
+      );
+    } else {
+      Alert.alert(
+        'Eliminar registro',
+        `¿Eliminar "${val(d.codigoActivo)}"? Esta acción no se puede deshacer.`,
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          {
+            text: 'Eliminar', style: 'destructive',
+            onPress: async () => {
+              await eliminarRegistro(registro.id);
+              onEliminado(registro.id);
+              onClose();
+            },
+          },
+        ],
+      );
+    }
   };
 
   // ¿Hay fotos con URI local pero sin driveId? (pendientes de subir)
@@ -231,7 +264,28 @@ function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, 
           </TouchableOpacity>
         </View>
 
-        {/* Selector de estado */}
+        {/* Banner registro offline */}
+        {esOffline && (
+          <TouchableOpacity
+            style={styles.offlineDetallePanel}
+            onPress={() => { onSincronizar?.(); onClose(); }}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.offlineDetallePanelIco}>📴</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.offlineDetallePanelTxt}>
+                Pendiente de sincronizar con el servidor
+              </Text>
+              <Text style={styles.offlineDetallePanelSub}>
+                Toca aquí para sincronizar ahora
+              </Text>
+            </View>
+            <Text style={styles.offlineDetallePanelArrow}>↑</Text>
+          </TouchableOpacity>
+        )}
+
+        {/* Selector de estado (solo para registros ya sincronizados) */}
+        {!esOffline && (
         <View style={styles.estadoPanel}>
           <Text style={styles.estadoPanelLabel}>Estado del expediente</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.estadoPanelScroll}>
@@ -257,6 +311,7 @@ function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, 
           </ScrollView>
           {guardandoEstado && <ActivityIndicator size="small" color="#2E7D32" style={{ position:'absolute', right:16, top:32 }} />}
         </View>
+        )}
 
         <ScrollView contentContainerStyle={styles.detalleScroll} showsVerticalScrollIndicator={false}>
 
@@ -423,6 +478,9 @@ export default function BuscarScreen({ onMenuPress, onNuevo }) {
   const [modalAbierto,   setModalAbierto]   = useState(false);
   const [filtroEstado,   setFiltroEstado]   = useState('');
   const [dropdownVisible,setDropdownVisible]= useState(false);
+  const [pendientes,     setPendientes]     = useState(0);
+  const [sincronizando,  setSincronizando]  = useState(false);
+  const [progresoSync,   setProgresoSync]   = useState(null); // { total, procesado }
 
   const cargarRegistros = useCallback(async (texto = '') => {
     setCargando(true);
@@ -431,6 +489,9 @@ export default function BuscarScreen({ onMenuPress, onNuevo }) {
         ? await buscarRegistros(texto)
         : await obtenerRegistros();
       setRegistros(resultado);
+      // Actualizar contador de pendientes
+      const p = await contarPendientes();
+      setPendientes(p);
     } catch {
       setRegistros([]);
     } finally {
@@ -440,10 +501,72 @@ export default function BuscarScreen({ onMenuPress, onNuevo }) {
 
   useEffect(() => { cargarRegistros(''); }, [cargarRegistros]);
 
+  // Auto-intentar sincronización al montar si hay pendientes
+  useEffect(() => {
+    const autoSync = async () => {
+      const p = await contarPendientes();
+      if (p > 0) {
+        handleSincronizar(true); // silencioso: no muestra alert si falla
+      }
+    };
+    // Pequeño delay para que la pantalla cargue primero
+    const t = setTimeout(autoSync, 2000);
+    return () => clearTimeout(t);
+  }, []); // eslint-disable-line
+
   useEffect(() => {
     const t = setTimeout(() => cargarRegistros(query), 300);
     return () => clearTimeout(t);
   }, [query, cargarRegistros]);
+
+  // Sincronizar registros pendientes manualmente
+  const handleSincronizar = async (silencioso = false) => {
+    if (sincronizando) return;
+    setSincronizando(true);
+    setProgresoSync({ total: pendientes, procesado: 0 });
+    try {
+      const resultado = await sincronizarPendientes(({ total, procesado }) => {
+        setProgresoSync({ total, procesado });
+      });
+      setProgresoSync(null);
+      if (resultado.sincronizados > 0) {
+        await cargarRegistros(query);
+        if (!silencioso) {
+          Alert.alert(
+            '✅ Sincronización completada',
+            `Se sincronizaron ${resultado.sincronizados} registro${resultado.sincronizados !== 1 ? 's' : ''} con el servidor.`
+          );
+        }
+      } else if (!silencioso && resultado.total > 0) {
+        Alert.alert('Sin conexión', 'No se pudo conectar al servidor. Los registros se sincronizarán cuando recuperes internet.');
+      }
+    } catch (e) {
+      setProgresoSync(null);
+      if (!silencioso) Alert.alert('Error', `No se pudo sincronizar: ${e.message}`);
+    } finally {
+      setSincronizando(false);
+    }
+  };
+
+  // Eliminar un registro offline de la cola
+  const handleEliminarOffline = async (localId, onClose) => {
+    const id = localId.replace('offline_', '');
+    Alert.alert(
+      'Eliminar registro',
+      'Este registro aún no se ha sincronizado. ¿Deseas eliminarlo?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar', style: 'destructive',
+          onPress: async () => {
+            await eliminarDeColaOffline(id);
+            await cargarRegistros(query);
+            onClose?.();
+          },
+        },
+      ]
+    );
+  };
 
   const registrosFiltrados = useMemo(() => {
     if (!filtroEstado) return registros;
@@ -514,6 +637,38 @@ export default function BuscarScreen({ onMenuPress, onNuevo }) {
             );
           })}
         </View>
+      )}
+
+      {/* ── Banner de sincronización pendiente ── */}
+      {(pendientes > 0 || sincronizando) && (
+        <TouchableOpacity
+          style={[styles.syncBanner, sincronizando && styles.syncBannerActive]}
+          onPress={() => handleSincronizar(false)}
+          disabled={sincronizando}
+          activeOpacity={0.8}
+        >
+          <View style={styles.syncBannerLeft}>
+            {sincronizando
+              ? <ActivityIndicator size="small" color="#fff" />
+              : <Text style={styles.syncBannerIco}>📴</Text>
+            }
+            <View style={styles.syncBannerTexts}>
+              {sincronizando && progresoSync ? (
+                <Text style={styles.syncBannerTxt}>
+                  Sincronizando… {progresoSync.procesado}/{progresoSync.total}
+                </Text>
+              ) : (
+                <>
+                  <Text style={styles.syncBannerTxt}>
+                    {pendientes} registro{pendientes !== 1 ? 's' : ''} sin sincronizar
+                  </Text>
+                  <Text style={styles.syncBannerSub}>Toca para sincronizar ahora</Text>
+                </>
+              )}
+            </View>
+          </View>
+          {!sincronizando && <Text style={styles.syncBannerArrow}>↑ Sync</Text>}
+        </TouchableOpacity>
       )}
 
       {/* ── Buscador ── */}
@@ -594,6 +749,7 @@ export default function BuscarScreen({ onMenuPress, onNuevo }) {
         onEliminado={onEliminado}
         onActualizado={onActualizado}
         onFotosResübidas={onFotosResübidas}
+        onSincronizar={() => handleSincronizar(false)}
       />
     </SafeAreaView>
   );
@@ -884,4 +1040,36 @@ const styles = StyleSheet.create({
     alignItems: 'center', marginBottom: 10,
   },
   shareBtnAmbosTxt: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
+
+  // ── Banner de sincronización pendiente (debajo del header) ──
+  syncBanner: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: '#92400E',
+    paddingHorizontal: 14, paddingVertical: 11,
+    borderBottomWidth: 1, borderBottomColor: '#B45309',
+  },
+  syncBannerActive: { backgroundColor: '#78350F' },
+  syncBannerLeft:  { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+  syncBannerIco:   { fontSize: 20 },
+  syncBannerTexts: { flex: 1 },
+  syncBannerTxt:   { color: '#FEF3C7', fontSize: 13, fontWeight: '700' },
+  syncBannerSub:   { color: '#FCD34D', fontSize: 11, marginTop: 1 },
+  syncBannerArrow: { color: '#FEF3C7', fontSize: 13, fontWeight: 'bold', marginLeft: 8 },
+
+  // ── Tarjeta offline ──
+  tarjetaOffline: { borderWidth: 1.5, borderColor: '#FCD34D' },
+  pillOffline: { backgroundColor: '#FEF3C7', borderWidth: 1, borderColor: '#FCD34D' },
+  pillTxtOffline: { fontSize: 10, color: '#92400E', fontWeight: '700' },
+
+  // ── Banner offline en modal detalle ──
+  offlineDetallePanel: {
+    flexDirection: 'row', alignItems: 'center',
+    backgroundColor: '#FEF3C7',
+    borderBottomWidth: 1, borderBottomColor: '#FCD34D',
+    paddingHorizontal: 16, paddingVertical: 12, gap: 10,
+  },
+  offlineDetallePanelIco: { fontSize: 22 },
+  offlineDetallePanelTxt: { fontSize: 13, fontWeight: '700', color: '#92400E' },
+  offlineDetallePanelSub: { fontSize: 11, color: '#B45309', marginTop: 2 },
+  offlineDetallePanelArrow: { fontSize: 18, color: '#92400E', fontWeight: 'bold' },
 });

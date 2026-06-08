@@ -47,6 +47,7 @@ export default function FormScreen({ onVolver, onMenuPress }) {
   const [generando, setGenerando] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [archivos, setArchivos] = useState({ xlsx: null, pdf: null });
+  const [modoOffline, setModoOffline] = useState(false);
 
   const validar = () => {
     // ── Pestaña 0: Diagnóstico ──
@@ -120,10 +121,11 @@ export default function FormScreen({ onVolver, onMenuPress }) {
         generarPDF(diagnostico, bajas, fotos, firma),
       ]);
 
-      // 2. Guardar el registro en almacenamiento local
-      await guardarRegistro(diagnostico, bajas, fotos, { xlsx: xlsxPath, pdf: pdfPath }, firma);
+      // 2. Guardar el registro (online o en cola offline si no hay conexión)
+      const resultado = await guardarRegistro(diagnostico, bajas, fotos, { xlsx: xlsxPath, pdf: pdfPath }, firma);
 
-      // 3. Mostrar modal de éxito
+      // 3. Mostrar modal de éxito (con indicador si fue offline)
+      setModoOffline(resultado?.offline === true);
       setArchivos({ xlsx: xlsxPath, pdf: pdfPath });
       setModalVisible(true);
     } catch (e) {
@@ -191,9 +193,19 @@ export default function FormScreen({ onVolver, onMenuPress }) {
       <Modal visible={modalVisible} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={styles.modalBox}>
-            <Text style={styles.modalIcon}>✅</Text>
-            <Text style={styles.modalTitle}>¡Reporte Guardado!</Text>
-            <Text style={styles.modalSub}>Puedes buscarlo luego en el módulo "Buscar". ¿Deseas compartirlo ahora?</Text>
+            <Text style={styles.modalIcon}>{modoOffline ? '📴' : '✅'}</Text>
+            <Text style={[styles.modalTitle, modoOffline && { color: '#B45309' }]}>
+              {modoOffline ? 'Guardado sin conexión' : '¡Reporte Guardado!'}
+            </Text>
+            {modoOffline ? (
+              <View style={styles.offlineBanner}>
+                <Text style={styles.offlineBannerTxt}>
+                  ⚠ No había conexión a internet. El reporte quedó guardado en el dispositivo y se sincronizará automáticamente cuando recuperes señal.
+                </Text>
+              </View>
+            ) : (
+              <Text style={styles.modalSub}>Puedes buscarlo luego en el módulo "Buscar". ¿Deseas compartirlo ahora?</Text>
+            )}
 
             <TouchableOpacity
               style={styles.btnArchivo}
@@ -298,4 +310,14 @@ const styles = StyleSheet.create({
   btnAmbosTxt: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
   btnCerrar: { paddingVertical: 8 },
   btnCerrarTxt: { color: '#888', fontSize: 14 },
+
+  // Banner offline en modal
+  offlineBanner: {
+    backgroundColor: '#FEF3C7',
+    borderRadius: 10, padding: 12, marginBottom: 16,
+    borderWidth: 1, borderColor: '#FCD34D', width: '100%',
+  },
+  offlineBannerTxt: {
+    fontSize: 13, color: '#92400E', lineHeight: 19, textAlign: 'center',
+  },
 });

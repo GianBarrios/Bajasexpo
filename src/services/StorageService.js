@@ -2,6 +2,12 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { supabase } from './SupabaseService';
 import { WEB_API_URL } from '../config';
 import { sanitizarObjeto } from '../utils/sanitizar';
+import {
+  agregarAColaOffline,
+  obtenerColaOffline,
+  eliminarDeColaOffline,
+  queueItemToRegistro,
+} from './OfflineService';
 
 const FOTOS_DIR = `${FileSystem.documentDirectory}fotos_guardadas/`;
 
@@ -71,28 +77,40 @@ function rowToRegistro(row) {
   };
 }
 
-// ─── API pública ─────────────────────────────────────────────────────────────
+/**
+ * Detecta si un error es de red (sin conexión, timeout, etc.)
+ * Cubre los mensajes más comunes en React Native / Expo.
+ */
+function esErrorDeRed(e) {
+  const msg = (e?.message || e?.error?.message || '').toLowerCase();
+  return (
+    msg.includes('network request failed') ||
+    msg.includes('failed to fetch') ||
+    msg.includes('network error') ||
+    msg.includes('fetch error') ||
+    msg.includes('networkerror') ||
+    msg.includes('connection') ||
+    msg.includes('offline') ||
+    msg.includes('timeout') ||
+    msg.includes('econnrefused') ||
+    msg.includes('etimedout') ||
+    msg.includes('enotfound') ||
+    msg.includes('no internet')
+  );
+}
 
-export async function guardarRegistro(diagnostico, bajas, fotos, archivos, firma) {
-  // getSession() lee desde AsyncStorage sin necesidad de red, más fiable en móvil
-  const { data: { session } } = await supabase.auth.getSession();
-  const user = session?.user;
-  if (!user) throw new Error('No autenticado');
+// ─── Guardado online (interno) ────────────────────────────────────────────────
 
-  // Sanitizar todos los campos de texto antes de guardar
-  diagnostico = sanitizarObjeto(diagnostico);
-  bajas       = sanitizarObjeto(bajas);
+/**
+ * Guarda el registro en Supabase + sube fotos a Drive + sincroniza Sheets.
+ * Requiere conexión a internet.
+ */
+async function guardarRegistroOnline({ diagnostico, bajas, fotos, archivos, firma, user, localId }) {
+  const ts = localId || Date.now().toString();
+  const foto1Uri = fotos?.foto1?.uri;
+  const foto2Uri = fotos?.foto2?.uri;
 
-  // 1. Copiar fotos a ubicación permanente local (para Excel/PDF en el celular)
-  const localId  = Date.now().toString();
-  const [foto1Uri, foto2Uri] = await Promise.all([
-    copiarFotoSegura(fotos?.foto1?.uri, localId, 1),
-    copiarFotoSegura(fotos?.foto2?.uri, localId, 2),
-  ]);
-
-  // 2. Subir fotos a Google Drive vía el servidor web en paralelo
-  //    (la clave OAuth nunca sale del servidor)
-  const ts = localId;
+  // Subir fotos a Google Drive en paralelo
   const [foto1DriveId, foto2DriveId] = await Promise.all([
     subirFotoDrive(foto1Uri, `${ts}_foto1.jpg`),
     subirFotoDrive(foto2Uri, `${ts}_foto2.jpg`),
@@ -105,8 +123,6 @@ export async function guardarRegistro(diagnostico, bajas, fotos, archivos, firma
       diagnostico,
       bajas: { ...bajas, firma: firma || null },
       fotos: {
-        // uri     → para generar Excel/PDF localmente en el celular
-        // driveId → para mostrar la foto en el dashboard web
         foto1: foto1Uri ? { uri: foto1Uri, driveId: foto1DriveId } : null,
         foto2: foto2Uri ? { uri: foto2Uri, driveId: foto2DriveId } : null,
       },
@@ -128,40 +144,147 @@ export async function guardarRegistro(diagnostico, bajas, fotos, archivos, firma
     .eq('id', user.id)
     .maybeSingle();
 
-  // Sincronizar con Google Sheets (no bloquea si falla)
   const registro = rowToRegistro(data);
+
+  // Sincronizar con Google Sheets (no bloquea si falla)
   fetch(`${WEB_API_URL}/api/sheets-sync`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       accion: 'crear',
-      registro: {
-        ...registro,
-        tecnicoNombre: perfil?.nombre || '',
-      },
+      registro: { ...registro, tecnicoNombre: perfil?.nombre || '' },
     }),
   }).catch(e => console.warn('[sheets-sync]', e.message));
 
   return registro;
 }
 
+// ─── API pública ─────────────────────────────────────────────────────────────
+
+/**
+ * Guarda un registro de baja.
+ * - Si hay conexión: guarda en Supabase, sube fotos a Drive y sincroniza Sheets.
+ * - Si no hay conexión: guarda en cola local (AsyncStorage).
+ *   Retorna { offline: true } para que la UI muestre el mensaje apropiado.
+ * Los archivos Excel y PDF siempre se generan localmente (no necesitan internet).
+ */
+export async function guardarRegistro(diagnostico, bajas, fotos, archivos, firma) {
+  const { data: { session } } = await supabase.auth.getSession();
+  const user = session?.user;
+  if (!user) throw new Error('No autenticado');
+
+  diagnostico = sanitizarObjeto(diagnostico);
+  bajas       = sanitizarObjeto(bajas);
+
+  // 1. Copiar fotos a ubicación permanente local (siempre, no requiere internet)
+  const localId = Date.now().toString();
+  const [foto1Uri, foto2Uri] = await Promise.all([
+    copiarFotoSegura(fotos?.foto1?.uri, localId, 1),
+    copiarFotoSegura(fotos?.foto2?.uri, localId, 2),
+  ]);
+
+  const fotosConUri = {
+    foto1: foto1Uri ? { uri: foto1Uri } : null,
+    foto2: foto2Uri ? { uri: foto2Uri } : null,
+  };
+
+  try {
+    // 2. Intentar guardar online
+    return await guardarRegistroOnline({
+      diagnostico, bajas,
+      fotos: fotosConUri,
+      archivos, firma,
+      user, localId,
+    });
+  } catch (e) {
+    if (esErrorDeRed(e)) {
+      // 3. Sin conexión → guardar en cola local
+      console.log('[StorageService] Sin conexión, guardando en cola offline...');
+      await agregarAColaOffline({
+        diagnostico,
+        bajas,
+        fotos: fotosConUri,
+        archivos,
+        firma,
+        userId: user.id,
+        localId,
+      });
+      return { offline: true };
+    }
+    // Error que no es de red (datos inválidos, etc.) → re-lanzar
+    throw e;
+  }
+}
+
+/**
+ * Sincroniza todos los registros pendientes de la cola offline.
+ * Llama a onProgreso({ total, procesado }) en cada paso.
+ * Retorna { sincronizados, errores, total }.
+ */
+export async function sincronizarPendientes(onProgreso) {
+  const cola = await obtenerColaOffline();
+  if (cola.length === 0) return { sincronizados: 0, errores: 0, total: 0 };
+
+  const { data: { session } } = await supabase.auth.getSession();
+  const user = session?.user;
+  if (!user) return { sincronizados: 0, errores: cola.length, total: cola.length };
+
+  let sincronizados = 0;
+  let errores = 0;
+
+  for (const item of cola) {
+    onProgreso?.({ total: cola.length, procesado: sincronizados + errores });
+    try {
+      await guardarRegistroOnline({
+        diagnostico: item.diagnostico,
+        bajas:       item.bajas,
+        fotos:       item.fotos,
+        archivos:    item.archivos,
+        firma:       item.firma,
+        user:        { id: item.userId || user.id },
+        localId:     item.localId,
+      });
+      await eliminarDeColaOffline(item.localId);
+      sincronizados++;
+    } catch (e) {
+      if (esErrorDeRed(e)) {
+        // Sigue sin conexión, dejar en cola
+        errores++;
+      } else {
+        // Error de datos / auth: descartar para no quedar en loop infinito
+        console.warn('[sync] Error no-red, descartando item:', item.localId, e.message);
+        await eliminarDeColaOffline(item.localId);
+        errores++;
+      }
+    }
+  }
+
+  return { sincronizados, errores, total: cola.length };
+}
+
 export async function obtenerRegistros() {
-  const { data, error } = await supabase
-    .from('registros')
-    .select('*')
-    .order('created_at', { ascending: false });
-  if (error) throw error;
-  return (data || []).map(rowToRegistro);
+  const cola = await obtenerColaOffline();
+  const offlineItems = cola.map(queueItemToRegistro);
+
+  try {
+    const { data, error } = await supabase
+      .from('registros')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    // Pendientes offline primero, luego los de Supabase
+    return [...offlineItems, ...(data || []).map(rowToRegistro)];
+  } catch (e) {
+    if (esErrorDeRed(e)) {
+      // Sin conexión: mostrar al menos los locales
+      return offlineItems;
+    }
+    throw e;
+  }
 }
 
 export async function buscarRegistros(query) {
-  const { data, error } = await supabase
-    .from('registros')
-    .select('*')
-    .order('created_at', { ascending: false });
-  if (error) throw error;
-
-  const todos = (data || []).map(rowToRegistro);
+  const todos = await obtenerRegistros();
   if (!query?.trim()) return todos;
 
   const q = query.toLowerCase().trim();
