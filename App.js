@@ -11,7 +11,7 @@ import AireAcondicionadoScreen from './src/screens/AireAcondicionadoScreen';
 import AntenasScreen from './src/screens/AntenasScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import CambiarPasswordScreen from './src/screens/CambiarPasswordScreen';
-import { supabase, obtenerPerfil } from './src/services/SupabaseService';
+import { supabase, obtenerPerfil, cierreSesionFueIntencional } from './src/services/SupabaseService';
 
 // ── Pantalla genérica "Próximamente" ──────────────────────────────────────────
 function PantallaProxima({ onMenuPress, titulo, emoji, color }) {
@@ -140,7 +140,14 @@ export default function App() {
 
     // Escuchar cambios de auth (login / logout)
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
+      async (event, session) => {
+        if (event === 'SIGNED_OUT' && !cierreSesionFueIntencional()) {
+          // Supabase disparó SIGNED_OUT automáticamente (token venció sin red).
+          // NO sacar al usuario — él no tocó "Cerrar sesión".
+          console.log('[App] SIGNED_OUT automático ignorado (sin conexión)');
+          return;
+        }
+
         setSession(session);
         if (session) {
           const p = await obtenerPerfil().catch(() => null);

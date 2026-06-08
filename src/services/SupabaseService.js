@@ -6,6 +6,19 @@ const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFz
 
 const PERFIL_CACHE_KEY = '@bajasexpo_perfil_cache';
 
+/**
+ * Flag para distinguir un cierre de sesión intencional (el usuario tocó
+ * "Cerrar sesión") de uno automático (Supabase no pudo refrescar el token
+ * porque no había internet).  Solo se debe mostrar el login en el primer caso.
+ */
+let _cierreSesionIntencional = false;
+
+export function cierreSesionFueIntencional() {
+  const valor = _cierreSesionIntencional;
+  _cierreSesionIntencional = false; // reset para la próxima vez
+  return valor;
+}
+
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON, {
   auth: {
     storage: AsyncStorage,
@@ -26,8 +39,9 @@ export async function login(email, password) {
   return data;
 }
 
-/** Cerrar sesión */
+/** Cerrar sesión (intencional — el usuario tocó el botón) */
 export async function logout() {
+  _cierreSesionIntencional = true;   // marcar ANTES de llamar signOut
   await supabase.auth.signOut();
   // Limpiar cache de perfil al cerrar sesión
   await AsyncStorage.removeItem(PERFIL_CACHE_KEY).catch(() => {});
