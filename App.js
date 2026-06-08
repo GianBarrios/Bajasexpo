@@ -113,22 +113,37 @@ export default function App() {
   ).current;
 
   useEffect(() => {
-    // Sesión inicial
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      setSession(session);
-      if (session) {
-        const p = await obtenerPerfil();
-        setPerfil(p);
-      }
+    // Timeout de seguridad: si tras 10 segundos el auth no resuelve,
+    // forzar la pantalla de login para no quedar atascado en el spinner.
+    const safetyTimeout = setTimeout(() => {
+      console.warn('[App] Auth timeout, forzando pantalla de login');
       setCargandoAuth(false);
-    });
+    }, 10000);
+
+    // Sesión inicial — siempre llama a setCargandoAuth(false) aunque falle
+    supabase.auth.getSession()
+      .then(async ({ data: { session } }) => {
+        setSession(session);
+        if (session) {
+          // obtenerPerfil tiene su propio timeout y cache, no puede colgar
+          const p = await obtenerPerfil().catch(() => null);
+          setPerfil(p);
+        }
+      })
+      .catch((e) => {
+        console.warn('[App] Error al obtener sesión:', e.message);
+      })
+      .finally(() => {
+        clearTimeout(safetyTimeout);
+        setCargandoAuth(false);
+      });
 
     // Escuchar cambios de auth (login / logout)
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
         setSession(session);
         if (session) {
-          const p = await obtenerPerfil();
+          const p = await obtenerPerfil().catch(() => null);
           setPerfil(p);
         } else {
           setPerfil(null);
@@ -138,7 +153,10 @@ export default function App() {
       }
     );
 
-    return () => subscription.unsubscribe();
+    return () => {
+      clearTimeout(safetyTimeout);
+      subscription.unsubscribe();
+    };
   }, []);
 
   const abrirMenu  = () => setDrawerOpen(true);
