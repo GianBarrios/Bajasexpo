@@ -9,6 +9,8 @@ import BuscarScreen from './src/screens/BuscarScreen';
 import InventarioScreen from './src/screens/InventarioScreen';
 import AireAcondicionadoScreen from './src/screens/AireAcondicionadoScreen';
 import AntenasScreen from './src/screens/AntenasScreen';
+import EntregaEquiposScreen from './src/screens/EntregaEquiposScreen';
+import EntregaFormularioScreen from './src/screens/EntregaFormularioScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import CambiarPasswordScreen from './src/screens/CambiarPasswordScreen';
 import { supabase, obtenerPerfil, cierreSesionFueIntencional } from './src/services/SupabaseService';
@@ -258,12 +260,29 @@ export default function App() {
     // ── Inventario: Antenas ──
     if (screen === 'inventario_antenas') return <AntenasScreen onMenuPress={abrirMenu} />;
 
+    // ── Entrega de Equipos ──
+    if (screen === 'entrega_equipo') {
+      if (showForm) {
+        return (
+          <EntregaFormularioScreen
+            onVolver={() => setShowForm(false)}
+            onMenuPress={abrirMenu}
+          />
+        );
+      }
+      return (
+        <EntregaEquiposScreen
+          onMenuPress={abrirMenu}
+          onNueva={() => setShowForm(true)}
+        />
+      );
+    }
+
     // ── Pantallas en desarrollo ──
     const PROXIMAS = {
-      entrega_equipo:   { titulo: 'Entrega de Equipo',               emoji: '🔄',  color: '#43A047' },
-      eliminacion_info: { titulo: 'Eliminación de Información',      emoji: '🗑️',  color: '#43A047' },
-      sala_reuniones:     { titulo: 'Sala de Reuniones',  emoji: '🏢', color: '#8E24AA' },
-      limpieza_gabinetes: { titulo: 'Limpieza Gabinetes', emoji: '🧹', color: '#8E24AA' },
+      eliminacion_info:   { titulo: 'Eliminación de Información', emoji: '🗑️', color: '#43A047' },
+      sala_reuniones:     { titulo: 'Sala de Reuniones',          emoji: '🏢', color: '#8E24AA' },
+      limpieza_gabinetes: { titulo: 'Limpieza Gabinetes',         emoji: '🧹', color: '#8E24AA' },
     };
     if (PROXIMAS[screen]) {
       const cfg = PROXIMAS[screen];

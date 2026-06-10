@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, FlatList,
   StyleSheet, Alert, Modal, ScrollView, ActivityIndicator, StatusBar,
+  KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CampoForm, SeccionHeader } from '../components/FormField';
@@ -110,10 +111,15 @@ function FormularioEquipo({ visible, inicial, nombreTecnico, onGuardar, onCerrar
           </TouchableOpacity>
         </View>
 
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
         <ScrollView
           style={styles.formScroll}
           contentContainerStyle={styles.formContent}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
         >
           {/* ── IDENTIFICACIÓN ── */}
           <SeccionHeader titulo="IDENTIFICACIÓN" icono="🏷️" />
@@ -162,10 +168,12 @@ function FormularioEquipo({ visible, inicial, nombreTecnico, onGuardar, onCerrar
 
           {/* ── OTROS ── */}
           <SeccionHeader titulo="OTROS" icono="📝" />
-          <CampoForm label="Observaciones" value={datos.otros} onChangeText={set('otros')} multiline lines={3} />
+          <CampoForm label="Observaciones" value={datos.otros} onChangeText={set('otros')} multiline lines={4} />
 
-          <View style={{ height: 40 }} />
+          {/* Espacio extra para que el campo no quede bajo el teclado */}
+          <View style={{ height: 120 }} />
         </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </Modal>
   );
