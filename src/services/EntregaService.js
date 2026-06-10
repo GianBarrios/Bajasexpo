@@ -61,6 +61,7 @@ export async function guardarEntrega(datos, archivos) {
       estado_fisico:           d.estado_fisico           || 'EQUIPO NUEVO',
       estado_fisico_entrega:   d.estado_fisico_entrega   || '',
       nombre_tecnico:          d.nombre_tecnico          || '',
+      firma_tecnico:           d.firma_tecnico           || null,
       archivos: {
         xlsx: archivos?.xlsx || null,
         pdf:  archivos?.pdf  || null,
