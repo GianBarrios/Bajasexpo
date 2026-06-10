@@ -674,9 +674,13 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress }) {
     try {
       const datosFinales = { ...datos };
 
+      // Para PDF/Excel local no incluir firma_tecnico (base64 grande rompe expo-print)
+      // La firma se guarda en Supabase y se usa solo en el PDF del web
+      const datosParaArchivos = { ...datosFinales, firma_tecnico: null };
+
       const [xlsxPath, pdfPath] = await Promise.all([
-        generarEntregaExcel(datosFinales),
-        generarEntregaPDF(datosFinales),
+        generarEntregaExcel(datosParaArchivos),
+        generarEntregaPDF(datosParaArchivos),
       ]);
 
       await guardarEntrega(datosFinales, { xlsx: xlsxPath, pdf: pdfPath });
