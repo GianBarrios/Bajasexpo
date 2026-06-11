@@ -2,18 +2,20 @@
  * PdfEntregaService.js
  * Genera el PDF de Entrega de Equipo usando expo-print (HTML → PDF).
  * El HTML replica fielmente la estructura del formato GAFS-F-236.
+ * Incluye la foto del equipo seleccionada desde el selector de la pestaña Entrega.
  */
 
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
+import { Asset } from 'expo-asset';
 
 function s(v) {
   return v ? String(v).trim() : '';
 }
 
 function check(val) {
-  return val ? '&#10003;' : ''; // ✓ or empty
+  return val ? '&#10003;' : '';
 }
 
 function siNo(val) {
@@ -21,9 +23,30 @@ function siNo(val) {
   return 'SI&nbsp;&nbsp;&nbsp;<span style="font-weight:bold;color:#1a5e20;">&#10003; NO</span>';
 }
 
-function generarHtml(datos) {
+// Convierte un require() de asset a data URI base64
+async function assetToDataUri(src) {
+  try {
+    const asset = Asset.fromModule(src);
+    await asset.downloadAsync();
+    const uri = asset.localUri || asset.uri;
+    const b64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+    const ext = (uri.split('.').pop() || 'png').toLowerCase();
+    const mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : 'image/png';
+    return `data:${mime};base64,${b64}`;
+  } catch {
+    return null;
+  }
+}
+
+function generarHtml(datos, fotoDataUri) {
   const now = new Date();
   const fechaImpresion = `${now.getDate().toString().padStart(2,'0')}/${(now.getMonth()+1).toString().padStart(2,'0')}/${now.getFullYear()}`;
+
+  const fotoHtml = fotoDataUri
+    ? `<td style="width:22%; border:1px solid #888; text-align:center; vertical-align:middle; padding:4px;">
+         <img src="${fotoDataUri}" style="max-width:100%; max-height:70px; object-fit:contain;" />
+       </td>`
+    : '';
 
   return `<!DOCTYPE html>
 <html>
@@ -87,20 +110,27 @@ td, th { border:1px solid #888; padding:2px 4px; vertical-align:middle; }
 
   <p style="margin:3px 0; font-size:7pt;">Por medio de la presente se hace entrega del equipo que a continuación se detalla:</p>
 
-  <!-- Descripción del equipo -->
+  <!-- Descripción del equipo (con foto si existe) -->
   <div class="section-bar">Descripción del equipo:</div>
   <table style="margin-bottom:4px;">
     <tr>
-      <th class="hw-sub" style="width:25%;">Marca</th>
-      <th class="hw-sub" style="width:35%;">Modelo</th>
-      <th class="hw-sub" style="width:25%;">No. Serie</th>
-      <th class="hw-sub" style="width:15%;">No. Activo</th>
+      <th class="hw-sub" style="width:${fotoDataUri ? '20%' : '25%'};">Marca</th>
+      <th class="hw-sub" style="width:${fotoDataUri ? '28%' : '35%'};">Modelo</th>
+      <th class="hw-sub" style="width:${fotoDataUri ? '20%' : '25%'};">No. Serie</th>
+      <th class="hw-sub" style="width:${fotoDataUri ? '10%' : '15%'};">No. Activo</th>
+      ${fotoDataUri ? '<th class="hw-sub" style="width:22%;">Equipo</th>' : ''}
     </tr>
     <tr>
       <td style="text-align:center;">${s(datos.marca)}</td>
       <td style="text-align:center;">${s(datos.modelo)}</td>
       <td style="text-align:center;">${s(datos.no_serie)}</td>
       <td style="text-align:center;">${s(datos.no_activo)}</td>
+      ${fotoDataUri
+        ? `<td style="text-align:center; vertical-align:middle; padding:4px;">
+             <img src="${fotoDataUri}" style="max-width:100%; max-height:60px; object-fit:contain;" />
+           </td>`
+        : ''
+      }
     </tr>
   </table>
 
@@ -253,7 +283,13 @@ td, th { border:1px solid #888; padding:2px 4px; vertical-align:middle; }
 // ─── API pública ──────────────────────────────────────────────────────────────
 
 export async function generarEntregaPDF(datos) {
-  const html = generarHtml(datos);
+  // Convertir foto de equipo a base64 si se proporcionó
+  let fotoDataUri = null;
+  if (datos.foto_equipo_src) {
+    fotoDataUri = await assetToDataUri(datos.foto_equipo_src);
+  }
+
+  const html = generarHtml(datos, fotoDataUri);
 
   const { uri: tmpUri } = await Print.printToFileAsync({
     html,

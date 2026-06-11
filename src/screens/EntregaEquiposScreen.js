@@ -12,6 +12,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { obtenerEntregas, eliminarEntrega } from '../services/EntregaService';
 import { compartirPDFEntrega, generarEntregaPDF } from '../services/PdfEntregaService';
 import { C, T, R, SH, SHARED } from '../theme';
+import { getSrcByKey } from '../constants/fotosEquipo';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -84,7 +85,13 @@ function ModalDetalle({ item, onCerrar, onEliminar }) {
   const handleCompartirPDF = async () => {
     try {
       setRegenerando(true);
-      const path = await generarEntregaPDF(item);
+      // Incluir src de la foto si se guardó el key al crear la entrega
+      const fotoKey = item.archivos?.foto_key || null;
+      const datosConFoto = {
+        ...item,
+        foto_equipo_src: getSrcByKey(fotoKey),
+      };
+      const path = await generarEntregaPDF(datosConFoto);
       setRegenerando(false);
       await compartirPDFEntrega(path);
     } catch (e) {

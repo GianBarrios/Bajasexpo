@@ -23,6 +23,7 @@ import { generarEntregaPDF, compartirPDFEntrega }                from '../servic
 import { obtenerPerfil }                                         from '../services/SupabaseService';
 import { WebView }                                              from 'react-native-webview';
 import { C, T, R, SH, SHARED }                                  from '../theme';
+import { FOTOS_EQUIPO }                                          from '../constants/fotosEquipo';
 
 // ─── Canvas de firma (mismo que FirmaTab) ─────────────────────────────────────
 const HTML_FIRMA = `
@@ -110,18 +111,7 @@ const HTML_FIRMA = `
 </script></body></html>
 `;
 
-// ─── Imágenes por tipo de equipo (precargadas) ────────────────────────────────
-// Coloca tus fotos reales en assets/equipos/ con el mismo nombre de archivo.
-const FOTOS_EQUIPO = [
-  { key: 'laptop',               label: 'Laptop',              src: require('../../assets/equipos/laptop.png') },
-  { key: 'desktop',              label: 'Desktop',             src: require('../../assets/equipos/desktop.png') },
-  { key: 'impresora_multifunc',  label: 'Imp. Multifuncional', src: require('../../assets/equipos/impresora_multifuncional.png') },
-  { key: 'impresora_termica',    label: 'Imp. Térmica',        src: require('../../assets/equipos/impresora_termica.png') },
-  { key: 'tablet_samsung',       label: 'Tablet Samsung',      src: require('../../assets/equipos/tablet_samsung.png') },
-  { key: 'telefono_ip',          label: 'Teléfono IP',         src: require('../../assets/equipos/telefono_ip.png') },
-  { key: 'amplificador',         label: 'Amplificador',        src: require('../../assets/equipos/amplificador.png') },
-  { key: 'starlink',             label: 'Starlink',            src: require('../../assets/equipos/starlink.png') },
-];
+// FOTOS_EQUIPO se importa desde ../constants/fotosEquipo
 
 // ─── Tabs ─────────────────────────────────────────────────────────────────────
 
@@ -718,13 +708,17 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress }) {
     try {
       const datosFinales = { ...datos };
 
-      // No incluir firma_tecnico (base64 grande) en el PDF local
-      // La firma se guarda en Supabase y se usa en el PDF del web
-      const datosParaArchivos = { ...datosFinales, firma_tecnico: null };
+      // No incluir firma_tecnico (base64 grande) en el PDF local.
+      // Pasar el src de la foto del equipo para que el servicio lo convierta a base64.
+      const datosParaArchivos = {
+        ...datosFinales,
+        firma_tecnico: null,
+        foto_equipo_src: fotoEquipo?.src ?? null,
+      };
 
       const pdfPath = await generarEntregaPDF(datosParaArchivos);
 
-      await guardarEntrega(datosFinales, { pdf: pdfPath });
+      await guardarEntrega(datosFinales, { pdf: pdfPath, foto_key: fotoEquipo?.key || null });
       setArchivos({ pdf: pdfPath });
       setModal(true);
     } catch (e) {

@@ -63,8 +63,9 @@ export async function guardarEntrega(datos, archivos) {
       nombre_tecnico:          d.nombre_tecnico          || '',
       firma_tecnico:           datos.firma_tecnico        || null, // sin sanitizar: es base64 data URL
       archivos: {
-        xlsx: archivos?.xlsx || null,
-        pdf:  archivos?.pdf  || null,
+        xlsx:     archivos?.xlsx     || null,
+        pdf:      archivos?.pdf      || null,
+        foto_key: archivos?.foto_key || null,
       },
     })
     .select()
