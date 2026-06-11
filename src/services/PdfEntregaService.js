@@ -110,27 +110,20 @@ td, th { border:1px solid #888; padding:2px 4px; vertical-align:middle; }
 
   <p style="margin:3px 0; font-size:7pt;">Por medio de la presente se hace entrega del equipo que a continuación se detalla:</p>
 
-  <!-- Descripción del equipo (con foto si existe) -->
+  <!-- Descripción del equipo -->
   <div class="section-bar">Descripción del equipo:</div>
   <table style="margin-bottom:4px;">
     <tr>
-      <th class="hw-sub" style="width:${fotoDataUri ? '20%' : '25%'};">Marca</th>
-      <th class="hw-sub" style="width:${fotoDataUri ? '28%' : '35%'};">Modelo</th>
-      <th class="hw-sub" style="width:${fotoDataUri ? '20%' : '25%'};">No. Serie</th>
-      <th class="hw-sub" style="width:${fotoDataUri ? '10%' : '15%'};">No. Activo</th>
-      ${fotoDataUri ? '<th class="hw-sub" style="width:22%;">Equipo</th>' : ''}
+      <th class="hw-sub" style="width:25%;">Marca</th>
+      <th class="hw-sub" style="width:35%;">Modelo</th>
+      <th class="hw-sub" style="width:25%;">No. Serie</th>
+      <th class="hw-sub" style="width:15%;">No. Activo</th>
     </tr>
     <tr>
       <td style="text-align:center;">${s(datos.marca)}</td>
       <td style="text-align:center;">${s(datos.modelo)}</td>
       <td style="text-align:center;">${s(datos.no_serie)}</td>
       <td style="text-align:center;">${s(datos.no_activo)}</td>
-      ${fotoDataUri
-        ? `<td style="text-align:center; vertical-align:middle; padding:4px;">
-             <img src="${fotoDataUri}" style="max-width:100%; max-height:60px; object-fit:contain;" />
-           </td>`
-        : ''
-      }
     </tr>
   </table>
 
@@ -240,11 +233,17 @@ td, th { border:1px solid #888; padding:2px 4px; vertical-align:middle; }
     El equipo goza de un periodo de (3 años) de garantía, el cual se debe de verificar en su momento con el departamento de informática (Service Desk) cuando el equipo sufra algún desperfecto de fábrica y que no fuera causado por mal uso por parte del usuario.
   </div>
 
-  <!-- Estado físico en que se entregó -->
+  <!-- Estado físico en que se entregó (+ foto del equipo centrada) -->
   <table style="margin:6px 0;">
     <tr>
-      <td class="label" style="width:38%;">Estado físico en que se entregó el equipo</td>
-      <td style="min-height:24px;">${s(datos.estado_fisico_entrega)}</td>
+      <td class="label" style="width:38%; vertical-align:top; padding-top:6px;">Estado físico en que se entregó el equipo</td>
+      <td style="text-align:center; vertical-align:middle; padding:8px; height:${fotoDataUri ? '110px' : '28px'};">
+        ${fotoDataUri
+          ? `<img src="${fotoDataUri}" style="max-width:140px; max-height:96px; object-fit:contain; display:block; margin:0 auto;" />
+             ${s(datos.estado_fisico_entrega) ? `<div style="font-size:7pt; margin-top:4px; color:#333;">${s(datos.estado_fisico_entrega)}</div>` : ''}`
+          : s(datos.estado_fisico_entrega)
+        }
+      </td>
     </tr>
   </table>
 
