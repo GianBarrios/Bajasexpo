@@ -71,16 +71,24 @@ async function archivoDeHoja(zip, nombreHoja) {
   return target.startsWith('worksheets/') ? `xl/${target}` : `xl/worksheets/${target}`;
 }
 
-// ─── Función principal ───────────────────────────────────────────────────────
+// ─── Caché del template (evita leer disco en cada generación) ────────────────
+let _templateB64Cache = null;
 
-export async function generarEntregaExcel(datos) {
-  // 1. Cargar template
+async function cargarTemplateB64() {
+  if (_templateB64Cache) return _templateB64Cache;
   const asset = Asset.fromModule(require('../../assets/template_entrega.xlsx'));
   await asset.downloadAsync();
   const uri = asset.localUri || asset.uri;
   if (!uri) throw new Error('No se pudo cargar la plantilla de entrega.');
+  _templateB64Cache = await FileSystem.readAsStringAsync(uri, { encoding: 'base64' });
+  return _templateB64Cache;
+}
 
-  const templateB64 = await FileSystem.readAsStringAsync(uri, { encoding: 'base64' });
+// ─── Función principal ───────────────────────────────────────────────────────
+
+export async function generarEntregaExcel(datos) {
+  // 1. Cargar template (cacheado en memoria)
+  const templateB64 = await cargarTemplateB64();
   const zip = await JSZip.loadAsync(templateB64, { base64: true });
 
   // 2. Localizar hoja Laptop
@@ -143,7 +151,7 @@ export async function generarEntregaExcel(datos) {
   zip.file(hojaFile, xml);
 
   // 3. Generar archivo final
-  const outputB64 = await zip.generateAsync({ type: 'base64', compression: 'DEFLATE' });
+  const outputB64 = await zip.generateAsync({ type: 'base64', compression: 'DEFLATE', compressionOptions: { level: 1 } });
 
   const san = (v) => (v || '').trim().toUpperCase()
     .replace(/[^A-Z0-9]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');

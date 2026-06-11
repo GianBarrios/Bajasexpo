@@ -234,16 +234,24 @@ async function embebidFotos(zip, fotos) {
   zip.file('[Content_Types].xml', ct);
 }
 
-// ─── Función principal ───────────────────────────────────────────────────────
+// ─── Caché del template ───────────────────────────────────────────────────────
+let _templateB64Cache = null;
 
-export async function generarReporte(diagnostico, bajas, fotos) {
-  // 1. Cargar la plantilla original sin modificar
+async function cargarTemplateB64() {
+  if (_templateB64Cache) return _templateB64Cache;
   const asset = Asset.fromModule(require('../../assets/template.xlsx'));
   await asset.downloadAsync();
   const uri = asset.localUri || asset.uri;
   if (!uri) throw new Error('No se pudo cargar la plantilla Excel.');
+  _templateB64Cache = await FileSystem.readAsStringAsync(uri, { encoding: 'base64' });
+  return _templateB64Cache;
+}
 
-  const templateB64 = await FileSystem.readAsStringAsync(uri, { encoding: 'base64' });
+// ─── Función principal ───────────────────────────────────────────────────────
+
+export async function generarReporte(diagnostico, bajas, fotos) {
+  // 1. Cargar la plantilla (cacheada en memoria)
+  const templateB64 = await cargarTemplateB64();
 
   // 2. Abrir como ZIP (preserva TODO el formato original)
   const zip = await JSZip.loadAsync(templateB64, { base64: true });
@@ -324,7 +332,7 @@ export async function generarReporte(diagnostico, bajas, fotos) {
   }
 
   // 7. Generar ZIP final (mismo formato, solo celdas cambiadas)
-  const outputB64 = await zip.generateAsync({ type: 'base64', compression: 'DEFLATE' });
+  const outputB64 = await zip.generateAsync({ type: 'base64', compression: 'DEFLATE', compressionOptions: { level: 1 } });
 
   const san      = (v) => (v || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
   const fileName = `AF${san(diagnostico.codigoActivo)}_${san(diagnostico.nombre)}_${san(diagnostico.equipo)}.xlsx`;
