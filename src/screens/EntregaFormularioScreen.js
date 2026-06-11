@@ -500,6 +500,8 @@ function TabEntrega({ datos, onChange, fotoEquipo, onFotoChange }) {
   const set = (k) => (v) => onChange({ ...datos, [k]: v });
   const wvRef = useRef(null);
   const [modalFirma, setModalFirma] = useState(false);
+  const [busqFoto, setBusqFoto]     = useState('');
+  const [listaAbierta, setListaAbierta] = useState(false);
 
   const inject = (cmd) =>
     wvRef.current?.injectJavaScript(`document.dispatchEvent(new MessageEvent('message',{data:'${cmd}'}));true;`);
@@ -511,6 +513,22 @@ function TabEntrega({ datos, onChange, fotoEquipo, onFotoChange }) {
     } catch {}
   }, [datos, onChange]);
 
+  const fotosFiltradas = FOTOS_EQUIPO.filter(f =>
+    f.label.toLowerCase().includes(busqFoto.toLowerCase())
+  );
+
+  const seleccionar = (item) => {
+    onFotoChange?.({ key: item.key, src: item.src });
+    setBusqFoto(item.label);
+    setListaAbierta(false);
+  };
+
+  const limpiar = () => {
+    onFotoChange?.(null);
+    setBusqFoto('');
+    setListaAbierta(false);
+  };
+
   return (
     <ScrollView
       contentContainerStyle={st.tabContent}
@@ -518,35 +536,40 @@ function TabEntrega({ datos, onChange, fotoEquipo, onFotoChange }) {
     >
       {/* ── Selector de foto del equipo ── */}
       <Text style={st.seccionTitulo}>📷 Foto del equipo</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={st.fotoSelectorScroll}>
-        {/* Opción: Ninguna */}
-        <TouchableOpacity
-          style={[st.fotoOpcion, !fotoEquipo && st.fotoOpcionActiva]}
-          onPress={() => onFotoChange?.(null)}
-        >
-          <View style={st.fotoNingunaBox}>
-            <Text style={st.fotoNingunaIco}>✕</Text>
-          </View>
-          <Text style={[st.fotoOpcionLabel, !fotoEquipo && st.fotoOpcionLabelActiva]}>Ninguna</Text>
-        </TouchableOpacity>
-        {/* Opciones de equipo */}
-        {FOTOS_EQUIPO.map(item => {
-          const activa = fotoEquipo?.key === item.key;
-          return (
+      <View style={st.fotoBuscadorWrap}>
+        <TextInput
+          style={st.fotoBuscadorInput}
+          placeholder="Buscar equipo..."
+          placeholderTextColor="#9E9E9E"
+          value={busqFoto}
+          onChangeText={t => { setBusqFoto(t); setListaAbierta(true); }}
+          onFocus={() => setListaAbierta(true)}
+        />
+        {busqFoto ? (
+          <TouchableOpacity onPress={limpiar} style={st.fotoBuscadorClear}>
+            <Text style={st.fotoBuscadorClearTxt}>✕</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+
+      {/* Lista desplegable */}
+      {listaAbierta && fotosFiltradas.length > 0 && (
+        <View style={st.fotoLista}>
+          {fotosFiltradas.map(item => (
             <TouchableOpacity
               key={item.key}
-              style={[st.fotoOpcion, activa && st.fotoOpcionActiva]}
-              onPress={() => onFotoChange?.({ key: item.key, src: item.src })}
+              style={st.fotoListaItem}
+              onPress={() => seleccionar(item)}
             >
-              <Image source={item.src} style={st.fotoOpcionImg} resizeMode="contain" />
-              <Text style={[st.fotoOpcionLabel, activa && st.fotoOpcionLabelActiva]}>{item.label}</Text>
+              <Image source={item.src} style={st.fotoListaThumb} resizeMode="contain" />
+              <Text style={st.fotoListaLabel}>{item.label}</Text>
             </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+          ))}
+        </View>
+      )}
 
       {/* Foto seleccionada grande */}
-      {fotoEquipo && (
+      {fotoEquipo && !listaAbierta && (
         <View style={st.fotoEquipoWrap}>
           <Image source={fotoEquipo.src} style={st.fotoEquipoImg} resizeMode="contain" />
         </View>
@@ -1010,30 +1033,36 @@ const st = StyleSheet.create({
   modalCerrar:    { paddingVertical: 8 },
   modalCerrarTxt: { color: '#888', fontSize: 14 },
 
-  // Selector de foto del equipo
-  fotoSelectorScroll: { marginTop: 8, marginBottom: 4 },
-  fotoOpcion: {
-    alignItems: 'center', marginRight: 10,
-    borderWidth: 2, borderColor: 'transparent',
-    borderRadius: 10, padding: 6,
+  // Buscador de foto
+  fotoBuscadorWrap: {
+    flexDirection: 'row', alignItems: 'center',
+    borderWidth: 1.5, borderColor: '#CFD8DC', borderRadius: 10,
+    backgroundColor: '#fff', marginTop: 6, paddingHorizontal: 10,
   },
-  fotoOpcionActiva: { borderColor: '#2E7D32', backgroundColor: '#E8F5E9' },
-  fotoOpcionImg: { width: 64, height: 64, borderRadius: 6 },
-  fotoOpcionLabel: { fontSize: 10, color: '#666', marginTop: 4, textAlign: 'center' },
-  fotoOpcionLabelActiva: { color: '#2E7D32', fontWeight: '700' },
-  fotoNingunaBox: {
-    width: 64, height: 64, borderRadius: 6,
-    backgroundColor: '#ECEFF1', alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: '#CFD8DC',
+  fotoBuscadorInput: {
+    flex: 1, height: 44, fontSize: 15, color: '#263238',
   },
-  fotoNingunaIco: { fontSize: 22, color: '#90A4AE' },
+  fotoBuscadorClear: { padding: 6 },
+  fotoBuscadorClearTxt: { fontSize: 14, color: '#90A4AE' },
+  // Lista desplegable
+  fotoLista: {
+    borderWidth: 1, borderColor: '#CFD8DC', borderRadius: 10,
+    backgroundColor: '#fff', marginTop: 4, overflow: 'hidden',
+  },
+  fotoListaItem: {
+    flexDirection: 'row', alignItems: 'center',
+    paddingVertical: 10, paddingHorizontal: 12,
+    borderBottomWidth: 1, borderBottomColor: '#F0F0F0',
+  },
+  fotoListaThumb: { width: 40, height: 40, borderRadius: 6, marginRight: 12 },
+  fotoListaLabel: { fontSize: 15, color: '#263238' },
   // Foto seleccionada grande
   fotoEquipoWrap: {
     marginTop: 8, alignItems: 'center',
     backgroundColor: '#F0F4F0', borderRadius: 12,
     padding: 12, borderWidth: 1, borderColor: '#C8D8C8',
   },
-  fotoEquipoImg:   { width: '100%', height: 180, borderRadius: 8 },
+  fotoEquipoImg: { width: '100%', height: 180, borderRadius: 8 },
 
   // Nombre técnico solo lectura
   tecnicoReadOnly: {
