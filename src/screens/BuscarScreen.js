@@ -11,7 +11,6 @@ import {
   sincronizarPendientes,
 } from '../services/StorageService';
 import { contarPendientes, eliminarDeColaOffline } from '../services/OfflineService';
-import { compartirArchivo } from '../services/ExcelService';
 import { compartirPDF } from '../services/PdfService';
 
 // ─── Utilidades ───────────────────────────────────────────────────────────────
@@ -141,17 +140,16 @@ function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, 
     }
   };
 
-  const handleCompartir = async (tipo) => {
+  const handleCompartir = async () => {
     setCompartiendo(true);
     try {
-      const path  = tipo === 'xlsx' ? registro.archivos?.xlsx : registro.archivos?.pdf;
+      const path = registro.archivos?.pdf;
       const existe = await existeArchivo(path);
       if (!existe) {
-        Alert.alert('Archivo no disponible', 'El archivo ya no se encuentra en el dispositivo. Vuelve a generar el reporte desde el formulario.');
+        Alert.alert('Archivo no disponible', 'El PDF ya no se encuentra en el dispositivo. Vuelve a generar el reporte desde el formulario.');
         return;
       }
-      if (tipo === 'xlsx') await compartirArchivo(path);
-      else                 await compartirPDF(path);
+      await compartirPDF(path);
     } catch (e) {
       Alert.alert('Error', e.message);
     } finally {
@@ -415,24 +413,8 @@ function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, 
             )}
 
             <TouchableOpacity
-              style={[styles.shareBtn, styles.shareBtnExcel, !registro.archivos?.xlsx && styles.shareBtnDis]}
-              onPress={() => handleCompartir('xlsx')}
-              disabled={compartiendo || !registro.archivos?.xlsx}
-              activeOpacity={0.8}
-            >
-              <View style={[styles.shareIcoWrap, { backgroundColor: '#E8F5E9' }]}>
-                <Text style={styles.shareIco}>📊</Text>
-              </View>
-              <View style={styles.shareTxts}>
-                <Text style={styles.shareTitulo}>Compartir Excel</Text>
-                <Text style={styles.shareSub}>Con formato, fórmulas y fotos</Text>
-              </View>
-              <Text style={styles.shareArrow}>›</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
               style={[styles.shareBtn, styles.shareBtnPdf, !registro.archivos?.pdf && styles.shareBtnDis]}
-              onPress={() => handleCompartir('pdf')}
+              onPress={handleCompartir}
               disabled={compartiendo || !registro.archivos?.pdf}
               activeOpacity={0.8}
             >
@@ -444,21 +426,6 @@ function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, 
                 <Text style={styles.shareSub}>Listo para imprimir o enviar</Text>
               </View>
               <Text style={styles.shareArrow}>›</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.shareBtnAmbos,
-                (!registro.archivos?.xlsx || !registro.archivos?.pdf) && styles.shareBtnDis,
-              ]}
-              onPress={async () => {
-                await handleCompartir('xlsx');
-                setTimeout(() => handleCompartir('pdf'), 1500);
-              }}
-              disabled={compartiendo || !registro.archivos?.xlsx || !registro.archivos?.pdf}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.shareBtnAmbosTxt}>📤  Compartir ambos archivos</Text>
             </TouchableOpacity>
           </View>
 

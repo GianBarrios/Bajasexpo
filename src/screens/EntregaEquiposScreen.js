@@ -10,10 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { obtenerEntregas, eliminarEntrega } from '../services/EntregaService';
-import { compartirExcelEntrega }            from '../services/ExcelEntregaService';
-import { compartirPDFEntrega }              from '../services/PdfEntregaService';
-import { generarEntregaExcel }              from '../services/ExcelEntregaService';
-import { generarEntregaPDF }                from '../services/PdfEntregaService';
+import { compartirPDFEntrega, generarEntregaPDF } from '../services/PdfEntregaService';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -82,18 +79,6 @@ function ModalDetalle({ item, onCerrar, onEliminar }) {
   const insets = useSafeAreaInsets();
 
   if (!item) return null;
-
-  const handleCompartirExcel = async () => {
-    try {
-      setRegenerando(true);
-      const path = await generarEntregaExcel(item);
-      setRegenerando(false);
-      await compartirExcelEntrega(path);
-    } catch (e) {
-      setRegenerando(false);
-      Alert.alert('Error', e.message);
-    }
-  };
 
   const handleCompartirPDF = async () => {
     try {
@@ -214,10 +199,6 @@ function ModalDetalle({ item, onCerrar, onEliminar }) {
           {regenerando
             ? <View style={st.regenBox}><ActivityIndicator color="#2E7D32" /><Text style={st.regenTxt}>Generando archivo...</Text></View>
             : <View style={[st.modalActions, { paddingBottom: insets.bottom + 14 }]}>
-                <TouchableOpacity style={[st.actionBtn, { backgroundColor: '#E8F5E9' }]} onPress={handleCompartirExcel}>
-                  <Text style={st.actionBtnIco}>📊</Text>
-                  <Text style={[st.actionBtnTxt, { color: '#1B5E20' }]}>Excel</Text>
-                </TouchableOpacity>
                 <TouchableOpacity style={[st.actionBtn, { backgroundColor: '#FEE2E2' }]} onPress={handleCompartirPDF}>
                   <Text style={st.actionBtnIco}>📄</Text>
                   <Text style={[st.actionBtnTxt, { color: '#991B1B' }]}>PDF</Text>

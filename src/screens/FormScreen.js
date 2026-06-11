@@ -9,7 +9,6 @@ import DiagnosticoTab from './DiagnosticoTab';
 import BajasTab from './BajasTab';
 import FotosTab from './FotosTab';
 import FirmaTab from './FirmaTab';
-import { generarReporte, compartirArchivo } from '../services/ExcelService';
 import { generarPDF, compartirPDF } from '../services/PdfService';
 import { guardarRegistro } from '../services/StorageService';
 
@@ -46,7 +45,7 @@ export default function FormScreen({ onVolver, onMenuPress }) {
   const [firma, setFirma] = useState(null);
   const [generando, setGenerando] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
-  const [archivos, setArchivos] = useState({ xlsx: null, pdf: null });
+  const [archivos, setArchivos] = useState({ pdf: null });
   const [modoOffline, setModoOffline] = useState(false);
 
   const validar = () => {
@@ -115,18 +114,15 @@ export default function FormScreen({ onVolver, onMenuPress }) {
     if (!validar()) return;
     setGenerando(true);
     try {
-      // 1. Generar ambos archivos en paralelo
-      const [xlsxPath, pdfPath] = await Promise.all([
-        generarReporte(diagnostico, bajas, fotos),
-        generarPDF(diagnostico, bajas, fotos, firma),
-      ]);
+      // 1. Generar PDF
+      const pdfPath = await generarPDF(diagnostico, bajas, fotos, firma);
 
       // 2. Guardar el registro (online o en cola offline si no hay conexión)
-      const resultado = await guardarRegistro(diagnostico, bajas, fotos, { xlsx: xlsxPath, pdf: pdfPath }, firma);
+      const resultado = await guardarRegistro(diagnostico, bajas, fotos, { pdf: pdfPath }, firma);
 
       // 3. Mostrar modal de éxito (con indicador si fue offline)
       setModoOffline(resultado?.offline === true);
-      setArchivos({ xlsx: xlsxPath, pdf: pdfPath });
+      setArchivos({ pdf: pdfPath });
       setModalVisible(true);
     } catch (e) {
       Alert.alert('Error', `No se pudo guardar el reporte:\n${e.message}`);
@@ -208,17 +204,6 @@ export default function FormScreen({ onVolver, onMenuPress }) {
             )}
 
             <TouchableOpacity
-              style={styles.btnArchivo}
-              onPress={() => { setModalVisible(false); compartirArchivo(archivos.xlsx); }}
-            >
-              <Text style={styles.btnArchivoIcono}>📊</Text>
-              <View>
-                <Text style={styles.btnArchivoTitulo}>Compartir Excel (.xlsx)</Text>
-                <Text style={styles.btnArchivoSub}>Con formato, fórmulas y fotos</Text>
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
               style={[styles.btnArchivo, styles.btnArchivoPDF]}
               onPress={() => { setModalVisible(false); compartirPDF(archivos.pdf); }}
             >
@@ -227,17 +212,6 @@ export default function FormScreen({ onVolver, onMenuPress }) {
                 <Text style={styles.btnArchivoTitulo}>Compartir PDF</Text>
                 <Text style={styles.btnArchivoSub}>Listo para imprimir o enviar</Text>
               </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.btnAmbos}
-              onPress={() => {
-                setModalVisible(false);
-                compartirArchivo(archivos.xlsx);
-                setTimeout(() => compartirPDF(archivos.pdf), 1500);
-              }}
-            >
-              <Text style={styles.btnAmbosTxt}>📤  Compartir ambos</Text>
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.btnCerrar} onPress={() => setModalVisible(false)}>

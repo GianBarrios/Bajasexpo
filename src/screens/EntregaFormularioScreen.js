@@ -19,7 +19,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { buscarEquipoPorActivo }                                 from '../services/InventarioService';
 import { guardarEntrega }                                        from '../services/EntregaService';
-import { generarEntregaExcel, compartirExcelEntrega }            from '../services/ExcelEntregaService';
 import { generarEntregaPDF, compartirPDFEntrega }                from '../services/PdfEntregaService';
 import { obtenerPerfil }                                         from '../services/SupabaseService';
 import { WebView }                                              from 'react-native-webview';
@@ -669,7 +668,7 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress }) {
   const [datos,          setDatos]          = useState({ ...INICIAL });
   const [generando,      setGenerando]      = useState(false);
   const [modalVisible,   setModal]          = useState(false);
-  const [archivos,       setArchivos]       = useState({ xlsx: null, pdf: null });
+  const [archivos,       setArchivos]       = useState({ pdf: null });
   const [activoValidado, setActivoValidado] = useState(false);
   const [fotoEquipo,     setFotoEquipo]     = useState(null);
 
@@ -718,17 +717,14 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress }) {
     try {
       const datosFinales = { ...datos };
 
-      // Para PDF/Excel local no incluir firma_tecnico (base64 grande rompe expo-print)
-      // La firma se guarda en Supabase y se usa solo en el PDF del web
+      // No incluir firma_tecnico (base64 grande) en el PDF local
+      // La firma se guarda en Supabase y se usa en el PDF del web
       const datosParaArchivos = { ...datosFinales, firma_tecnico: null };
 
-      const [xlsxPath, pdfPath] = await Promise.all([
-        generarEntregaExcel(datosParaArchivos),
-        generarEntregaPDF(datosParaArchivos),
-      ]);
+      const pdfPath = await generarEntregaPDF(datosParaArchivos);
 
-      await guardarEntrega(datosFinales, { xlsx: xlsxPath, pdf: pdfPath });
-      setArchivos({ xlsx: xlsxPath, pdf: pdfPath });
+      await guardarEntrega(datosFinales, { pdf: pdfPath });
+      setArchivos({ pdf: pdfPath });
       setModal(true);
     } catch (e) {
       Alert.alert('Error', `No se pudo guardar: ${e.message}`);
@@ -806,18 +802,7 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress }) {
           <View style={st.modalBox}>
             <Text style={st.modalIco}>✅</Text>
             <Text style={st.modalTitle}>¡Entrega Guardada!</Text>
-            <Text style={st.modalSub}>Los reportes se generaron correctamente. ¿Deseas compartirlos?</Text>
-
-            <TouchableOpacity
-              style={[st.modalBtn, { backgroundColor: '#E8F5E9', borderColor: '#A5D6A7' }]}
-              onPress={() => { setModal(false); compartirExcelEntrega(archivos.xlsx); }}
-            >
-              <Text style={st.modalBtnIco}>📊</Text>
-              <View>
-                <Text style={[st.modalBtnTxt, { color: '#1B5E20' }]}>Compartir Excel</Text>
-                <Text style={st.modalBtnSub}>Formato GAFS-F-236</Text>
-              </View>
-            </TouchableOpacity>
+            <Text style={st.modalSub}>El PDF se generó correctamente. ¿Deseas compartirlo?</Text>
 
             <TouchableOpacity
               style={[st.modalBtn, { backgroundColor: '#FEE2E2', borderColor: '#FCA5A5' }]}
@@ -828,17 +813,6 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress }) {
                 <Text style={[st.modalBtnTxt, { color: '#991B1B' }]}>Compartir PDF</Text>
                 <Text style={st.modalBtnSub}>Listo para imprimir</Text>
               </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={st.modalBtnAmbos}
-              onPress={() => {
-                setModal(false);
-                compartirExcelEntrega(archivos.xlsx);
-                setTimeout(() => compartirPDFEntrega(archivos.pdf), 1500);
-              }}
-            >
-              <Text style={st.modalBtnAmbosTxt}>📤  Compartir ambos archivos</Text>
             </TouchableOpacity>
 
             <TouchableOpacity style={st.modalCerrar} onPress={() => setModal(false)}>
