@@ -112,24 +112,15 @@ const HTML_FIRMA = `
 
 // ─── Imágenes por tipo de equipo (precargadas) ────────────────────────────────
 // Coloca tus fotos reales en assets/equipos/ con el mismo nombre de archivo.
-const FOTOS_EQUIPO = {
-  laptop:     require('../../assets/equipos/laptop.png'),
-  desktop:    require('../../assets/equipos/desktop.png'),
-  escritorio: require('../../assets/equipos/desktop.png'),
-  all_in_one: require('../../assets/equipos/all_in_one.png'),
-  impresora:  require('../../assets/equipos/impresora.png'),
-  monitor:    require('../../assets/equipos/monitor.png'),
-  tablet:     require('../../assets/equipos/tablet.png'),
-  servidor:   require('../../assets/equipos/servidor.png'),
-};
-
-function getFotoEquipo(tipo = '', familia = '') {
-  const texto = (tipo + ' ' + familia).toLowerCase();
-  for (const [clave, img] of Object.entries(FOTOS_EQUIPO)) {
-    if (texto.includes(clave)) return img;
-  }
-  return null;
-}
+const FOTOS_EQUIPO = [
+  { key: 'laptop',     label: 'Laptop',     src: require('../../assets/equipos/laptop.png') },
+  { key: 'desktop',    label: 'Desktop',    src: require('../../assets/equipos/desktop.png') },
+  { key: 'all_in_one', label: 'All in One', src: require('../../assets/equipos/all_in_one.png') },
+  { key: 'impresora',  label: 'Impresora',  src: require('../../assets/equipos/impresora.png') },
+  { key: 'monitor',    label: 'Monitor',    src: require('../../assets/equipos/monitor.png') },
+  { key: 'tablet',     label: 'Tablet',     src: require('../../assets/equipos/tablet.png') },
+  { key: 'servidor',   label: 'Servidor',   src: require('../../assets/equipos/servidor.png') },
+];
 
 // ─── Tabs ─────────────────────────────────────────────────────────────────────
 
@@ -320,8 +311,8 @@ function TabEquipo({ datos, onChange, onValidado, onFotoEquipo }) {
           return ['Oficina Central', loc, fecha].filter(Boolean).join(', ');
         })(),
       });
-      // Foto automática según tipo de equipo
-      onFotoEquipo?.(getFotoEquipo(equipo.tipo, equipo.familia));
+      // Foto: se elige manualmente en TabEntrega (ya no auto-selecciona)
+      onFotoEquipo?.(null);
       setEstadoBusq('ok');
       onValidado(true);
     } catch (e) {
@@ -504,7 +495,7 @@ function TabSoftware({ datos, onChange }) {
 
 const ESTADOS_FISICOS = ['EQUIPO NUEVO', 'EQUIPO SEMINUEVO', 'EQUIPO REACONDICIONADO', 'EQUIPO USADO'];
 
-function TabEntrega({ datos, onChange, fotoEquipo }) {
+function TabEntrega({ datos, onChange, fotoEquipo, onFotoChange }) {
   const set = (k) => (v) => onChange({ ...datos, [k]: v });
   const wvRef = useRef(null);
   const [modalFirma, setModalFirma] = useState(false);
@@ -524,7 +515,43 @@ function TabEntrega({ datos, onChange, fotoEquipo }) {
       contentContainerStyle={st.tabContent}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={st.seccionTitulo}>Estado del equipo</Text>
+      {/* ── Selector de foto del equipo ── */}
+      <Text style={st.seccionTitulo}>📷 Foto del equipo</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={st.fotoSelectorScroll}>
+        {/* Opción: Ninguna */}
+        <TouchableOpacity
+          style={[st.fotoOpcion, !fotoEquipo && st.fotoOpcionActiva]}
+          onPress={() => onFotoChange?.(null)}
+        >
+          <View style={st.fotoNingunaBox}>
+            <Text style={st.fotoNingunaIco}>✕</Text>
+          </View>
+          <Text style={[st.fotoOpcionLabel, !fotoEquipo && st.fotoOpcionLabelActiva]}>Ninguna</Text>
+        </TouchableOpacity>
+        {/* Opciones de equipo */}
+        {FOTOS_EQUIPO.map(item => {
+          const activa = fotoEquipo?.key === item.key;
+          return (
+            <TouchableOpacity
+              key={item.key}
+              style={[st.fotoOpcion, activa && st.fotoOpcionActiva]}
+              onPress={() => onFotoChange?.({ key: item.key, src: item.src })}
+            >
+              <Image source={item.src} style={st.fotoOpcionImg} resizeMode="contain" />
+              <Text style={[st.fotoOpcionLabel, activa && st.fotoOpcionLabelActiva]}>{item.label}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {/* Foto seleccionada grande */}
+      {fotoEquipo && (
+        <View style={st.fotoEquipoWrap}>
+          <Image source={fotoEquipo.src} style={st.fotoEquipoImg} resizeMode="contain" />
+        </View>
+      )}
+
+      <Text style={[st.seccionTitulo, { marginTop: 16 }]}>Estado del equipo</Text>
 
       <View style={st.campo}>
         <Text style={st.campoLabel}>Estado Físico *</Text>
@@ -542,13 +569,6 @@ function TabEntrega({ datos, onChange, fotoEquipo }) {
           ))}
         </View>
       </View>
-
-      {fotoEquipo && (
-        <View style={st.fotoEquipoWrap}>
-          <Text style={st.fotoEquipoLabel}>📷 Foto del equipo</Text>
-          <Image source={fotoEquipo} style={st.fotoEquipoImg} resizeMode="contain" />
-        </View>
-      )}
 
       {/* Nombre del usuario — solo lectura, viene del perfil */}
       <Text style={[st.seccionTitulo, { marginTop: 16 }]}>Nombre del usuario</Text>
@@ -735,7 +755,7 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress }) {
             <TabSoftware datos={datos} onChange={setDatos} />
           </View>
           <View style={[{ flex: 1 }, tabActiva !== 3 && { display: 'none' }]}>
-            <TabEntrega  datos={datos} onChange={setDatos} fotoEquipo={fotoEquipo} />
+            <TabEntrega  datos={datos} onChange={setDatos} fotoEquipo={fotoEquipo} onFotoChange={setFotoEquipo} />
           </View>
         </View>
 
@@ -989,13 +1009,29 @@ const st = StyleSheet.create({
   modalCerrar:    { paddingVertical: 8 },
   modalCerrarTxt: { color: '#888', fontSize: 14 },
 
-  // Foto de equipo precargada
+  // Selector de foto del equipo
+  fotoSelectorScroll: { marginTop: 8, marginBottom: 4 },
+  fotoOpcion: {
+    alignItems: 'center', marginRight: 10,
+    borderWidth: 2, borderColor: 'transparent',
+    borderRadius: 10, padding: 6,
+  },
+  fotoOpcionActiva: { borderColor: '#2E7D32', backgroundColor: '#E8F5E9' },
+  fotoOpcionImg: { width: 64, height: 64, borderRadius: 6 },
+  fotoOpcionLabel: { fontSize: 10, color: '#666', marginTop: 4, textAlign: 'center' },
+  fotoOpcionLabelActiva: { color: '#2E7D32', fontWeight: '700' },
+  fotoNingunaBox: {
+    width: 64, height: 64, borderRadius: 6,
+    backgroundColor: '#ECEFF1', alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: '#CFD8DC',
+  },
+  fotoNingunaIco: { fontSize: 22, color: '#90A4AE' },
+  // Foto seleccionada grande
   fotoEquipoWrap: {
-    marginTop: 16, alignItems: 'center',
+    marginTop: 8, alignItems: 'center',
     backgroundColor: '#F0F4F0', borderRadius: 12,
     padding: 12, borderWidth: 1, borderColor: '#C8D8C8',
   },
-  fotoEquipoLabel: { fontSize: 12, color: '#5A7A5A', fontWeight: '600', marginBottom: 8 },
   fotoEquipoImg:   { width: '100%', height: 180, borderRadius: 8 },
 
   // Nombre técnico solo lectura
