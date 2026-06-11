@@ -11,6 +11,7 @@ import {
   obtenerEquipos,
 } from '../services/InventarioService';
 import { exportarInventarioExcel, filtrarEquipos } from '../services/ReporteInventarioService';
+import { C, T, R, SH, SHARED } from '../theme';
 
 // ─── Estado inicial del formulario ───────────────────────────────────────────
 
@@ -484,145 +485,140 @@ export default function InventarioScreen({ onMenuPress }) {
 // ─── Estilos ──────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F0F4F0' },
+  container: { flex: 1, backgroundColor: C.bg },
 
-  // Header
+  // ── Header ──
   header: {
-    backgroundColor: '#0d2818',
+    backgroundColor: C.headerBg,
     flexDirection: 'row', alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14, paddingVertical: 12,
+    paddingHorizontal: 14, paddingVertical: 13,
+    elevation: 4, shadowColor: '#000', shadowOpacity: 0.18,
+    shadowOffset: { width: 0, height: 2 }, shadowRadius: 4,
   },
-  menuBtn: { },
+  menuBtn: {},
   menuIco: {
-    color: '#fff', fontSize: 18,
-    width: 34, height: 34, borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    textAlign: 'center', lineHeight: 34,
-    overflow: 'hidden',
+    color: C.white, fontSize: 18,
+    width: 36, height: 36, borderRadius: R.md,
+    backgroundColor: 'rgba(255,255,255,0.13)',
+    textAlign: 'center', lineHeight: 36, overflow: 'hidden',
   },
   headerTitulo: {
-    color: '#fff', fontSize: 17, fontWeight: 'bold',
-    flex: 1, textAlign: 'center', letterSpacing: 0.5,
+    color: C.white, fontSize: T.lg, fontWeight: '700',
+    flex: 1, textAlign: 'center', letterSpacing: 0.3,
   },
   headerBtns: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   reporteBtn: {
-    width: 34, height: 34, borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.15)',
+    width: 36, height: 36, borderRadius: R.md,
+    backgroundColor: 'rgba(255,255,255,0.13)',
     alignItems: 'center', justifyContent: 'center',
   },
   reporteBtnTxt: { fontSize: 17 },
   nuevoBtn: {
-    backgroundColor: '#4CAF50', borderRadius: 10,
+    backgroundColor: C.accent, borderRadius: R.md,
     paddingHorizontal: 12, paddingVertical: 6,
   },
-  nuevoBtnTxt: { color: '#fff', fontSize: 13, fontWeight: 'bold' },
+  nuevoBtnTxt: { color: C.white, fontSize: T.sm, fontWeight: '700' },
 
-  // Buscador
+  // ── Buscador ──
   buscadorWrap: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#fff', margin: 12, borderRadius: 14,
-    borderWidth: 1, borderColor: '#E8EEE8', paddingHorizontal: 12,
-    elevation: 2, shadowColor: '#000',
-    shadowOpacity: 0.06, shadowOffset: { width: 0, height: 1 }, shadowRadius: 4,
+    backgroundColor: C.surface, margin: 12, borderRadius: R.lg,
+    borderWidth: 1, borderColor: C.borderL, paddingHorizontal: 12, ...SH.card,
   },
-  buscadorIco: { fontSize: 16, marginRight: 8, opacity: 0.5 },
-  buscador: { flex: 1, paddingVertical: 11, fontSize: 14, color: '#1a2a1a' },
-  clearTxt: { color: '#B0B8B0', fontSize: 15, paddingLeft: 8 },
+  buscadorIco: { fontSize: 16, marginRight: 8, color: C.t3 },
+  buscador:    { flex: 1, paddingVertical: 11, fontSize: T.base, color: C.t1 },
+  clearTxt:    { color: C.disabled, fontSize: 15, paddingLeft: 8 },
 
-  // Contador
+  // ── Contador ──
   contadorWrap: { paddingHorizontal: 16, marginBottom: 4 },
-  contadorTxt: { fontSize: 12, color: '#6B7B6B', fontWeight: '500' },
+  contadorTxt:  { fontSize: T.sm, color: C.t3, fontWeight: '500' },
 
-  // Lista
+  // ── Lista ──
   lista: { paddingHorizontal: 12, paddingBottom: 30 },
 
-  // Tarjeta
+  // ── Tarjeta ──
   tarjeta: {
-    backgroundColor: '#fff', borderRadius: 16,
-    overflow: 'hidden', marginBottom: 10,
-    elevation: 2, shadowColor: '#000',
-    shadowOpacity: 0.07, shadowOffset: { width: 0, height: 1 }, shadowRadius: 4,
+    backgroundColor: C.surface, borderRadius: R.lg,
+    overflow: 'hidden', marginBottom: 10, ...SH.card,
   },
-  tarjetaTop: { flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 8 },
+  tarjetaTop:   { flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 8 },
   badge: {
-    backgroundColor: '#E8F5E9', borderRadius: 8,
+    backgroundColor: C.successBg, borderRadius: R.sm,
     paddingHorizontal: 10, paddingVertical: 4,
-    borderWidth: 1, borderColor: '#C8E6C9',
+    borderWidth: 1, borderColor: C.accent,
   },
-  badgeTxt: { color: '#1B5E20', fontSize: 12, fontWeight: 'bold' },
+  badgeTxt: { color: C.success, fontSize: T.sm, fontWeight: '700' },
   estadoBadge: {
-    backgroundColor: '#F5F5F5', borderRadius: 20,
+    backgroundColor: C.surface2, borderRadius: 20,
     paddingHorizontal: 8, paddingVertical: 3,
-    borderWidth: 1, borderColor: '#E0E0E0',
+    borderWidth: 1, borderColor: C.borderL,
   },
-  estadoTxt: { color: '#5a6a5a', fontSize: 10.5, fontWeight: '600' },
-  tarjetaTitulo: { fontSize: 15, fontWeight: 'bold', color: '#1a2a1a', marginBottom: 3 },
-  tarjetaSub: { fontSize: 12.5, color: '#5a6a5a', marginBottom: 2 },
-  tarjetaMeta: { fontSize: 12, color: '#8A9A8A', marginBottom: 2 },
-  tarjetaRed: { fontSize: 11, color: '#2E7D32', marginBottom: 4 },
+  estadoTxt:    { color: C.t2, fontSize: 10.5, fontWeight: '600' },
+  tarjetaTitulo:{ fontSize: T.md, fontWeight: '700', color: C.t1, marginBottom: 3 },
+  tarjetaSub:   { fontSize: T.sm, color: C.t2, marginBottom: 2 },
+  tarjetaMeta:  { fontSize: T.sm, color: C.t3, marginBottom: 2 },
+  tarjetaRed:   { fontSize: T.xs, color: C.primary, marginBottom: 4, fontWeight: '600' },
   tarjetaFoot: {
     flexDirection: 'row', justifyContent: 'space-between',
     alignItems: 'center', marginTop: 8, paddingTop: 8,
-    borderTopWidth: 1, borderTopColor: '#F0F4F0',
+    borderTopWidth: 1, borderTopColor: C.borderL,
   },
-  tarjetaFecha: { fontSize: 11, color: '#AAB8AA' },
-  eliminarIco: { fontSize: 18 },
+  tarjetaFecha: { fontSize: T.xs, color: C.t3 },
+  eliminarIco:  { fontSize: 18 },
 
-  // Estado vacío
+  // ── Estado vacío ──
   vacio: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
   vacioIco: { fontSize: 52, marginBottom: 16 },
-  vacioTxt: { fontSize: 15, color: '#7A8A7A', textAlign: 'center', marginBottom: 28, lineHeight: 22 },
+  vacioTxt: { fontSize: T.md, color: C.t3, textAlign: 'center', marginBottom: 28, lineHeight: 22 },
   vacioBtnNuevo: {
-    backgroundColor: '#1B5E20', borderRadius: 14,
-    paddingHorizontal: 28, paddingVertical: 13,
-    elevation: 3, shadowColor: '#1B5E20',
-    shadowOpacity: 0.4, shadowOffset: { width: 0, height: 3 }, shadowRadius: 8,
+    backgroundColor: C.primary, borderRadius: R.lg,
+    paddingHorizontal: 28, paddingVertical: 13, ...SH.fab,
   },
-  vacioBtnTxt: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
+  vacioBtnTxt: { color: C.white, fontSize: T.base, fontWeight: '700' },
 
-  // Modal formulario y reporte (compartidos)
-  modalContainer: { flex: 1, backgroundColor: '#F0F4F0' },
+  // ── Modal formulario y reporte ──
+  modalContainer: { flex: 1, backgroundColor: C.bg },
   modalHeader: {
-    backgroundColor: '#0d2818', flexDirection: 'row',
+    backgroundColor: C.headerBg, flexDirection: 'row',
     alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 12, paddingVertical: 12,
+    paddingHorizontal: 14, paddingVertical: 13,
+    elevation: 4, shadowColor: '#000', shadowOpacity: 0.18,
+    shadowOffset: { width: 0, height: 2 }, shadowRadius: 4,
   },
-  modalCancelar: { padding: 4 },
-  modalCancelarTxt: { color: 'rgba(255,255,255,0.7)', fontSize: 13 },
-  modalTitulo: { color: '#fff', fontSize: 15, fontWeight: 'bold', flex: 1, textAlign: 'center' },
+  modalCancelar:    { paddingHorizontal: 4, paddingVertical: 6 },
+  modalCancelarTxt: { color: 'rgba(255,255,255,0.7)', fontSize: T.sm },
+  modalTitulo:      { color: C.white, fontSize: T.base, fontWeight: '700', flex: 1, textAlign: 'center' },
   modalGuardar: {
-    backgroundColor: '#4CAF50', borderRadius: 10,
+    backgroundColor: C.accent, borderRadius: R.md,
     paddingHorizontal: 14, paddingVertical: 7,
   },
-  modalGuardarTxt: { color: '#fff', fontSize: 13, fontWeight: 'bold' },
-  modalLimpiar: { padding: 4 },
-  modalLimpiarTxt: { color: 'rgba(255,255,255,0.8)', fontSize: 13 },
-  formScroll: { flex: 1 },
-  formContent: { padding: 16 },
+  modalGuardarTxt: { color: C.white, fontSize: T.sm, fontWeight: '700' },
+  modalLimpiar:    { paddingHorizontal: 4, paddingVertical: 6 },
+  modalLimpiarTxt: { color: 'rgba(255,255,255,0.8)', fontSize: T.sm },
+  formScroll:      { flex: 1 },
+  formContent:     { padding: 16 },
 
-  // Reportería
+  // ── Reportería ──
   rowDoble: { flexDirection: 'row' },
   mitad: { flex: 1 },
   contadorReporte: {
-    backgroundColor: '#E8F5E9', borderRadius: 16,
+    backgroundColor: C.successBg, borderRadius: R.lg,
     padding: 18, alignItems: 'center', marginBottom: 10,
-    borderWidth: 1, borderColor: '#A5D6A7',
+    borderWidth: 1, borderColor: C.accent,
   },
-  contadorReporteNum: { fontSize: 44, fontWeight: 'bold', color: '#1B5E20' },
-  contadorReporteLbl: { fontSize: 13, color: '#2E7D32', marginTop: 2 },
+  contadorReporteNum: { fontSize: 44, fontWeight: '800', color: C.primary },
+  contadorReporteLbl: { fontSize: T.sm, color: C.primary, marginTop: 2 },
   notaWrap: {
-    backgroundColor: '#FFFDE7', borderRadius: 12,
-    padding: 12, marginTop: 8, borderWidth: 1, borderColor: '#FFE082',
+    backgroundColor: C.warningBg, borderRadius: R.md,
+    padding: 12, marginTop: 8, borderWidth: 1, borderColor: '#FCD34D',
   },
-  notaTxt: { fontSize: 13, color: '#6D4C41', lineHeight: 19 },
+  notaTxt: { fontSize: T.sm, color: C.warning, lineHeight: 19 },
   btnExportar: {
-    backgroundColor: '#1B5E20', borderRadius: 14,
-    paddingVertical: 16, alignItems: 'center',
-    elevation: 4, shadowColor: '#1B5E20',
-    shadowOpacity: 0.45, shadowOffset: { width: 0, height: 4 }, shadowRadius: 10,
+    backgroundColor: C.primary, borderRadius: R.lg,
+    paddingVertical: 16, alignItems: 'center', ...SH.fab,
   },
-  btnExportarDis: { backgroundColor: '#A0A0A0', elevation: 0, shadowOpacity: 0 },
-  btnExportarTxt: { color: '#fff', fontSize: 16, fontWeight: 'bold', letterSpacing: 0.5 },
+  btnExportarDis: { backgroundColor: C.disabled, elevation: 0, shadowOpacity: 0 },
+  btnExportarTxt: { color: C.white, fontSize: T.lg, fontWeight: '700', letterSpacing: 0.5 },
   btnRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

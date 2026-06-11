@@ -11,6 +11,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { obtenerEntregas, eliminarEntrega } from '../services/EntregaService';
 import { compartirPDFEntrega, generarEntregaPDF } from '../services/PdfEntregaService';
+import { C, T, R, SH, SHARED } from '../theme';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -336,105 +337,108 @@ export default function EntregaEquiposScreen({ onNueva, onMenuPress }) {
 // ─── Estilos ──────────────────────────────────────────────────────────────────
 
 const st = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F5F7F5' },
+  container: { flex: 1, backgroundColor: C.bg },
 
-  header: {
-    backgroundColor: '#0d2818',
-    flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12, paddingVertical: 12,
+  // ── Header ──
+  header:        { ...SHARED.header },
+  headerBtn:     { ...SHARED.headerIconBtn },
+  headerBtnTxt:  { ...SHARED.headerIconTxt },
+  headerTitle:   { ...SHARED.headerTitle },
+  headerNuevaBtn:{
+    backgroundColor: C.accent, borderRadius: R.md,
+    paddingHorizontal: 12, paddingVertical: 6,
+    elevation: 2, shadowColor: C.primaryDark, shadowOpacity: 0.2,
+    shadowOffset: { width: 0, height: 1 }, shadowRadius: 3,
   },
-  headerBtn:     { padding: 4 },
-  headerBtnTxt:  { color: '#fff', fontSize: 18 },
-  headerTitle:   { color: '#fff', fontSize: 16, fontWeight: 'bold' },
-  headerNuevaBtn:{ backgroundColor: '#2E7D32', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
-  headerNuevaTxt:{ color: '#fff', fontWeight: 'bold', fontSize: 13 },
+  headerNuevaTxt:{ color: C.white, fontWeight: '700', fontSize: T.sm },
 
+  // ── Buscador ──
   buscadorRow: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#fff', marginHorizontal: 12, marginTop: 10,
-    borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10,
-    borderWidth: 1, borderColor: '#E0E8E0',
+    backgroundColor: C.surface, marginHorizontal: 12, marginTop: 10,
+    borderRadius: R.lg, paddingHorizontal: 12, paddingVertical: 10,
+    borderWidth: 1, borderColor: C.borderL, ...SH.card,
   },
-  buscadorIco:        { fontSize: 14, marginRight: 8 },
-  buscadorInput:      { flex: 1 },
-  buscadorPlaceholder:{ color: '#B0B8B0', fontSize: 13 },
+  buscadorIco:         { fontSize: T.base, marginRight: 8, color: C.t3 },
+  buscadorInput:       { flex: 1 },
+  buscadorPlaceholder: { color: C.disabled, fontSize: T.sm },
 
-  infoBar: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 2 },
-  infoBarTxt: { fontSize: 11, color: '#888', fontWeight: '600', textTransform: 'uppercase' },
+  // ── Info bar ──
+  infoBar:    { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 2 },
+  infoBarTxt: { fontSize: T.xs, color: C.t3, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
 
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
-  emptyIco: { fontSize: 48, marginBottom: 8 },
-  emptyTxt: { fontSize: 16, color: '#888', marginBottom: 16 },
-  emptyBtn: { backgroundColor: '#2E7D32', borderRadius: 10, paddingHorizontal: 20, paddingVertical: 10 },
-  emptyBtnTxt: { color: '#fff', fontWeight: 'bold' },
+  // ── Empty / center ──
+  center:      { ...SHARED.emptyWrap },
+  emptyIco:    { ...SHARED.emptyIco },
+  emptyTxt:    { ...SHARED.emptyTitle, marginBottom: 20 },
+  emptyBtn:    { ...SHARED.btnPrimary, paddingHorizontal: 24, paddingVertical: 11 },
+  emptyBtnTxt: { ...SHARED.btnPrimaryTxt },
 
+  // ── Tarjeta ──
   tarjeta: {
-    backgroundColor: '#fff', borderRadius: 14,
+    backgroundColor: C.surface, borderRadius: R.lg,
     flexDirection: 'row', alignItems: 'center',
-    padding: 12, elevation: 2,
-    shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 4, shadowOffset: { width: 0, height: 2 },
+    padding: 14, ...SH.card,
   },
   tarjetaLeft:   { marginRight: 12 },
   tarjetaIco:    { fontSize: 28 },
   tarjetaInfo:   { flex: 1 },
-  tarjetaNombre: { fontSize: 14, fontWeight: 'bold', color: '#1a2a1a', marginBottom: 2 },
-  tarjetaEquipo: { fontSize: 12, color: '#5a6a5a', marginBottom: 2 },
-  tarjetaMeta:   { fontSize: 11, color: '#9aaa9a' },
+  tarjetaNombre: { fontSize: T.base, fontWeight: '700', color: C.t1, marginBottom: 2 },
+  tarjetaEquipo: { fontSize: T.sm, color: C.t2, marginBottom: 2 },
+  tarjetaMeta:   { fontSize: T.xs, color: C.t3 },
   tarjetaRight:  { marginLeft: 8 },
-  tarjetaArrow:  { fontSize: 22, color: '#ccc' },
+  tarjetaArrow:  { fontSize: 22, color: C.border, fontWeight: '300' },
 
-  // Modal
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  // ── Modal ──
+  modalOverlay: { flex: 1, backgroundColor: C.overlay, justifyContent: 'flex-end' },
   modalBox: {
-    backgroundColor: '#fff', borderTopLeftRadius: 22, borderTopRightRadius: 22,
-    maxHeight: '88%',
+    backgroundColor: C.surface,
+    borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl,
+    maxHeight: '88%', ...SH.modal,
   },
   modalHeader: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start',
-    padding: 18, borderBottomWidth: 1, borderBottomColor: '#F0F4F0',
+    padding: 18, borderBottomWidth: 1, borderBottomColor: C.borderL,
   },
-  modalTitle:    { fontSize: 17, fontWeight: 'bold', color: '#1a2a1a' },
-  modalFecha:    { fontSize: 12, color: '#888', marginTop: 2 },
-  modalCerrarBtn:{ padding: 4 },
-  modalCerrarTxt:{ fontSize: 20, color: '#aaa' },
-  modalScroll:   { padding: 16, paddingBottom: 8 },
+  modalTitle:     { fontSize: T.lg, fontWeight: '700', color: C.t1 },
+  modalFecha:     { fontSize: T.sm, color: C.t3, marginTop: 2 },
+  modalCerrarBtn: { padding: 4, ...SHARED.headerIconBtn, backgroundColor: C.surface2 },
+  modalCerrarTxt: { fontSize: T.lg, color: C.t3 },
+  modalScroll:    { padding: 16, paddingBottom: 8 },
 
-  secTit: {
-    fontSize: 11, fontWeight: '800', color: '#2E7D32',
-    textTransform: 'uppercase', letterSpacing: 0.5,
-    marginBottom: 6, marginTop: 14,
-    borderLeftWidth: 3, borderLeftColor: '#4CAF50', paddingLeft: 8,
-  },
+  // ── Sección dentro del modal ──
+  secTit: { ...SHARED.sectionTitle },
   secBox: {
-    backgroundColor: '#F8FBF8', borderRadius: 10,
-    borderWidth: 1, borderColor: '#E8F0E8',
+    backgroundColor: C.surface2, borderRadius: R.md,
+    borderWidth: 1, borderColor: C.borderL,
     overflow: 'hidden',
   },
   filaDet: {
-    flexDirection: 'row', paddingHorizontal: 12, paddingVertical: 8,
-    borderBottomWidth: 1, borderBottomColor: '#EEF4EE',
+    flexDirection: 'row', paddingHorizontal: 12, paddingVertical: 9,
+    borderBottomWidth: 1, borderBottomColor: C.borderL,
   },
-  filaDetLabel: { fontSize: 11, fontWeight: '700', color: '#5a6a5a', width: 100 },
-  filaDetVal:   { flex: 1, fontSize: 12, color: '#1a2a1a' },
+  filaDetLabel: { fontSize: T.xs, fontWeight: '700', color: C.t2, width: 110 },
+  filaDetVal:   { flex: 1, fontSize: T.sm, color: C.t1, lineHeight: 17 },
 
-  checkGrid:  { flexDirection: 'row', flexWrap: 'wrap' },
-  checkItem:  { width: '50%', paddingHorizontal: 4 },
-  filaCheck:  { flexDirection: 'row', alignItems: 'center', paddingVertical: 5 },
-  filaCheckIco:   { fontSize: 14, marginRight: 6, width: 16, textAlign: 'center' },
-  filaCheckLabel: { fontSize: 11, flex: 1 },
+  // ── Checklist ──
+  checkGrid:      { flexDirection: 'row', flexWrap: 'wrap' },
+  checkItem:      { width: '50%', paddingHorizontal: 4 },
+  filaCheck:      { flexDirection: 'row', alignItems: 'center', paddingVertical: 5 },
+  filaCheckIco:   { fontSize: T.base, marginRight: 6, width: 16, textAlign: 'center' },
+  filaCheckLabel: { fontSize: T.xs, flex: 1, color: C.t1 },
 
+  // ── Acciones del modal ──
   modalActions: {
     flexDirection: 'row', padding: 14, gap: 10,
-    borderTopWidth: 1, borderTopColor: '#F0F4F0',
+    borderTopWidth: 1, borderTopColor: C.borderL,
   },
   actionBtn: {
-    flex: 1, borderRadius: 12, paddingVertical: 12,
-    alignItems: 'center', justifyContent: 'center',
+    flex: 1, borderRadius: R.md, paddingVertical: 13,
+    alignItems: 'center', justifyContent: 'center', ...SH.card,
   },
-  actionBtnIco: { fontSize: 22, marginBottom: 2 },
-  actionBtnTxt: { fontSize: 11, fontWeight: 'bold' },
+  actionBtnIco: { fontSize: 22, marginBottom: 3 },
+  actionBtnTxt: { fontSize: T.xs, fontWeight: '700' },
 
   regenBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 18, gap: 10 },
-  regenTxt: { color: '#2E7D32', fontWeight: '600' },
+  regenTxt: { color: C.primary, fontWeight: '600', fontSize: T.sm },
 });

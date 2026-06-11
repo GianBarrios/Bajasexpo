@@ -11,6 +11,7 @@ import FotosTab from './FotosTab';
 import FirmaTab from './FirmaTab';
 import { generarPDF, compartirPDF } from '../services/PdfService';
 import { guardarRegistro } from '../services/StorageService';
+import { C, T, R, SH, SHARED } from '../theme';
 
 const diagnosticoInicial = {
   nombre: '', codigo: '', empresa: '', puesto: '', area: '',
@@ -225,73 +226,53 @@ export default function FormScreen({ onVolver, onMenuPress }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F5F5F5' },
-  header: {
-    backgroundColor: '#1B5E20',
-    flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12, paddingVertical: 12,
-  },
-  backBtn: { padding: 4 },
-  backTxt: { color: '#fff', fontSize: 14 },
-  headerTitle: { color: '#fff', fontSize: 16, fontWeight: 'bold', textAlign: 'center', flex: 1 },
-  tabBar: { flexDirection: 'row', backgroundColor: '#2E7D32' },
-  tab: {
-    flex: 1, paddingVertical: 10, alignItems: 'center',
-    borderBottomWidth: 3, borderBottomColor: 'transparent',
-  },
-  tabActiva: { borderBottomColor: '#fff' },
-  tabTxt: { color: 'rgba(255,255,255,0.7)', fontSize: 12, fontWeight: '500' },
-  tabTxtActivo: { color: '#fff', fontWeight: 'bold' },
-  content: { flex: 1 },
+  container:      { flex: 1, backgroundColor: C.bg },
+  header:         { ...SHARED.header },
+  backBtn:        { ...SHARED.headerIconBtn },
+  backTxt:        { color: C.white, fontSize: T.base },
+  headerTitle:    { ...SHARED.headerTitle },
+  tabBar:         { ...SHARED.tabBar },
+  tab:            { ...SHARED.tab },
+  tabActiva:      { ...SHARED.tabActiva },
+  tabTxt:         { ...SHARED.tabTxt },
+  tabTxtActivo:   { ...SHARED.tabTxtActivo },
+  content:        { flex: 1 },
   fabBtn: {
-    backgroundColor: '#2E7D32',
+    ...SHARED.btnPrimary,
     marginHorizontal: 16, marginTop: 8, marginBottom: 12,
-    borderRadius: 12, paddingVertical: 14, alignItems: 'center',
-    elevation: 4, shadowColor: '#000',
-    shadowOpacity: 0.2, shadowOffset: { width: 0, height: 2 }, shadowRadius: 4,
   },
-  fabBtnDisabled: { backgroundColor: '#aaa' },
-  fabRow: { flexDirection: 'row', alignItems: 'center' },
-  fabTxt: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
-  modalOverlay: {
-    flex: 1, backgroundColor: 'rgba(0,0,0,0.55)',
-    justifyContent: 'center', alignItems: 'center',
-  },
-  modalBox: {
-    backgroundColor: '#fff', borderRadius: 16,
-    padding: 24, marginHorizontal: 24,
-    alignItems: 'center', elevation: 8, width: '88%',
-  },
-  modalIcon: { fontSize: 44, marginBottom: 6 },
-  modalTitle: { fontSize: 20, fontWeight: 'bold', color: '#2E7D32', marginBottom: 4 },
-  modalSub: { fontSize: 13, color: '#777', marginBottom: 16, textAlign: 'center' },
-  btnArchivo: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#E8F5E9', borderRadius: 10,
-    padding: 12, marginBottom: 10, width: '100%', gap: 12,
-    borderWidth: 1, borderColor: '#A5D6A7',
-  },
-  btnArchivoPDF: { backgroundColor: '#E3F2FD', borderColor: '#90CAF9' },
-  btnArchivoIcono: { fontSize: 28 },
-  btnArchivoTitulo: { fontSize: 14, fontWeight: 'bold', color: '#1B5E20' },
-  btnArchivoSub: { fontSize: 11, color: '#666', marginTop: 1 },
-  btnAmbos: {
-    backgroundColor: '#2E7D32', borderRadius: 10,
-    paddingVertical: 12, paddingHorizontal: 20,
-    marginBottom: 10, width: '100%', alignItems: 'center',
-  },
-  btnAmbosTxt: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
-  btnCerrar: { paddingVertical: 8 },
-  btnCerrarTxt: { color: '#888', fontSize: 14 },
+  fabBtnDisabled: { ...SHARED.btnDisabled, marginHorizontal: 16, marginTop: 8, marginBottom: 12, borderRadius: R.lg, paddingVertical: 15, alignItems: 'center' },
+  fabRow:         { flexDirection: 'row', alignItems: 'center' },
+  fabTxt:         { ...SHARED.btnPrimaryTxt },
 
-  // Banner offline en modal
+  // Modal de éxito
+  modalOverlay: { flex: 1, backgroundColor: C.overlay, justifyContent: 'center', alignItems: 'center' },
+  modalBox: {
+    backgroundColor: C.surface, borderRadius: R.xl,
+    padding: 26, marginHorizontal: 22,
+    alignItems: 'center', width: '90%', ...SH.modal,
+  },
+  modalIcon:  { fontSize: 46, marginBottom: 8 },
+  modalTitle: { fontSize: T.xl, fontWeight: '800', color: C.primary, marginBottom: 4 },
+  modalSub:   { fontSize: T.sm, color: C.t3, marginBottom: 18, textAlign: 'center', lineHeight: 18 },
+
+  btnArchivoPDF: {
+    flexDirection: 'row', alignItems: 'center',
+    backgroundColor: C.errorBg, borderRadius: R.md,
+    padding: 14, marginBottom: 12, width: '100%', gap: 12,
+    borderWidth: 1, borderColor: '#FCA5A5',
+  },
+  btnArchivoIcono:  { fontSize: 28 },
+  btnArchivoTitulo: { fontSize: T.base, fontWeight: '700', color: C.t1 },
+  btnArchivoSub:    { fontSize: T.xs, color: C.t3, marginTop: 2 },
+
+  btnCerrar:    { paddingVertical: 10, paddingHorizontal: 20 },
+  btnCerrarTxt: { color: C.t3, fontSize: T.base },
+
   offlineBanner: {
-    backgroundColor: '#FEF3C7',
-    borderRadius: 10, padding: 12, marginBottom: 16,
+    backgroundColor: C.warningBg, borderRadius: R.md,
+    padding: 13, marginBottom: 16,
     borderWidth: 1, borderColor: '#FCD34D', width: '100%',
   },
-  offlineBannerTxt: {
-    fontSize: 13, color: '#92400E', lineHeight: 19, textAlign: 'center',
-  },
+  offlineBannerTxt: { fontSize: T.sm, color: C.warning, lineHeight: 19, textAlign: 'center' },
 });

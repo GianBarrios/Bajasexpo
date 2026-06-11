@@ -22,6 +22,7 @@ import { guardarEntrega }                                        from '../servic
 import { generarEntregaPDF, compartirPDFEntrega }                from '../services/PdfEntregaService';
 import { obtenerPerfil }                                         from '../services/SupabaseService';
 import { WebView }                                              from 'react-native-webview';
+import { C, T, R, SH, SHARED }                                  from '../theme';
 
 // ─── Canvas de firma (mismo que FirmaTab) ─────────────────────────────────────
 const HTML_FIRMA = `
@@ -828,258 +829,234 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress }) {
 // ─── Estilos ──────────────────────────────────────────────────────────────────
 
 const st = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F5F7F5' },
+  container: { flex: 1, backgroundColor: C.bg },
 
-  header: {
-    backgroundColor: '#0d2818',
-    flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12, paddingVertical: 12,
-  },
-  headerBtn:    { padding: 4 },
-  headerBtnTxt: { color: '#fff', fontSize: 13 },
-  headerTitle:  { color: '#fff', fontSize: 15, fontWeight: 'bold', flex: 1, textAlign: 'center' },
+  // ── Header ──
+  header:       { ...SHARED.header },
+  headerBtn:    { ...SHARED.headerIconBtn },
+  headerBtnTxt: { ...SHARED.headerIconTxt, fontSize: T.sm },
+  headerTitle:  { ...SHARED.headerTitle },
 
-  tabBar: { flexDirection: 'row', backgroundColor: '#14432a' },
-  tab: {
-    flex: 1, paddingVertical: 9, alignItems: 'center',
-    borderBottomWidth: 3, borderBottomColor: 'transparent',
-  },
-  tabActiva:    { borderBottomColor: '#fff' },
-  tabTxt:       { color: 'rgba(255,255,255,0.65)', fontSize: 11, fontWeight: '500' },
-  tabTxtActivo: { color: '#fff', fontWeight: 'bold' },
+  // ── Tabs ──
+  tabBar:      { ...SHARED.tabBar },
+  tab:         { ...SHARED.tab },
+  tabActiva:   { ...SHARED.tabActiva },
+  tabTxt:      { ...SHARED.tabTxt },
+  tabTxtActivo:{ ...SHARED.tabTxtActivo },
 
   tabContent: { padding: 14, paddingBottom: 24 },
 
-  seccionTitulo: {
-    fontSize: 11, fontWeight: '800', color: '#1B5E20',
-    textTransform: 'uppercase', letterSpacing: 0.5,
-    marginBottom: 10,
-    borderLeftWidth: 3, borderLeftColor: '#4CAF50', paddingLeft: 8,
-  },
+  // ── Sección título ──
+  seccionTitulo: { ...SHARED.sectionTitle, marginBottom: 10 },
 
-  campo: { marginBottom: 12 },
-  campoLabel: {
-    fontSize: 11, fontWeight: '700', color: '#5a6a5a',
-    marginBottom: 5, textTransform: 'uppercase', letterSpacing: 0.3,
-  },
-  campoInput: {
-    backgroundColor: '#fff', borderRadius: 10,
-    borderWidth: 1.5, borderColor: '#D8E8D8',
-    paddingHorizontal: 12, paddingVertical: 10,
-    fontSize: 14, color: '#1a2a1a',
-  },
-  campoInputReadonly: {
-    backgroundColor: '#F0F4F0', borderColor: '#C8D8C8', color: '#4a5a4a',
-  },
+  // ── Campo de formulario ──
+  campo:              { marginBottom: 12 },
+  campoLabel:         { ...SHARED.inputLabel },
+  campoInput:         { ...SHARED.input },
+  campoInputReadonly: { ...SHARED.input, ...SHARED.inputReadonly },
   fila2: { flexDirection: 'row' },
 
-  // Activo + botón buscar
-  activoRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginBottom: 8 },
-  campoInputActivo: { fontSize: 16, fontWeight: '700', letterSpacing: 0.5 },
+  // ── Activo + botón buscar ──
+  activoRow:       { flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginBottom: 8 },
+  campoInputActivo:{ fontSize: T.lg, fontWeight: '700', letterSpacing: 0.5 },
   buscarBtn: {
-    backgroundColor: '#2E7D32', borderRadius: 10,
-    width: 44, height: 44, marginBottom: 2,
-    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: C.primary, borderRadius: R.md,
+    width: 46, height: 46, marginBottom: 2,
+    alignItems: 'center', justifyContent: 'center', ...SH.card,
   },
-  buscarBtnDis: { backgroundColor: '#9E9E9E' },
+  buscarBtnDis: { backgroundColor: C.disabled },
   buscarBtnTxt: { fontSize: 18 },
 
-  // Badges de estado
-  badge: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 12, borderWidth: 1 },
-  badgeOk:   { backgroundColor: '#E8F5E9', borderColor: '#A5D6A7' },
-  badgeWarn: { backgroundColor: '#FFF8E1', borderColor: '#FFD54F' },
-  badgeErr:  { backgroundColor: '#FFEBEE', borderColor: '#EF9A9A' },
-  badgeTxt:  { fontSize: 12, fontWeight: '600', color: '#1a2a1a' },
+  // ── Badges de estado ──
+  badge:    { borderRadius: R.sm, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 12, borderWidth: 1 },
+  badgeOk:  { backgroundColor: C.successBg, borderColor: C.accent },
+  badgeWarn:{ backgroundColor: C.warningBg, borderColor: '#FCD34D' },
+  badgeErr: { backgroundColor: C.errorBg,   borderColor: '#FCA5A5' },
+  badgeTxt: { fontSize: T.sm, fontWeight: '600', color: C.t1 },
 
-  // Panel hint (sin búsqueda aún)
+  // ── Panel hint ──
   bloqueHint: {
-    marginTop: 8, borderRadius: 14, padding: 20,
-    backgroundColor: '#F5F7F5', borderWidth: 1, borderColor: '#D8E8D8',
+    marginTop: 8, borderRadius: R.lg, padding: 20,
+    backgroundColor: C.surface2, borderWidth: 1, borderColor: C.borderL,
     alignItems: 'center',
   },
   bloqueHintIco: { fontSize: 36, marginBottom: 10 },
-  bloqueHintTxt: { fontSize: 13, color: '#7a8a7a', textAlign: 'center', lineHeight: 20 },
+  bloqueHintTxt: { fontSize: T.sm, color: C.t3, textAlign: 'center', lineHeight: 20 },
 
-  // Panel de bloqueo (no encontrado / error)
+  // ── Panel de bloqueo ──
   bloqueError: {
-    marginTop: 8, borderRadius: 14, padding: 20,
-    backgroundColor: '#FFF5F5', borderWidth: 1.5, borderColor: '#FFCDD2',
+    marginTop: 8, borderRadius: R.lg, padding: 20,
+    backgroundColor: C.errorBg, borderWidth: 1.5, borderColor: '#FCA5A5',
   },
   bloqueErrorIco:    { fontSize: 36, textAlign: 'center', marginBottom: 10 },
-  bloqueErrorTitulo: { fontSize: 15, fontWeight: 'bold', color: '#C62828', marginBottom: 8, textAlign: 'center' },
-  bloqueErrorMsg:    { fontSize: 12, color: '#6a2a2a', lineHeight: 19, marginBottom: 16, textAlign: 'center' },
-  bloqueErrorPaso: {
-    flexDirection: 'row', alignItems: 'flex-start',
-    marginBottom: 8, gap: 10,
-  },
+  bloqueErrorTitulo: { fontSize: T.md, fontWeight: '700', color: C.error, marginBottom: 8, textAlign: 'center' },
+  bloqueErrorMsg:    { fontSize: T.sm, color: C.error, lineHeight: 19, marginBottom: 16, textAlign: 'center' },
+  bloqueErrorPaso: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 8, gap: 10 },
   bloqueErrorPasoNum: {
     width: 22, height: 22, borderRadius: 11,
-    backgroundColor: '#C62828', color: '#fff',
-    fontSize: 11, fontWeight: 'bold',
-    textAlign: 'center', lineHeight: 22,
-    overflow: 'hidden',
+    backgroundColor: C.error, color: C.white,
+    fontSize: T.xs, fontWeight: '700',
+    textAlign: 'center', lineHeight: 22, overflow: 'hidden',
   },
-  bloqueErrorPasoTxt: { flex: 1, fontSize: 12, color: '#4a1a1a', lineHeight: 18, paddingTop: 2 },
+  bloqueErrorPasoTxt: { flex: 1, fontSize: T.sm, color: C.t1, lineHeight: 18, paddingTop: 2 },
 
-  // Grid de info del inventario (editable)
+  // ── Grid de info del inventario ──
   infoGrid: {
-    backgroundColor: '#F0F6F0', borderRadius: 12,
-    borderWidth: 1, borderColor: '#C8DCC8',
+    backgroundColor: C.surface2, borderRadius: R.md,
+    borderWidth: 1, borderColor: C.border,
     overflow: 'hidden', marginBottom: 4,
   },
   infoItem: {
-    borderBottomWidth: 1, borderBottomColor: '#DDE8DD',
-    paddingHorizontal: 12, paddingVertical: 8,
+    borderBottomWidth: 1, borderBottomColor: C.borderL,
+    paddingHorizontal: 12, paddingVertical: 9,
   },
   infoLabel: {
-    fontSize: 10, fontWeight: '700', color: '#5a7a5a',
-    textTransform: 'uppercase', marginBottom: 3,
+    fontSize: T.xs, fontWeight: '700', color: C.t2,
+    textTransform: 'uppercase', marginBottom: 3, letterSpacing: 0.3,
   },
   infoInput: {
-    fontSize: 14, color: '#1a2a1a', fontWeight: '500',
+    fontSize: T.base, color: C.t1, fontWeight: '500',
     paddingVertical: 0, backgroundColor: 'transparent',
   },
 
-  // Checklist
+  // ── Checklist ──
   checklistBox: {
-    backgroundColor: '#fff', borderRadius: 14,
-    borderWidth: 1, borderColor: '#E0EBE0',
+    backgroundColor: C.surface, borderRadius: R.lg,
+    borderWidth: 1, borderColor: C.borderL,
     overflow: 'hidden', marginBottom: 4,
   },
   filaSwitch: {
     flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: 14, paddingVertical: 9,
-    borderBottomWidth: 1, borderBottomColor: '#F0F4F0',
+    paddingHorizontal: 14, paddingVertical: 10,
+    borderBottomWidth: 1, borderBottomColor: C.borderL,
     justifyContent: 'space-between',
   },
-  filaSwitchLabel: { flex: 1, fontSize: 12, color: '#2a3a2a', marginRight: 8 },
+  filaSwitchLabel: { flex: 1, fontSize: T.sm, color: C.t1, marginRight: 8 },
   filaSwitchRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  filaSwitchVal:   { fontSize: 11, fontWeight: '700', width: 22, textAlign: 'right' },
+  filaSwitchVal:   { fontSize: T.xs, fontWeight: '700', width: 22, textAlign: 'right' },
 
-  // Estado físico
+  // ── Estado físico ──
   estadoRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   estadoBtn: {
-    borderWidth: 1.5, borderColor: '#D0D8D0', borderRadius: 10,
-    paddingHorizontal: 10, paddingVertical: 7, backgroundColor: '#fff',
+    borderWidth: 1.5, borderColor: C.border, borderRadius: R.md,
+    paddingHorizontal: 10, paddingVertical: 7, backgroundColor: C.surface,
   },
-  estadoBtnActivo: { borderColor: '#2E7D32', backgroundColor: '#E8F5E9' },
-  estadoBtnTxt:    { fontSize: 11, color: '#8A9A8A', fontWeight: '600' },
-  estadoBtnTxtActivo: { color: '#1B5E20', fontWeight: '800' },
+  estadoBtnActivo:    { borderColor: C.primary, backgroundColor: C.successBg },
+  estadoBtnTxt:       { fontSize: T.xs, color: C.t3, fontWeight: '600' },
+  estadoBtnTxtActivo: { color: C.primary, fontWeight: '800' },
 
-  // Botón guardar
+  // ── Botón guardar ──
   guardarBtn: {
-    backgroundColor: '#2E7D32',
+    backgroundColor: C.primary,
     marginHorizontal: 16, marginTop: 8, marginBottom: 12,
-    borderRadius: 12, paddingVertical: 14, alignItems: 'center',
-    elevation: 4,
+    borderRadius: R.lg, paddingVertical: 15, alignItems: 'center', ...SH.fab,
   },
-  guardarBtnDis: { backgroundColor: '#aaa' },
-  guardarBtnTxt: { color: '#fff', fontSize: 15, fontWeight: 'bold' },
+  guardarBtnDis: { backgroundColor: C.disabled, elevation: 0, shadowOpacity: 0,
+                   marginHorizontal: 16, marginTop: 8, marginBottom: 12,
+                   borderRadius: R.lg, paddingVertical: 15, alignItems: 'center' },
+  guardarBtnTxt: { color: C.white, fontSize: T.md, fontWeight: '700' },
 
-  // Modal éxito
-  modalOverlay: {
-    flex: 1, backgroundColor: 'rgba(0,0,0,0.55)',
-    justifyContent: 'center', alignItems: 'center',
-  },
+  // ── Modal éxito ──
+  modalOverlay: { flex: 1, backgroundColor: C.overlay, justifyContent: 'center', alignItems: 'center' },
   modalBox: {
-    backgroundColor: '#fff', borderRadius: 20,
-    padding: 24, marginHorizontal: 24,
-    alignItems: 'center', width: '88%',
+    backgroundColor: C.surface, borderRadius: R.xl,
+    padding: 26, marginHorizontal: 22,
+    alignItems: 'center', width: '90%', ...SH.modal,
   },
-  modalIco:   { fontSize: 44, marginBottom: 6 },
-  modalTitle: { fontSize: 20, fontWeight: 'bold', color: '#1B5E20', marginBottom: 4 },
-  modalSub:   { fontSize: 13, color: '#777', marginBottom: 16, textAlign: 'center' },
+  modalIco:   { fontSize: 46, marginBottom: 8 },
+  modalTitle: { fontSize: T.xl, fontWeight: '800', color: C.primary, marginBottom: 4 },
+  modalSub:   { fontSize: T.sm, color: C.t3, marginBottom: 16, textAlign: 'center', lineHeight: 18 },
   modalBtn: {
     flexDirection: 'row', alignItems: 'center',
-    borderRadius: 12, padding: 12, marginBottom: 10,
+    borderRadius: R.md, padding: 14, marginBottom: 10,
     width: '100%', gap: 12, borderWidth: 1,
   },
-  modalBtnIco:  { fontSize: 28 },
-  modalBtnTxt:  { fontSize: 14, fontWeight: 'bold' },
-  modalBtnSub:  { fontSize: 11, color: '#666', marginTop: 1 },
-  modalBtnAmbos: {
-    backgroundColor: '#1B5E20', borderRadius: 12,
-    paddingVertical: 12, paddingHorizontal: 20,
-    marginBottom: 10, width: '100%', alignItems: 'center',
-  },
-  modalBtnAmbosTxt: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
-  modalCerrar:    { paddingVertical: 8 },
-  modalCerrarTxt: { color: '#888', fontSize: 14 },
+  modalBtnIco:      { fontSize: 28 },
+  modalBtnTxt:      { fontSize: T.base, fontWeight: '700' },
+  modalBtnSub:      { fontSize: T.xs, color: C.t3, marginTop: 1 },
+  modalBtnAmbos:    { backgroundColor: C.primary, borderRadius: R.md,
+                      paddingVertical: 12, paddingHorizontal: 20,
+                      marginBottom: 10, width: '100%', alignItems: 'center' },
+  modalBtnAmbosTxt: { color: C.white, fontSize: T.base, fontWeight: '700' },
+  modalCerrar:      { paddingVertical: 10, paddingHorizontal: 20 },
+  modalCerrarTxt:   { color: C.t3, fontSize: T.base },
 
-  // Buscador de foto
+  // ── Buscador de foto del equipo ──
   fotoBuscadorWrap: {
     flexDirection: 'row', alignItems: 'center',
-    borderWidth: 1.5, borderColor: '#CFD8DC', borderRadius: 10,
-    backgroundColor: '#fff', marginTop: 6, paddingHorizontal: 10,
+    borderWidth: 1.5, borderColor: C.border, borderRadius: R.md,
+    backgroundColor: C.surface, marginTop: 6, paddingHorizontal: 10, ...SH.card,
   },
-  fotoBuscadorInput: {
-    flex: 1, height: 44, fontSize: 15, color: '#263238',
-  },
-  fotoBuscadorClear: { padding: 6 },
-  fotoBuscadorClearTxt: { fontSize: 14, color: '#90A4AE' },
-  // Lista desplegable
+  fotoBuscadorInput:    { flex: 1, height: 46, fontSize: T.md, color: C.t1 },
+  fotoBuscadorClear:    { padding: 6 },
+  fotoBuscadorClearTxt: { fontSize: T.base, color: C.disabled },
+
+  // ── Lista desplegable de fotos ──
   fotoLista: {
-    borderWidth: 1, borderColor: '#CFD8DC', borderRadius: 10,
-    backgroundColor: '#fff', marginTop: 4, overflow: 'hidden',
+    borderWidth: 1, borderColor: C.border, borderRadius: R.md,
+    backgroundColor: C.surface, marginTop: 4, overflow: 'hidden', ...SH.card,
   },
   fotoListaItem: {
     flexDirection: 'row', alignItems: 'center',
     paddingVertical: 10, paddingHorizontal: 12,
-    borderBottomWidth: 1, borderBottomColor: '#F0F0F0',
+    borderBottomWidth: 1, borderBottomColor: C.borderL,
   },
-  fotoListaThumb: { width: 40, height: 40, borderRadius: 6, marginRight: 12 },
-  fotoListaLabel: { fontSize: 15, color: '#263238' },
-  // Foto seleccionada grande
+  fotoListaThumb: { width: 40, height: 40, borderRadius: R.sm, marginRight: 12 },
+  fotoListaLabel: { fontSize: T.md, color: C.t1 },
+
+  // ── Foto seleccionada ──
   fotoEquipoWrap: {
     marginTop: 8, alignItems: 'center',
-    backgroundColor: '#F0F4F0', borderRadius: 12,
-    padding: 12, borderWidth: 1, borderColor: '#C8D8C8',
+    backgroundColor: C.surface2, borderRadius: R.md,
+    padding: 12, borderWidth: 1, borderColor: C.borderL,
   },
-  fotoEquipoImg: { width: '100%', height: 180, borderRadius: 8 },
+  fotoEquipoImg: { width: '100%', height: 180, borderRadius: R.sm },
 
-  // Nombre técnico solo lectura
+  // ── Técnico solo lectura ──
   tecnicoReadOnly: {
-    backgroundColor: '#ECEFF1', borderRadius: 8, borderWidth: 1,
-    borderColor: '#CFD8DC', paddingHorizontal: 12, paddingVertical: 10,
-    marginTop: 4,
+    backgroundColor: C.surface2, borderRadius: R.md, borderWidth: 1.5,
+    borderColor: C.border, paddingHorizontal: 12, paddingVertical: 11, marginTop: 4,
   },
-  tecnicoReadOnlyTxt: { fontSize: 15, color: '#37474F', fontWeight: '600' },
+  tecnicoReadOnlyTxt: { fontSize: T.md, color: C.t2, fontWeight: '600' },
 
-  // Firma
+  // ── Firma ──
   firmaCanvasWrap: {
-    borderWidth: 1.5, borderColor: '#B0BEC5', borderRadius: 10,
-    overflow: 'hidden', marginTop: 4, backgroundColor: '#fff',
+    borderWidth: 1.5, borderColor: C.border, borderRadius: R.md,
+    overflow: 'hidden', marginTop: 4, backgroundColor: C.surface,
   },
-  firmaHint: {
-    position: 'absolute', top: 8, left: 12,
-    fontSize: 11, color: '#B0BEC5', zIndex: 1,
-  },
+  firmaHint: { position: 'absolute', top: 8, left: 12, fontSize: T.xs, color: C.disabled, zIndex: 1 },
   firmaAbrirBtn: {
-    marginTop: 4, paddingVertical: 18, borderRadius: 10,
-    borderWidth: 2, borderColor: '#2E7D32', borderStyle: 'dashed',
-    alignItems: 'center', backgroundColor: '#F1F8E9',
+    marginTop: 4, paddingVertical: 20, borderRadius: R.md,
+    borderWidth: 2, borderColor: C.primary, borderStyle: 'dashed',
+    alignItems: 'center', backgroundColor: C.successBg,
   },
-  firmaAbrirTxt: { color: '#2E7D32', fontSize: 15, fontWeight: '700' },
-  // Modal de firma
-  firmaModal: { flex: 1, backgroundColor: '#F5F7F5', padding: 16 },
-  firmaModalTitulo: { fontSize: 18, fontWeight: 'bold', color: '#1B5E20', textAlign: 'center', marginBottom: 4 },
-  firmaModalSub:    { fontSize: 12, color: '#888', textAlign: 'center', marginBottom: 12 },
-  firmaModalCanvas: { flex: 1, borderWidth: 2, borderColor: '#B0BEC5', borderRadius: 10, overflow: 'hidden', backgroundColor: '#fff', marginBottom: 12 },
+  firmaAbrirTxt: { color: C.primary, fontSize: T.md, fontWeight: '700' },
+
+  // ── Modal de firma ──
+  firmaModal:       { flex: 1, backgroundColor: C.bg, padding: 16 },
+  firmaModalTitulo: { fontSize: T.xl, fontWeight: '700', color: C.primary, textAlign: 'center', marginBottom: 4 },
+  firmaModalSub:    { fontSize: T.sm, color: C.t3, textAlign: 'center', marginBottom: 12 },
+  firmaModalCanvas: {
+    flex: 1, borderWidth: 2, borderColor: C.border, borderRadius: R.md,
+    overflow: 'hidden', backgroundColor: C.surface, marginBottom: 12,
+  },
   firmaCancelarBtn: { alignItems: 'center', paddingVertical: 12 },
-  firmaCancelarTxt: { color: '#888', fontSize: 14 },
-  firmaCanvas:     { height: 180 },
-  firmaBotonesRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
-  firmaLimpiarBtn: { flex: 1, paddingVertical: 10, borderRadius: 8,
-                     backgroundColor: '#FFF3E0', borderWidth: 1, borderColor: '#FFCC80',
-                     alignItems: 'center' },
-  firmaLimpiarTxt: { color: '#E65100', fontSize: 13, fontWeight: '600' },
-  firmaConfirmarBtn:{ flex: 2, paddingVertical: 10, borderRadius: 8,
-                      backgroundColor: '#2E7D32', alignItems: 'center' },
-  firmaConfirmarTxt:{ color: '#fff', fontSize: 13, fontWeight: '700' },
-  firmaPreviewWrap:{ marginTop: 4, alignItems: 'center' },
-  firmaPreviewImg: { width: '100%', height: 160, borderRadius: 8, borderWidth: 1, borderColor: '#CFD8DC' },
-  firmaBorrarBtn:  { marginTop: 8, paddingVertical: 6, paddingHorizontal: 16,
-                     backgroundColor: '#FFEBEE', borderRadius: 8, borderWidth: 1, borderColor: '#FFCDD2' },
-  firmaBorrarTxt:  { color: '#C62828', fontSize: 13, fontWeight: '600' },
+  firmaCancelarTxt: { color: C.t3, fontSize: T.base },
+  firmaCanvas:      { height: 180 },
+  firmaBotonesRow:  { flexDirection: 'row', gap: 10, marginTop: 10 },
+  firmaLimpiarBtn: {
+    flex: 1, paddingVertical: 11, borderRadius: R.md,
+    backgroundColor: C.warningBg, borderWidth: 1, borderColor: '#FCD34D',
+    alignItems: 'center',
+  },
+  firmaLimpiarTxt:   { color: C.warning, fontSize: T.sm, fontWeight: '600' },
+  firmaConfirmarBtn: { flex: 2, paddingVertical: 11, borderRadius: R.md, backgroundColor: C.primary, alignItems: 'center' },
+  firmaConfirmarTxt: { color: C.white, fontSize: T.sm, fontWeight: '700' },
+  firmaPreviewWrap:  { marginTop: 4, alignItems: 'center' },
+  firmaPreviewImg:   { width: '100%', height: 160, borderRadius: R.sm, borderWidth: 1, borderColor: C.border },
+  firmaBorrarBtn: {
+    marginTop: 8, paddingVertical: 6, paddingHorizontal: 16,
+    backgroundColor: C.errorBg, borderRadius: R.sm, borderWidth: 1, borderColor: '#FCA5A5',
+  },
+  firmaBorrarTxt: { color: C.error, fontSize: T.sm, fontWeight: '600' },
 });
