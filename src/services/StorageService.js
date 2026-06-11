@@ -352,6 +352,40 @@ export async function resubirFotos(registro) {
   return fotosActualizadas;
 }
 
+/**
+ * Actualiza un registro de baja existente en Supabase.
+ */
+export async function actualizarRegistro(id, diagnostico, bajas, fotos, firma) {
+  diagnostico = sanitizarObjeto(diagnostico);
+  bajas       = sanitizarObjeto(bajas);
+
+  const fotosGuardadas = {
+    foto1: fotos?.foto1 ? { uri: fotos.foto1.uri || null, driveId: fotos.foto1.driveId || null } : null,
+    foto2: fotos?.foto2 ? { uri: fotos.foto2.uri || null, driveId: fotos.foto2.driveId || null } : null,
+  };
+
+  const { error } = await supabase
+    .from('registros')
+    .update({
+      diagnostico,
+      bajas: { ...bajas, firma: firma || null },
+      fotos: fotosGuardadas,
+      estado: bajas?.estado || 'Pendiente de firmar',
+    })
+    .eq('id', id);
+
+  if (error) throw error;
+
+  fetch(`${WEB_API_URL}/api/sheets-sync`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      accion: 'actualizar',
+      registro: { id, diagnostico, bajas, fotos: fotosGuardadas },
+    }),
+  }).catch(e => console.warn('[sheets-sync update]', e.message));
+}
+
 export async function eliminarRegistro(id) {
   const { error } = await supabase
     .from('registros')

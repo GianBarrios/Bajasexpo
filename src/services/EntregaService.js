@@ -83,6 +83,57 @@ export async function guardarEntrega(datos, archivos) {
   return rowToEntrega(data);
 }
 
+/**
+ * Actualiza una entrega existente en Supabase.
+ */
+export async function actualizarEntrega(id, datos) {
+  const d = sanitizarObjeto({ ...datos });
+
+  const { error } = await supabase
+    .from('entregas')
+    .update({
+      lugar_fecha:             d.lugar_fecha             || '',
+      nombre_colaborador:      d.nombre_colaborador      || '',
+      localidad:               d.localidad               || '',
+      marca:                   d.marca                   || '',
+      modelo:                  d.modelo                  || '',
+      no_serie:                d.no_serie                || '',
+      no_activo:               d.no_activo               || '',
+      procesador_arquitectura: d.procesador_arquitectura || '',
+      procesador_familia:      d.procesador_familia      || '',
+      procesador_generacion:   d.procesador_generacion   || '',
+      procesador_frecuencia:   d.procesador_frecuencia   || '',
+      disco_duro:              d.disco_duro              || '',
+      memoria_ram:             d.memoria_ram             || '',
+      software_so:             d.software_so             || '',
+      dominio:                 !!d.dominio,
+      correo:                  !!d.correo,
+      drivers:                 !!d.drivers,
+      so_actualizado:          !!d.so_actualizado,
+      usuario_admin:           !!d.usuario_admin,
+      usuario_soporte:         !!d.usuario_soporte,
+      software_inventario:     !!d.software_inventario,
+      antivirus:               !!d.antivirus,
+      cifrado:                 !!d.cifrado,
+      adobe_reader:            !!d.adobe_reader,
+      team_viewer:             !!d.team_viewer,
+      backup:                  !!d.backup,
+      impresoras:              !!d.impresoras,
+      team_mate:               !!d.team_mate,
+      office:                  !!d.office,
+      no_orden_compra:         d.no_orden_compra         || '',
+      empresa:                 d.empresa                 || '',
+      observaciones:           d.observaciones           || '',
+      estado_fisico:           d.estado_fisico           || 'EQUIPO NUEVO',
+      estado_fisico_entrega:   d.estado_fisico_entrega   || '',
+      nombre_tecnico:          d.nombre_tecnico          || '',
+      firma_tecnico:           datos.firma_tecnico        || null,
+    })
+    .eq('id', id);
+
+  if (error) throw error;
+}
+
 export async function obtenerEntregas() {
   const { data, error } = await supabase
     .from('entregas')

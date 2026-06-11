@@ -18,7 +18,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { buscarEquipoPorActivo }                                 from '../services/InventarioService';
-import { guardarEntrega }                                        from '../services/EntregaService';
+import { guardarEntrega, actualizarEntrega }                      from '../services/EntregaService';
 import { generarEntregaPDF, compartirPDFEntrega }                from '../services/PdfEntregaService';
 import { obtenerPerfil }                                         from '../services/SupabaseService';
 import { WebView }                                              from 'react-native-webview';
@@ -654,17 +654,21 @@ function TabEntrega({ datos, onChange, fotoEquipo, onFotoChange }) {
 
 // ─── Pantalla principal ───────────────────────────────────────────────────────
 
-export default function EntregaFormularioScreen({ onVolver, onMenuPress }) {
+export default function EntregaFormularioScreen({ onVolver, onMenuPress, entregaEditar }) {
+  const modoEdicion = !!entregaEditar;
   const [tabActiva,      setTabActiva]      = useState(0);
-  const [datos,          setDatos]          = useState({ ...INICIAL });
+  const [datos,          setDatos]          = useState(
+    entregaEditar ? { ...INICIAL, ...entregaEditar } : { ...INICIAL }
+  );
   const [generando,      setGenerando]      = useState(false);
   const [modalVisible,   setModal]          = useState(false);
   const [archivos,       setArchivos]       = useState({ pdf: null });
-  const [activoValidado, setActivoValidado] = useState(false);
+  const [activoValidado, setActivoValidado] = useState(modoEdicion); // en edición, activo ya fue validado
   const [fotoEquipo,     setFotoEquipo]     = useState(null);
 
-  // Auto-llenar nombre del técnico desde el perfil al abrir el formulario
+  // Auto-llenar nombre del técnico desde el perfil al abrir el formulario (solo modo nuevo)
   useEffect(() => {
+    if (modoEdicion) return; // en edición ya viene relleno
     obtenerPerfil()
       .then(perfil => {
         if (perfil?.nombre) {
@@ -672,14 +676,14 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress }) {
         }
       })
       .catch(() => {});
-  }, []);
+  }, [modoEdicion]);
 
   const validar = () => {
     if (!datos.no_activo?.trim()) {
       Alert.alert('Campo requerido', 'Ingresa el No. Activo\n(pestaña Equipo)');
       setTabActiva(0); return false;
     }
-    if (!activoValidado) {
+    if (!modoEdicion && !activoValidado) {
       Alert.alert(
         'Activo no validado',
         'El No. Activo no existe en el inventario.\n\nAgrega el equipo en Inventario → Cómputo y vuelve a intentarlo.',
@@ -718,7 +722,11 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress }) {
 
       const pdfPath = await generarEntregaPDF(datosParaArchivos);
 
-      await guardarEntrega(datosFinales, { pdf: pdfPath, foto_key: fotoEquipo?.key || null });
+      if (modoEdicion) {
+        await actualizarEntrega(entregaEditar.id, datosFinales);
+      } else {
+        await guardarEntrega(datosFinales, { pdf: pdfPath, foto_key: fotoEquipo?.key || null });
+      }
       setArchivos({ pdf: pdfPath });
       setModal(true);
     } catch (e) {
@@ -735,7 +743,7 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress }) {
         <TouchableOpacity onPress={onMenuPress} style={st.headerBtn}>
           <Text style={st.headerBtnTxt}>☰</Text>
         </TouchableOpacity>
-        <Text style={st.headerTitle}>Nueva Entrega de Equipo</Text>
+        <Text style={st.headerTitle}>{modoEdicion ? 'Editar Entrega de Equipo' : 'Nueva Entrega de Equipo'}</Text>
         <TouchableOpacity onPress={onVolver} style={st.headerBtn}>
           <Text style={st.headerBtnTxt}>← Volver</Text>
         </TouchableOpacity>
@@ -775,7 +783,7 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress }) {
         </View>
 
         <TouchableOpacity
-          style={[st.guardarBtn, (generando || !activoValidado) && st.guardarBtnDis]}
+          style={[st.guardarBtn, (generando || (!modoEdicion && !activoValidado)) && st.guardarBtnDis]}
           onPress={handleGuardar}
           disabled={generando}
         >
@@ -784,9 +792,9 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress }) {
                 <ActivityIndicator color="#fff" size="small" />
                 <Text style={st.guardarBtnTxt}>Generando archivos...</Text>
               </View>
-            : !activoValidado
+            : (!modoEdicion && !activoValidado)
               ? <Text style={st.guardarBtnTxt}>🔒  Valida el activo para continuar</Text>
-              : <Text style={st.guardarBtnTxt}>💾  Guardar y Generar Reportes</Text>
+              : <Text style={st.guardarBtnTxt}>{modoEdicion ? '💾  Actualizar Registro' : '💾  Guardar y Generar Reportes'}</Text>
           }
         </TouchableOpacity>
       </KeyboardAvoidingView>
@@ -796,8 +804,8 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress }) {
         <View style={st.modalOverlay}>
           <View style={st.modalBox}>
             <Text style={st.modalIco}>✅</Text>
-            <Text style={st.modalTitle}>¡Entrega Guardada!</Text>
-            <Text style={st.modalSub}>El PDF se generó correctamente. ¿Deseas compartirlo?</Text>
+            <Text style={st.modalTitle}>{modoEdicion ? '¡Registro Actualizado!' : '¡Entrega Guardada!'}</Text>
+            <Text style={st.modalSub}>{modoEdicion ? 'Los cambios se guardaron. ¿Deseas compartir el PDF?' : 'El PDF se generó correctamente. ¿Deseas compartirlo?'}</Text>
 
             <TouchableOpacity
               style={[st.modalBtn, { backgroundColor: '#FEE2E2', borderColor: '#FCA5A5' }]}

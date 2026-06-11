@@ -112,7 +112,7 @@ function TarjetaRegistro({ item, onPress }) {
 
 // ─── Modal de detalle ─────────────────────────────────────────────────────────
 
-function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, onFotosResübidas, onSincronizar }) {
+function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, onFotosResübidas, onSincronizar, onEditar }) {
   const [compartiendo,    setCompartiendo]    = useState(false);
   const [estadoActual,    setEstadoActual]    = useState('');
   const [guardandoEstado, setGuardandoEstado] = useState(false);
@@ -402,6 +402,22 @@ function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, 
             </Seccion>
           ) : null}
 
+          {/* Editar */}
+          {!esOffline && (
+            <TouchableOpacity
+              style={styles.editarBtn}
+              onPress={() => { onClose(); onEditar?.(registro); }}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.editarBtnIco}>✏️</Text>
+              <View style={styles.editarTxts}>
+                <Text style={styles.editarTitulo}>Editar registro</Text>
+                <Text style={styles.editarSub}>Modificar datos de diagnóstico y baja</Text>
+              </View>
+              <Text style={styles.editarArrow}>›</Text>
+            </TouchableOpacity>
+          )}
+
           {/* Compartir */}
           <View style={styles.compartirSection}>
             <Text style={styles.compartirTitulo}>Compartir archivos</Text>
@@ -438,7 +454,7 @@ function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, 
 
 // ─── Pantalla principal ───────────────────────────────────────────────────────
 
-export default function BuscarScreen({ onMenuPress, onNuevo }) {
+export default function BuscarScreen({ onMenuPress, onNuevo, onEditar }) {
   const [query,          setQuery]          = useState('');
   const [registros,      setRegistros]      = useState([]);
   const [cargando,       setCargando]       = useState(true);
@@ -718,6 +734,7 @@ export default function BuscarScreen({ onMenuPress, onNuevo }) {
         onActualizado={onActualizado}
         onFotosResübidas={onFotosResübidas}
         onSincronizar={() => handleSincronizar(false)}
+        onEditar={(reg) => { setModalAbierto(false); onEditar?.(reg); }}
       />
     </SafeAreaView>
   );
@@ -961,6 +978,19 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', flexDirection: 'row',
   },
   resubirBtnTxt: { color: C.white, fontSize: T.sm, fontWeight: '700' },
+
+  // Editar
+  editarBtn: {
+    flexDirection: 'row', alignItems: 'center',
+    backgroundColor: '#EEF7EE', borderRadius: R.lg,
+    padding: 14, borderWidth: 1, borderColor: '#A5D6A7',
+    marginHorizontal: 16, marginBottom: 12, gap: 12, ...SH.card,
+  },
+  editarBtnIco:  { fontSize: 22 },
+  editarTxts:    { flex: 1 },
+  editarTitulo:  { fontSize: T.base, fontWeight: '700', color: '#1B5E20' },
+  editarSub:     { fontSize: T.xs, color: '#4CAF50', marginTop: 2 },
+  editarArrow:   { fontSize: 22, color: '#4CAF50', fontWeight: '300' },
 
   // Compartir
   compartirSection: { marginTop: 4 },

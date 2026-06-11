@@ -76,7 +76,7 @@ function FilaCheck({ label, value }) {
 
 // ─── Modal detalle ────────────────────────────────────────────────────────────
 
-function ModalDetalle({ item, onCerrar, onEliminar }) {
+function ModalDetalle({ item, onCerrar, onEliminar, onEditar }) {
   const [regenerando, setRegenerando] = useState(false);
   const insets = useSafeAreaInsets();
 
@@ -207,6 +207,10 @@ function ModalDetalle({ item, onCerrar, onEliminar }) {
           {regenerando
             ? <View style={st.regenBox}><ActivityIndicator color="#2E7D32" /><Text style={st.regenTxt}>Generando archivo...</Text></View>
             : <View style={[st.modalActions, { paddingBottom: insets.bottom + 14 }]}>
+                <TouchableOpacity style={[st.actionBtn, { backgroundColor: '#E8F5E9' }]} onPress={() => { onCerrar(); onEditar?.(item); }}>
+                  <Text style={st.actionBtnIco}>✏️</Text>
+                  <Text style={[st.actionBtnTxt, { color: '#1B5E20' }]}>Editar</Text>
+                </TouchableOpacity>
                 <TouchableOpacity style={[st.actionBtn, { backgroundColor: '#FEE2E2' }]} onPress={handleCompartirPDF}>
                   <Text style={st.actionBtnIco}>📄</Text>
                   <Text style={[st.actionBtnTxt, { color: '#991B1B' }]}>PDF</Text>
@@ -225,7 +229,7 @@ function ModalDetalle({ item, onCerrar, onEliminar }) {
 
 // ─── Pantalla principal ───────────────────────────────────────────────────────
 
-export default function EntregaEquiposScreen({ onNueva, onMenuPress }) {
+export default function EntregaEquiposScreen({ onNueva, onMenuPress, onEditar }) {
   const [entregas,   setEntregas]   = useState([]);
   const [cargando,   setCargando]   = useState(true);
   const [refresh,    setRefresh]    = useState(false);
@@ -336,6 +340,7 @@ export default function EntregaEquiposScreen({ onNueva, onMenuPress }) {
         item={seleccion}
         onCerrar={() => setSeleccion(null)}
         onEliminar={handleEliminar}
+        onEditar={(item) => { setSeleccion(null); onEditar?.(item); }}
       />
     </SafeAreaView>
   );

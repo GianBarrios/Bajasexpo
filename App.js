@@ -46,14 +46,16 @@ const INACTIVIDAD_MS = 5 * 60 * 1000; // 5 minutos
 const ADVERTENCIA_MS = 30 * 1000;     // avisar 30 s antes
 
 export default function App() {
-  const [session,      setSession]      = useState(null);
-  const [perfil,       setPerfil]       = useState(null);
-  const [cargandoAuth, setCargandoAuth] = useState(true);
-  const [screen,       setScreen]       = useState('home'); // pantalla inicial = home
-  const [drawerOpen,   setDrawerOpen]   = useState(false);
-  const [showForm,     setShowForm]     = useState(false);
-  const [advertencia,  setAdvertencia]  = useState(false);
-  const [segundos,     setSegundos]     = useState(30);
+  const [session,        setSession]        = useState(null);
+  const [perfil,         setPerfil]         = useState(null);
+  const [cargandoAuth,   setCargandoAuth]   = useState(true);
+  const [screen,         setScreen]         = useState('home'); // pantalla inicial = home
+  const [drawerOpen,     setDrawerOpen]     = useState(false);
+  const [showForm,       setShowForm]       = useState(false);
+  const [advertencia,    setAdvertencia]    = useState(false);
+  const [segundos,       setSegundos]       = useState(30);
+  const [registroEditar, setRegistroEditar] = useState(null); // baja a editar
+  const [entregaEditar,  setEntregaEditar]  = useState(null); // entrega a editar
 
   const timerPrincipal = useRef(null);
   const timerAviso     = useRef(null);
@@ -178,7 +180,22 @@ export default function App() {
   };
 
   const abrirNuevaBaja = () => {
+    setRegistroEditar(null);
     setScreen('bajas');
+    setShowForm(true);
+    setDrawerOpen(false);
+  };
+
+  const abrirEditarBaja = (registro) => {
+    setRegistroEditar(registro);
+    setScreen('bajas');
+    setShowForm(true);
+    setDrawerOpen(false);
+  };
+
+  const abrirEditarEntrega = (item) => {
+    setEntregaEditar(item);
+    setScreen('entrega_equipo');
     setShowForm(true);
     setDrawerOpen(false);
   };
@@ -238,8 +255,9 @@ export default function App() {
       if (showForm) {
         return (
           <FormScreen
-            onVolver={() => setShowForm(false)}
+            onVolver={() => { setShowForm(false); setRegistroEditar(null); }}
             onMenuPress={abrirMenu}
+            registroEditar={registroEditar}
           />
         );
       }
@@ -247,6 +265,7 @@ export default function App() {
         <BuscarScreen
           onMenuPress={abrirMenu}
           onNuevo={abrirNuevaBaja}
+          onEditar={abrirEditarBaja}
         />
       );
     }
@@ -265,15 +284,17 @@ export default function App() {
       if (showForm) {
         return (
           <EntregaFormularioScreen
-            onVolver={() => setShowForm(false)}
+            onVolver={() => { setShowForm(false); setEntregaEditar(null); }}
             onMenuPress={abrirMenu}
+            entregaEditar={entregaEditar}
           />
         );
       }
       return (
         <EntregaEquiposScreen
           onMenuPress={abrirMenu}
-          onNueva={() => setShowForm(true)}
+          onNueva={() => { setEntregaEditar(null); setShowForm(true); }}
+          onEditar={abrirEditarEntrega}
         />
       );
     }

@@ -10,7 +10,7 @@ import BajasTab from './BajasTab';
 import FotosTab from './FotosTab';
 import FirmaTab from './FirmaTab';
 import { generarPDF, compartirPDF } from '../services/PdfService';
-import { guardarRegistro } from '../services/StorageService';
+import { guardarRegistro, actualizarRegistro } from '../services/StorageService';
 import { C, T, R, SH, SHARED } from '../theme';
 
 const diagnosticoInicial = {
@@ -38,11 +38,20 @@ const TABS = [
   { label: '✍️ Firma', key: 'firma' },
 ];
 
-export default function FormScreen({ onVolver, onMenuPress }) {
+export default function FormScreen({ onVolver, onMenuPress, registroEditar }) {
+  const modoEdicion = !!registroEditar;
   const [tabActiva, setTabActiva] = useState(0);
-  const [diagnostico, setDiagnostico] = useState({ ...diagnosticoInicial });
-  const [bajas, setBajas] = useState({ ...bajasInicial });
-  const [fotos, setFotos] = useState({ foto1: null, foto2: null });
+  const [diagnostico, setDiagnostico] = useState(
+    registroEditar?.diagnostico ? { ...diagnosticoInicial, ...registroEditar.diagnostico } : { ...diagnosticoInicial }
+  );
+  const [bajas, setBajas] = useState(
+    registroEditar?.bajas ? { ...bajasInicial, ...registroEditar.bajas } : { ...bajasInicial }
+  );
+  const [fotos, setFotos] = useState(
+    registroEditar?.fotos
+      ? { foto1: registroEditar.fotos.foto1 || null, foto2: registroEditar.fotos.foto2 || null }
+      : { foto1: null, foto2: null }
+  );
   const [firma, setFirma] = useState(null);
   const [generando, setGenerando] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
@@ -118,11 +127,16 @@ export default function FormScreen({ onVolver, onMenuPress }) {
       // 1. Generar PDF
       const pdfPath = await generarPDF(diagnostico, bajas, fotos, firma);
 
-      // 2. Guardar el registro (online o en cola offline si no hay conexión)
-      const resultado = await guardarRegistro(diagnostico, bajas, fotos, { pdf: pdfPath }, firma);
+      if (modoEdicion) {
+        // 2a. Actualizar registro existente
+        await actualizarRegistro(registroEditar.id, diagnostico, bajas, fotos, firma);
+        setModoOffline(false);
+      } else {
+        // 2b. Guardar nuevo registro (online o en cola offline)
+        const resultado = await guardarRegistro(diagnostico, bajas, fotos, { pdf: pdfPath }, firma);
+        setModoOffline(resultado?.offline === true);
+      }
 
-      // 3. Mostrar modal de éxito (con indicador si fue offline)
-      setModoOffline(resultado?.offline === true);
       setArchivos({ pdf: pdfPath });
       setModalVisible(true);
     } catch (e) {
@@ -138,7 +152,7 @@ export default function FormScreen({ onVolver, onMenuPress }) {
         <TouchableOpacity onPress={onMenuPress} style={styles.backBtn}>
           <Text style={styles.backTxt}>☰</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Nuevo Reporte de Baja</Text>
+        <Text style={styles.headerTitle}>{modoEdicion ? 'Editar Reporte de Baja' : 'Nuevo Reporte de Baja'}</Text>
         <TouchableOpacity onPress={onVolver} style={styles.backBtn}>
           <Text style={styles.backTxt}>← Volver</Text>
         </TouchableOpacity>
@@ -192,9 +206,11 @@ export default function FormScreen({ onVolver, onMenuPress }) {
           <View style={styles.modalBox}>
             <Text style={styles.modalIcon}>{modoOffline ? '📴' : '✅'}</Text>
             <Text style={[styles.modalTitle, modoOffline && { color: '#B45309' }]}>
-              {modoOffline ? 'Guardado sin conexión' : '¡Reporte Guardado!'}
+              {modoEdicion ? '¡Registro Actualizado!' : modoOffline ? 'Guardado sin conexión' : '¡Reporte Guardado!'}
             </Text>
-            {modoOffline ? (
+            {modoEdicion ? (
+              <Text style={styles.modalSub}>El registro fue actualizado. Comparte el PDF si necesitas una copia.</Text>
+            ) : modoOffline ? (
               <View style={styles.offlineBanner}>
                 <Text style={styles.offlineBannerTxt}>
                   ⚠ No había conexión a internet. El reporte quedó guardado en el dispositivo y se sincronizará automáticamente cuando recuperes señal.
