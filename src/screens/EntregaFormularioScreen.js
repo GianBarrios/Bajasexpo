@@ -243,17 +243,19 @@ function TabDatos({ datos, onChange }) {
 
 // ─── Tab 2: Equipo (auto-fill desde inventario) ───────────────────────────────
 
-function TabEquipo({ datos, onChange, onValidado, onFotoEquipo }) {
+function TabEquipo({ datos, onChange, onValidado, onFotoEquipo, modoEdicion }) {
+  // En edición, el equipo ya viene relleno → mostrar campos directamente
+  const yaRelleno = !!(datos.marca || datos.modelo || datos.no_serie);
   const set = (k) => (v) => {
-    // Al cambiar el activo, invalidar la búsqueda anterior
-    if (k === 'no_activo') {
+    // Al cambiar el activo en modo nuevo, invalidar la búsqueda anterior
+    if (k === 'no_activo' && !modoEdicion) {
       setEstadoBusq(null);
       onValidado(false);
     }
     onChange({ ...datos, [k]: v });
   };
   const [buscando,   setBuscando]   = useState(false);
-  const [estadoBusq, setEstadoBusq] = useState(null); // null | 'ok' | 'nf' | 'err'
+  const [estadoBusq, setEstadoBusq] = useState(yaRelleno ? 'ok' : null);
 
   const buscarEnInventario = async (activo) => {
     const val = (activo || datos.no_activo || '').trim();
@@ -318,38 +320,49 @@ function TabEquipo({ datos, onChange, onValidado, onFotoEquipo }) {
   return (
     <ScrollView contentContainerStyle={st.tabContent} keyboardShouldPersistTaps="handled">
 
-      {/* No. Activo — único campo de entrada manual */}
+      {/* No. Activo */}
       <Text style={st.seccionTitulo}>Número de activo</Text>
-      <View style={st.activoRow}>
-        <View style={{ flex: 1 }}>
-          <Text style={st.campoLabel}>No. Activo *</Text>
-          <TextInput
-            style={[st.campoInput, st.campoInputActivo]}
-            value={datos.no_activo}
-            onChangeText={(v) => set('no_activo')(v.replace(/[^0-9]/g, ''))}
-            placeholder="Ej: 12345"
-            placeholderTextColor="#B0B8B0"
-            keyboardType="numeric"
-            autoCapitalize="none"
-            onBlur={() => buscarEnInventario(datos.no_activo)}
-            returnKeyType="search"
-            onSubmitEditing={() => buscarEnInventario(datos.no_activo)}
-          />
+      {modoEdicion ? (
+        /* En edición: solo lectura */
+        <View style={st.activoReadonlyWrap}>
+          <Text style={st.activoReadonlyLabel}>No. Activo</Text>
+          <Text style={st.activoReadonlyVal}>{datos.no_activo || '—'}</Text>
+          <View style={[st.badge, st.badgeOk, { marginTop: 8 }]}>
+            <Text style={st.badgeTxt}>✏️  Modo edición — modifica los campos necesarios</Text>
+          </View>
         </View>
-        <TouchableOpacity
-          style={[st.buscarBtn, buscando && st.buscarBtnDis]}
-          onPress={() => buscarEnInventario(datos.no_activo)}
-          disabled={buscando}
-        >
-          {buscando
-            ? <ActivityIndicator color="#fff" size="small" />
-            : <Text style={st.buscarBtnTxt}>🔍</Text>
-          }
-        </TouchableOpacity>
-      </View>
+      ) : (
+        <View style={st.activoRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={st.campoLabel}>No. Activo *</Text>
+            <TextInput
+              style={[st.campoInput, st.campoInputActivo]}
+              value={datos.no_activo}
+              onChangeText={(v) => set('no_activo')(v.replace(/[^0-9]/g, ''))}
+              placeholder="Ej: 12345"
+              placeholderTextColor="#B0B8B0"
+              keyboardType="numeric"
+              autoCapitalize="none"
+              onBlur={() => buscarEnInventario(datos.no_activo)}
+              returnKeyType="search"
+              onSubmitEditing={() => buscarEnInventario(datos.no_activo)}
+            />
+          </View>
+          <TouchableOpacity
+            style={[st.buscarBtn, buscando && st.buscarBtnDis]}
+            onPress={() => buscarEnInventario(datos.no_activo)}
+            disabled={buscando}
+          >
+            {buscando
+              ? <ActivityIndicator color="#fff" size="small" />
+              : <Text style={st.buscarBtnTxt}>🔍</Text>
+            }
+          </TouchableOpacity>
+        </View>
+      )}
 
-      {/* ── Estado: esperando activo ── */}
-      {estadoBusq === null && (
+      {/* ── Estado: esperando activo (solo en modo nuevo) ── */}
+      {!modoEdicion && estadoBusq === null && (
         <View style={st.bloqueHint}>
           <Text style={st.bloqueHintIco}>📦</Text>
           <Text style={st.bloqueHintTxt}>
@@ -358,8 +371,8 @@ function TabEquipo({ datos, onChange, onValidado, onFotoEquipo }) {
         </View>
       )}
 
-      {/* ── Estado: equipo NO encontrado ── */}
-      {(estadoBusq === 'nf' || estadoBusq === 'err') && (
+      {/* ── Estado: equipo NO encontrado (solo en modo nuevo) ── */}
+      {!modoEdicion && (estadoBusq === 'nf' || estadoBusq === 'err') && (
         <View style={st.bloqueError}>
           <Text style={st.bloqueErrorIco}>🚫</Text>
           <Text style={st.bloqueErrorTitulo}>
@@ -769,7 +782,7 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress, entrega
         <View style={{ flex: 1 }}>
           {/* Todos los tabs permanecen montados; solo se ocultan para preservar su estado local */}
           <View style={[{ flex: 1 }, tabActiva !== 0 && { display: 'none' }]}>
-            <TabEquipo   datos={datos} onChange={setDatos} onValidado={setActivoValidado} onFotoEquipo={setFotoEquipo} />
+            <TabEquipo   datos={datos} onChange={setDatos} onValidado={setActivoValidado} onFotoEquipo={setFotoEquipo} modoEdicion={modoEdicion} />
           </View>
           <View style={[{ flex: 1 }, tabActiva !== 1 && { display: 'none' }]}>
             <TabDatos    datos={datos} onChange={setDatos} />
@@ -861,6 +874,9 @@ const st = StyleSheet.create({
   // ── Activo + botón buscar ──
   activoRow:       { flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginBottom: 8 },
   campoInputActivo:{ fontSize: T.lg, fontWeight: '700', letterSpacing: 0.5 },
+  activoReadonlyWrap: { marginBottom: 8 },
+  activoReadonlyLabel: { fontSize: T.xs, fontWeight: '700', color: '#6B7280', textTransform: 'uppercase', marginBottom: 4, letterSpacing: 0.3 },
+  activoReadonlyVal:   { fontSize: T.xl, fontWeight: '800', color: '#111827', letterSpacing: 0.5 },
   buscarBtn: {
     backgroundColor: C.primary, borderRadius: R.md,
     width: 46, height: 46, marginBottom: 2,
