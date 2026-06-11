@@ -19,6 +19,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { buscarEquipoPorActivo }                                 from '../services/InventarioService';
 import { guardarEntrega, actualizarEntrega }                      from '../services/EntregaService';
+import { getSrcByKey }                                           from '../constants/fotosEquipo';
 import { generarEntregaPDF, compartirPDFEntrega }                from '../services/PdfEntregaService';
 import { obtenerPerfil }                                         from '../services/SupabaseService';
 import { WebView }                                              from 'react-native-webview';
@@ -503,7 +504,11 @@ function TabEntrega({ datos, onChange, fotoEquipo, onFotoChange }) {
   const set = (k) => (v) => onChange({ ...datos, [k]: v });
   const wvRef = useRef(null);
   const [modalFirma, setModalFirma] = useState(false);
-  const [busqFoto, setBusqFoto]     = useState('');
+  // Pre-llenar la etiqueta del buscador si ya hay una foto seleccionada (modo edición)
+  const [busqFoto, setBusqFoto] = useState(() => {
+    if (!fotoEquipo?.key) return '';
+    return FOTOS_EQUIPO.find(f => f.key === fotoEquipo.key)?.label || '';
+  });
   const [listaAbierta, setListaAbierta] = useState(false);
 
   const inject = (cmd) =>
@@ -677,7 +682,15 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress, entrega
   const [modalVisible,   setModal]          = useState(false);
   const [archivos,       setArchivos]       = useState({ pdf: null });
   const [activoValidado, setActivoValidado] = useState(modoEdicion); // en edición, activo ya fue validado
-  const [fotoEquipo,     setFotoEquipo]     = useState(null);
+
+  // Pre-llenar foto desde el foto_key guardado en la entrega (modo edición)
+  const [fotoEquipo, setFotoEquipo] = useState(() => {
+    if (!modoEdicion) return null;
+    const key = entregaEditar?.archivos?.foto_key;
+    if (!key) return null;
+    const src = getSrcByKey(key);
+    return src ? { key, src } : null;
+  });
 
   // Auto-llenar nombre del técnico desde el perfil al abrir el formulario (solo modo nuevo)
   useEffect(() => {
@@ -736,7 +749,7 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress, entrega
       const pdfPath = await generarEntregaPDF(datosParaArchivos);
 
       if (modoEdicion) {
-        await actualizarEntrega(entregaEditar.id, datosFinales);
+        await actualizarEntrega(entregaEditar.id, datosFinales, fotoEquipo?.key ?? null);
       } else {
         await guardarEntrega(datosFinales, { pdf: pdfPath, foto_key: fotoEquipo?.key || null });
       }

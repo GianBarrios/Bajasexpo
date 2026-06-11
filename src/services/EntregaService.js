@@ -85,50 +85,59 @@ export async function guardarEntrega(datos, archivos) {
 
 /**
  * Actualiza una entrega existente en Supabase.
+ * @param {string}      id       - ID de la entrega
+ * @param {object}      datos    - Todos los campos del formulario
+ * @param {string|null} foto_key - Key de la foto del equipo seleccionada (ej. 'laptop')
  */
-export async function actualizarEntrega(id, datos) {
+export async function actualizarEntrega(id, datos, foto_key) {
   const d = sanitizarObjeto({ ...datos });
+
+  const update = {
+    lugar_fecha:             d.lugar_fecha             || '',
+    nombre_colaborador:      d.nombre_colaborador      || '',
+    localidad:               d.localidad               || '',
+    marca:                   d.marca                   || '',
+    modelo:                  d.modelo                  || '',
+    no_serie:                d.no_serie                || '',
+    no_activo:               d.no_activo               || '',
+    procesador_arquitectura: d.procesador_arquitectura || '',
+    procesador_familia:      d.procesador_familia      || '',
+    procesador_generacion:   d.procesador_generacion   || '',
+    procesador_frecuencia:   d.procesador_frecuencia   || '',
+    disco_duro:              d.disco_duro              || '',
+    memoria_ram:             d.memoria_ram             || '',
+    software_so:             d.software_so             || '',
+    dominio:                 !!d.dominio,
+    correo:                  !!d.correo,
+    drivers:                 !!d.drivers,
+    so_actualizado:          !!d.so_actualizado,
+    usuario_admin:           !!d.usuario_admin,
+    usuario_soporte:         !!d.usuario_soporte,
+    software_inventario:     !!d.software_inventario,
+    antivirus:               !!d.antivirus,
+    cifrado:                 !!d.cifrado,
+    adobe_reader:            !!d.adobe_reader,
+    team_viewer:             !!d.team_viewer,
+    backup:                  !!d.backup,
+    impresoras:              !!d.impresoras,
+    team_mate:               !!d.team_mate,
+    office:                  !!d.office,
+    no_orden_compra:         d.no_orden_compra         || '',
+    empresa:                 d.empresa                 || '',
+    observaciones:           d.observaciones           || '',
+    estado_fisico:           d.estado_fisico           || 'EQUIPO NUEVO',
+    estado_fisico_entrega:   d.estado_fisico_entrega   || '',
+    nombre_tecnico:          d.nombre_tecnico          || '',
+    firma_tecnico:           datos.firma_tecnico        || null,
+    // Actualizar foto_key en el objeto archivos cuando se proporciona
+    ...(foto_key !== undefined && {
+      archivos: { foto_key: foto_key || null },
+    }),
+  };
 
   const { error } = await supabase
     .from('entregas')
-    .update({
-      lugar_fecha:             d.lugar_fecha             || '',
-      nombre_colaborador:      d.nombre_colaborador      || '',
-      localidad:               d.localidad               || '',
-      marca:                   d.marca                   || '',
-      modelo:                  d.modelo                  || '',
-      no_serie:                d.no_serie                || '',
-      no_activo:               d.no_activo               || '',
-      procesador_arquitectura: d.procesador_arquitectura || '',
-      procesador_familia:      d.procesador_familia      || '',
-      procesador_generacion:   d.procesador_generacion   || '',
-      procesador_frecuencia:   d.procesador_frecuencia   || '',
-      disco_duro:              d.disco_duro              || '',
-      memoria_ram:             d.memoria_ram             || '',
-      software_so:             d.software_so             || '',
-      dominio:                 !!d.dominio,
-      correo:                  !!d.correo,
-      drivers:                 !!d.drivers,
-      so_actualizado:          !!d.so_actualizado,
-      usuario_admin:           !!d.usuario_admin,
-      usuario_soporte:         !!d.usuario_soporte,
-      software_inventario:     !!d.software_inventario,
-      antivirus:               !!d.antivirus,
-      cifrado:                 !!d.cifrado,
-      adobe_reader:            !!d.adobe_reader,
-      team_viewer:             !!d.team_viewer,
-      backup:                  !!d.backup,
-      impresoras:              !!d.impresoras,
-      team_mate:               !!d.team_mate,
-      office:                  !!d.office,
-      no_orden_compra:         d.no_orden_compra         || '',
-      empresa:                 d.empresa                 || '',
-      observaciones:           d.observaciones           || '',
-      estado_fisico:           d.estado_fisico           || 'EQUIPO NUEVO',
-      estado_fisico_entrega:   d.estado_fisico_entrega   || '',
-      nombre_tecnico:          d.nombre_tecnico          || '',
-      firma_tecnico:           datos.firma_tecnico        || null,
-    })
+    .update(update)
     .eq('id', id);
 
   if (error) throw error;
