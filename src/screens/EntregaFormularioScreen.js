@@ -113,13 +113,14 @@ const HTML_FIRMA = `
 // ─── Imágenes por tipo de equipo (precargadas) ────────────────────────────────
 // Coloca tus fotos reales en assets/equipos/ con el mismo nombre de archivo.
 const FOTOS_EQUIPO = [
-  { key: 'laptop',     label: 'Laptop',     src: require('../../assets/equipos/laptop.png') },
-  { key: 'desktop',    label: 'Desktop',    src: require('../../assets/equipos/desktop.png') },
-  { key: 'all_in_one', label: 'All in One', src: require('../../assets/equipos/all_in_one.png') },
-  { key: 'impresora',  label: 'Impresora',  src: require('../../assets/equipos/impresora.png') },
-  { key: 'monitor',    label: 'Monitor',    src: require('../../assets/equipos/monitor.png') },
-  { key: 'tablet',     label: 'Tablet',     src: require('../../assets/equipos/tablet.png') },
-  { key: 'servidor',   label: 'Servidor',   src: require('../../assets/equipos/servidor.png') },
+  { key: 'laptop',               label: 'Laptop',              src: require('../../assets/equipos/laptop.png') },
+  { key: 'desktop',              label: 'Desktop',             src: require('../../assets/equipos/desktop.png') },
+  { key: 'impresora_multifunc',  label: 'Imp. Multifuncional', src: require('../../assets/equipos/impresora_multifuncional.png') },
+  { key: 'impresora_termica',    label: 'Imp. Térmica',        src: require('../../assets/equipos/impresora_termica.png') },
+  { key: 'tablet_samsung',       label: 'Tablet Samsung',      src: require('../../assets/equipos/tablet_samsung.png') },
+  { key: 'telefono_ip',          label: 'Teléfono IP',         src: require('../../assets/equipos/telefono_ip.png') },
+  { key: 'amplificador',         label: 'Amplificador',        src: require('../../assets/equipos/amplificador.png') },
+  { key: 'starlink',             label: 'Starlink',            src: require('../../assets/equipos/starlink.png') },
 ];
 
 // ─── Tabs ─────────────────────────────────────────────────────────────────────
