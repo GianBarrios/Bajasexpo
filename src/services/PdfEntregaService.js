@@ -29,11 +29,22 @@ async function assetToDataUri(src) {
     const asset = Asset.fromModule(src);
     await asset.downloadAsync();
     const uri = asset.localUri || asset.uri;
-    const b64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
-    const ext = (uri.split('.').pop() || 'png').toLowerCase();
-    const mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : 'image/png';
+    if (!uri) { console.warn('[assetToDataUri] URI nulo'); return null; }
+
+    // Usar string literal 'base64' en lugar de FileSystem.EncodingType.Base64
+    // (EncodingType puede ser undefined en la API legacy)
+    const b64 = await FileSystem.readAsStringAsync(uri, { encoding: 'base64' });
+    if (!b64) { console.warn('[assetToDataUri] b64 vacío'); return null; }
+
+    // Extraer extensión limpia (el URI puede tener query string: laptop.png?12345)
+    const extRaw = uri.split('.').pop() || 'png';
+    const ext = extRaw.split('?')[0].toLowerCase();
+    const mime = (ext === 'jpg' || ext === 'jpeg') ? 'image/jpeg' : 'image/png';
+
+    console.log(`[assetToDataUri] OK: ${ext}, ${b64.length} chars`);
     return `data:${mime};base64,${b64}`;
-  } catch {
+  } catch (e) {
+    console.warn('[assetToDataUri] error:', e?.message);
     return null;
   }
 }
@@ -279,13 +290,30 @@ td, th { border:1px solid #888; padding:2px 4px; vertical-align:middle; }
 </html>`;
 }
 
+// Intenta obtener URI directamente del asset (fallback si base64 falla)
+async function assetUri(src) {
+  try {
+    const asset = Asset.fromModule(src);
+    await asset.downloadAsync();
+    return asset.localUri || asset.uri || null;
+  } catch {
+    return null;
+  }
+}
+
 // ─── API pública ──────────────────────────────────────────────────────────────
 
 export async function generarEntregaPDF(datos) {
   // Convertir foto de equipo a base64 si se proporcionó
   let fotoDataUri = null;
   if (datos.foto_equipo_src) {
+    // Intento 1: convertir a base64 data URI (más compatible)
     fotoDataUri = await assetToDataUri(datos.foto_equipo_src);
+    // Intento 2: usar URI local directamente (fallback)
+    if (!fotoDataUri) {
+      fotoDataUri = await assetUri(datos.foto_equipo_src);
+      if (fotoDataUri) console.log('[generarEntregaPDF] usando URI directa:', fotoDataUri);
+    }
   }
 
   const html = generarHtml(datos, fotoDataUri);
