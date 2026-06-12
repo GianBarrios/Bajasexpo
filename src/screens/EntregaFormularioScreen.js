@@ -19,12 +19,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { buscarEquipoPorActivo }                                 from '../services/InventarioService';
 import { guardarEntrega, actualizarEntrega }                      from '../services/EntregaService';
-import { getSrcByKey }                                           from '../constants/fotosEquipo';
 import { generarEntregaPDF, compartirPDFEntrega }                from '../services/PdfEntregaService';
 import { obtenerPerfil }                                         from '../services/SupabaseService';
 import { WebView }                                              from 'react-native-webview';
 import { C, T, R, SH, SHARED }                                  from '../theme';
-import { FOTOS_EQUIPO }                                          from '../constants/fotosEquipo';
+import { FOTOS_EQUIPO, getSrcByKey }                             from '../constants/fotosEquipo';
 
 // ─── Canvas de firma (mismo que FirmaTab) ─────────────────────────────────────
 const HTML_FIRMA = `
