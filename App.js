@@ -12,6 +12,7 @@ import AntenasScreen from './src/screens/AntenasScreen';
 import EntregaEquiposScreen from './src/screens/EntregaEquiposScreen';
 import EntregaFormularioScreen from './src/screens/EntregaFormularioScreen';
 import SalaReunionesScreen from './src/screens/SalaReunionesScreen';
+import SalaMeetingScreen from './src/screens/SalaMeetingScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import CambiarPasswordScreen from './src/screens/CambiarPasswordScreen';
 import { supabase, obtenerPerfil, cierreSesionFueIntencional } from './src/services/SupabaseService';
@@ -305,10 +306,14 @@ export default function App() {
       return <SalaReunionesScreen onMenuPress={abrirMenu} />;
     }
 
+    // ── Sala de Reuniones ──
+    if (screen === 'sala_reuniones') {
+      return <SalaMeetingScreen onMenuPress={abrirMenu} />;
+    }
+
     // ── Pantallas en desarrollo ──
     const PROXIMAS = {
       eliminacion_info: { titulo: 'Eliminación de Información', emoji: '🗑️', color: '#43A047' },
-      sala_reuniones:   { titulo: 'Sala de Reuniones',          emoji: '🏢', color: '#8E24AA' },
     };
     if (PROXIMAS[screen]) {
       const cfg = PROXIMAS[screen];
