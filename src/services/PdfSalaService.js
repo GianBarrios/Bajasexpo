@@ -84,7 +84,7 @@ function drawCheck(pg, xLeft, muYCenter, innerH = 10) {
 
 export async function generarSalaPDF(datos) {
   // 1. Cargar template
-  const templateBytes = await loadAssetBytes(require('../../assets/template_sala.pdf'));
+  const templateBytes = await loadAssetBytes(require('../../assets/template_biometrico.pdf'));
   const pdfDoc = await PDFDocument.load(templateBytes, { ignoreEncryption: true });
   pdfDoc.registerFontkit(fontkit);
 
