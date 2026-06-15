@@ -300,15 +300,15 @@ export default function App() {
       );
     }
 
-    // ── Sala de Reuniones ──
-    if (screen === 'sala_reuniones') {
+    // ── Limpieza de Biométricos ──
+    if (screen === 'limpieza_gabinetes') {
       return <SalaReunionesScreen onMenuPress={abrirMenu} />;
     }
 
     // ── Pantallas en desarrollo ──
     const PROXIMAS = {
-      eliminacion_info:   { titulo: 'Eliminación de Información', emoji: '🗑️', color: '#43A047' },
-      limpieza_gabinetes: { titulo: 'Limpieza Gabinetes',         emoji: '🧹', color: '#8E24AA' },
+      eliminacion_info: { titulo: 'Eliminación de Información', emoji: '🗑️', color: '#43A047' },
+      sala_reuniones:   { titulo: 'Sala de Reuniones',          emoji: '🏢', color: '#8E24AA' },
     };
     if (PROXIMAS[screen]) {
       const cfg = PROXIMAS[screen];

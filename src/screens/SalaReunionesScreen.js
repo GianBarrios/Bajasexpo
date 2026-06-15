@@ -267,7 +267,7 @@ export default function SalaReunionesScreen({ onMenuPress }) {
         <TouchableOpacity onPress={onMenuPress} style={s.menuBtn}>
           <Text style={s.menuIco}>☰</Text>
         </TouchableOpacity>
-        <Text style={s.headerTitulo} numberOfLines={1}>Sala de Reuniones</Text>
+        <Text style={s.headerTitulo} numberOfLines={1}>Limpieza de Biométricos</Text>
         <View style={{ width: 42 }} />
       </View>
 
