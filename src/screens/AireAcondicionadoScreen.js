@@ -186,8 +186,24 @@ function TarjetaAc({ ac, onPress }) {
           )}
         </View>
         <Text style={tst.marca}>{ac.marca || 'Sin marca'}</Text>
+        {(!!ac.empresa || !!ac.unidadNegocio) && (
+          <View style={tst.numRow}>
+            {!!ac.empresa && (
+              <View style={tst.numChip}>
+                <Text style={tst.numLabel}>Empresa</Text>
+                <Text style={tst.numVal}>{ac.empresa}</Text>
+              </View>
+            )}
+            {!!ac.unidadNegocio && (
+              <View style={tst.numChip}>
+                <Text style={tst.numLabel}>Unidad de Negocio</Text>
+                <Text style={tst.numVal}>{ac.unidadNegocio}</Text>
+              </View>
+            )}
+          </View>
+        )}
         <Text style={tst.sub}>
-          {[ac.empresa, ac.ubicacion, ac.cultivo].filter(Boolean).join('  ·  ') || '—'}
+          {[ac.ubicacion, ac.cultivo].filter(Boolean).join('  ·  ') || '—'}
         </Text>
         {ac.refrigeranteGrs > 0 && (
           <View style={tst.refRow}>
@@ -544,7 +560,11 @@ const tst = StyleSheet.create({
   capBadge:    { backgroundColor: '#E8EAF6', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: '#C5CAE9' },
   capTxt:      { color: '#3949AB', fontSize: 11, fontWeight: '700' },
   marca:       { fontSize: 15, fontWeight: 'bold', color: '#1a2a1a', marginBottom: 3 },
-  sub:         { fontSize: 12.5, color: '#5a6a5a', marginBottom: 4 },
+  sub:         { fontSize: 12, color: '#5a6a5a', marginBottom: 4 },
+  numRow:      { flexDirection: 'row', gap: 8, marginBottom: 6, flexWrap: 'wrap' },
+  numChip:     { backgroundColor: '#EEF2FF', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderColor: '#C7D2FE' },
+  numLabel:    { fontSize: 9, color: '#6366F1', fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
+  numVal:      { fontSize: 13, color: '#312E81', fontWeight: '800' },
   refRow:      { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
   refLabel:    { fontSize: 11.5, color: '#8A9A8A' },
   refVal:      { fontSize: 11.5, color: '#1E88E5', fontWeight: '600' },
