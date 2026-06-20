@@ -125,10 +125,11 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
     if (!form.nombre_responsable.trim()) { setError('Ingresa el nombre del responsable.'); return; }
     setGuardando(true); setError('');
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: userData } = await supabase.auth.getUser();
+      const uid = userData?.user?.id ?? null;
       const tiposStr = form.items.map(i => i.tipo).join(', ');
       const { data, error: err } = await supabase.from('requerimientos').insert({
-        tecnico_id:         session?.user?.id ?? null,
+        tecnico_id:         uid,
         fecha:              form.fecha,
         tipo:               tiposStr,
         items:              form.items.map(i => ({ tipo: i.tipo })),
