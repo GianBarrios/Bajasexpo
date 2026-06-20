@@ -386,7 +386,7 @@ const tc = StyleSheet.create({
 
 /* ── Estilos sheet formulario ────────────────────────────────────────────────── */
 const sh = StyleSheet.create({
-  sheet:      { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
+  sheet:      { height: '85%', backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
   header:     { paddingTop: 4, paddingBottom: 16, paddingHorizontal: 16 },
   dragArea:   { alignItems: 'center', paddingTop: 8, paddingBottom: 10 },
   dragPill:   { width: 36, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)' },
