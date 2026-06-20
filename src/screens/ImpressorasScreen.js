@@ -56,14 +56,14 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
       const { data: userData } = await supabase.auth.getUser();
       const fila = {
         tecnico_id:   userData?.user?.id ?? null,
-        activo:       form.activo.trim()       || null,
-        ubicacion:    form.ubicacion.trim()    || null,
-        serie:        form.serie.trim()        || null,
-        modelo:       form.modelo.trim()       || null,
-        ip:           form.ip.trim()           || null,
-        modelo_toner: form.modelo_toner.trim() || null,
-        empresa:      form.empresa.trim()      || null,
-        estado:       form.estado              || 'Activo',
+        activo:       form.activo.trim()                    || null,
+        ubicacion:    form.ubicacion.trim().toUpperCase()   || null,
+        serie:        form.serie.trim().toUpperCase()       || null,
+        modelo:       form.modelo.trim().toUpperCase()      || null,
+        ip:           form.ip.trim()                        || null,
+        modelo_toner: form.modelo_toner.trim().toUpperCase()|| null,
+        empresa:      form.empresa.trim().toUpperCase()     || null,
+        estado:       form.estado                           || 'Activo',
       };
       const { error: err } = esNuevo
         ? await supabase.from('impresoras').insert(fila)
@@ -107,32 +107,37 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
 
             <CampoLabel label="🏢 Empresa *" />
             <TextInput value={form.empresa} onChangeText={set('empresa')}
-              placeholder="Ej: Pahosa, Pricesmart..."
-              placeholderTextColor="#94A3B8" style={s.input} />
+              placeholder="Ej: PAHOSA, PRICESMART..."
+              placeholderTextColor="#94A3B8" style={s.input}
+              autoCapitalize="characters" />
 
             <Seccion label="EQUIPO" />
 
             <CampoLabel label="🖨️ Modelo *" />
             <TextInput value={form.modelo} onChangeText={set('modelo')}
-              placeholder="Ej: Ricoh MP C3004"
-              placeholderTextColor="#94A3B8" style={s.input} />
+              placeholder="Ej: RICOH MP C3004"
+              placeholderTextColor="#94A3B8" style={s.input}
+              autoCapitalize="characters" />
 
             <CampoLabel label="🔢 Serie" />
             <TextInput value={form.serie} onChangeText={set('serie')}
               placeholder="Ej: E123456789"
-              placeholderTextColor="#94A3B8" style={s.input} />
+              placeholderTextColor="#94A3B8" style={s.input}
+              autoCapitalize="characters" />
 
             <CampoLabel label="🖨️ Modelo de tóner" />
             <TextInput value={form.modelo_toner} onChangeText={set('modelo_toner')}
               placeholder="Ej: SP C250DN (opcional)"
-              placeholderTextColor="#94A3B8" style={s.input} />
+              placeholderTextColor="#94A3B8" style={s.input}
+              autoCapitalize="characters" />
 
             <Seccion label="UBICACIÓN Y RED" />
 
             <CampoLabel label="📍 Ubicación" />
             <TextInput value={form.ubicacion} onChangeText={set('ubicacion')}
-              placeholder="Ej: Sala de impresión, Piso 2"
-              placeholderTextColor="#94A3B8" style={s.input} />
+              placeholder="Ej: SALA DE IMPRESIÓN, PISO 2"
+              placeholderTextColor="#94A3B8" style={s.input}
+              autoCapitalize="characters" />
 
             <CampoLabel label="🌐 IP" />
             <TextInput value={form.ip} onChangeText={set('ip')}
