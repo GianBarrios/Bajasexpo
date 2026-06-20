@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, ActivityIndicator, PanResponder, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, ActivityIndicator, PanResponder, Text, TouchableOpacity, StyleSheet, BackHandler } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import DrawerMenu from './src/components/DrawerMenu';
@@ -13,6 +13,9 @@ import EntregaEquiposScreen from './src/screens/EntregaEquiposScreen';
 import EntregaFormularioScreen from './src/screens/EntregaFormularioScreen';
 import SalaReunionesScreen from './src/screens/SalaReunionesScreen';
 import SalaMeetingScreen from './src/screens/SalaMeetingScreen';
+import IncidenciasScreen from './src/screens/IncidenciasScreen';
+import MantenimientosScreen from './src/screens/MantenimientosScreen';
+import RequerimientoScreen  from './src/screens/RequerimientoScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import CambiarPasswordScreen from './src/screens/CambiarPasswordScreen';
 import { supabase, obtenerPerfil, cierreSesionFueIntencional } from './src/services/SupabaseService';
@@ -172,6 +175,34 @@ export default function App() {
     };
   }, []);
 
+  // ── Botón físico Atrás (Android) ──
+  useEffect(() => {
+    const onBackPress = () => {
+      // 1. Si el drawer está abierto → cerrarlo
+      if (drawerOpen) {
+        setDrawerOpen(false);
+        return true;
+      }
+      // 2. Si hay un formulario visible → volver al listado
+      if (showForm) {
+        setShowForm(false);
+        setRegistroEditar(null);
+        setEntregaEditar(null);
+        return true;
+      }
+      // 3. Si no estamos en home → volver al home
+      if (screen !== 'home') {
+        setScreen('home');
+        return true;
+      }
+      // 4. Ya en home → salir de la app (comportamiento por defecto)
+      return false;
+    };
+
+    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => sub.remove();
+  }, [drawerOpen, showForm, screen]);
+
   const abrirMenu  = () => setDrawerOpen(true);
   const cerrarMenu = () => setDrawerOpen(false);
 
@@ -309,6 +340,21 @@ export default function App() {
     // ── Sala de Reuniones ──
     if (screen === 'sala_reuniones') {
       return <SalaMeetingScreen onMenuPress={abrirMenu} />;
+    }
+
+    // ── Incidencias ──
+    if (screen === 'incidencias') {
+      return <IncidenciasScreen onMenuPress={abrirMenu} />;
+    }
+
+    // ── Mantenimientos ──
+    if (screen === 'mantenimientos') {
+      return <MantenimientosScreen onMenuPress={abrirMenu} />;
+    }
+
+    // ── Requerimiento ──
+    if (screen === 'requerimiento') {
+      return <RequerimientoScreen onMenuPress={abrirMenu} />;
     }
 
     // ── Pantallas en desarrollo ──

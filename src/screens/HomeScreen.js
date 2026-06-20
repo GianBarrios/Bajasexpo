@@ -49,6 +49,20 @@ const SECCIONES = [
       { key:'limpieza_gabinetes', label:'Limpieza Gabinetes', emoji:'🧹' },
     ],
   },
+  {
+    key:   'seguimiento',
+    titulo:'Seguimiento',
+    desc:  'Incidencias y mantenimientos técnicos',
+    emoji: '📌',
+    color: '#B45309',
+    bg:    '#FEF3C7',
+    borde: '#FDE68A',
+    items: [
+      { key:'incidencias',    label:'Incidencias',    emoji:'🚨' },
+      { key:'mantenimientos', label:'Mantenimientos', emoji:'🔧' },
+      { key:'requerimiento',  label:'Requerimiento',  emoji:'📋' },
+    ],
+  },
 ];
 
 // ── Tarjeta de sección ────────────────────────────────────────────────────────
