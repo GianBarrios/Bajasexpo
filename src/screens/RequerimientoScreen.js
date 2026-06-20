@@ -340,7 +340,16 @@ function ModalActivos({ visible, onClose, registro, onGuardado }) {
           <ScrollView style={sh.body} keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
 
+            {/* Resumen del requerimiento */}
+            <Seccion label="INFORMACIÓN DEL REQUERIMIENTO" />
+            <InfoFila label="📅 Fecha"          valor={fmtFecha(registro.fecha)} />
+            <InfoFila label="👤 Responsable"    valor={registro.nombre_responsable} />
+            {registro.codigo_responsable ? <InfoFila label="🔢 Código"        valor={registro.codigo_responsable} /> : null}
+            {registro.unidad_negocio     ? <InfoFila label="🏢 Unidad"        valor={registro.unidad_negocio} /> : null}
+            {registro.nombre_autoriza    ? <InfoFila label="✅ Autoriza"       valor={registro.nombre_autoriza} /> : null}
+
             {/* Un bloque por cada equipo */}
+            <Seccion label="ACTIVOS FIJOS" />
             {itemsActivos.map((item, idx) => {
               const tipo        = item.tipo.toLowerCase();
               const esLaptop    = tipo.includes('laptop');
