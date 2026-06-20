@@ -119,6 +119,25 @@ export const SHARED = {
   },
   headerIconTxt: { color: C.white, fontSize: 18 },
 
+  // Botón "← Volver" — píldora ancha para texto
+  headerBackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.13)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
+    gap: 4,
+  },
+  headerBackTxt: {
+    color: C.white,
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: 0.2,
+  },
+
   // Tab bar
   tabBar: {
     flexDirection: 'row',

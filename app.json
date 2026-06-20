@@ -20,6 +20,7 @@
       "backgroundColor": "#1a6fd4"
     },
     "android": {
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/logo1.png",
         "backgroundColor": "#1a6fd4"

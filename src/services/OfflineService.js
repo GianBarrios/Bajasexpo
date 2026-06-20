@@ -8,15 +8,17 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const QUEUE_KEY = '@bajasexpo_offline_queue';
 
-/** Agrega un registro a la cola offline */
+/** Agrega un registro a la cola offline. Retorna el localId generado. */
 export async function agregarAColaOffline(item) {
   const cola = await obtenerColaOffline();
+  const localId = Date.now().toString() + '_' + Math.random().toString(36).substr(2, 5);
   cola.push({
     ...item,
-    localId: Date.now().toString() + '_' + Math.random().toString(36).substr(2, 5),
+    localId,
     guardadoEn: new Date().toISOString(),
   });
   await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(cola));
+  return localId;
 }
 
 /** Obtiene todos los registros pendientes de sincronizar */

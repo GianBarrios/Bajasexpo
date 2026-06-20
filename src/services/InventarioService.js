@@ -1,6 +1,50 @@
 import { supabase } from './SupabaseService';
 import { WEB_API_URL } from '../config';
 import { sanitizarObjeto } from '../utils/sanitizar';
+import {
+  agregarAColaOffline,
+  obtenerColaOffline,
+  eliminarDeColaOffline,
+} from './OfflineService';
+
+// ─── Detección de errores de red ─────────────────────────────────────────────
+
+function esErrorDeRed(e) {
+  const msg = (e?.message || '').toLowerCase();
+  return (
+    msg.includes('network request failed') ||
+    msg.includes('failed to fetch') ||
+    msg.includes('networkerror') ||
+    msg.includes('econnrefused') ||
+    msg.includes('enotfound') ||
+    msg.includes('timeout')
+  );
+}
+
+/** Lanza error si la promesa no resuelve en `ms` milisegundos */
+function conTimeout(promesa, ms = 12000) {
+  return Promise.race([
+    promesa,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('network request failed: timeout')), ms)
+    ),
+  ]);
+}
+
+// ─── Elementos offline pendientes de este módulo ─────────────────────────────
+
+async function obtenerEquiposOffline() {
+  const cola = await obtenerColaOffline();
+  return cola
+    .filter(item => item.tipo === 'inventario')
+    .map(item => ({
+      ...item.data,
+      id: `offline_${item.localId}`,
+      _offline: true,
+      _localId: item.localId,
+      _guardadoEn: item.guardadoEn,
+    }));
+}
 
 // ─── Sincronización con Google Sheets ────────────────────────────────────────
 
@@ -86,47 +130,63 @@ export async function guardarEquipo(equipo) {
   const user = session?.user;
   if (!user) throw new Error('No autenticado');
 
-  // Obtener nombre del técnico desde el perfil del usuario logueado
-  const { data: perfil } = await supabase
-    .from('profiles')
-    .select('nombre')
-    .eq('id', user.id)
-    .maybeSingle();
+  // Obtener nombre del técnico desde el perfil (puede fallar si no hay internet)
+  let tecnicoNombre = equipo.tecnico || '';
+  try {
+    const { data: perfil } = await supabase
+      .from('profiles')
+      .select('nombre')
+      .eq('id', user.id)
+      .maybeSingle();
+    tecnicoNombre = perfil?.nombre || tecnicoNombre;
+  } catch {
+    // Sin internet: usar el nombre que ya tiene el equipo
+  }
 
-  // Forzar técnico = nombre del usuario logueado
-  equipo = sanitizarObjeto({ ...equipo, tecnico: perfil?.nombre || equipo.tecnico || '' });
+  equipo = sanitizarObjeto({ ...equipo, tecnico: tecnicoNombre });
 
-  const { data, error } = await supabase
-    .from('inventario')
-    .insert(equipoToRow(equipo, user.id))
-    .select()
-    .single();
+  try {
+    const { data, error } = await conTimeout(
+      supabase.from('inventario').insert(equipoToRow(equipo, user.id)).select().single()
+    );
 
-  if (error) throw error;
-  const equipoGuardado = rowToEquipo(data);
-  sincronizarSheet('crear_inventario', equipoGuardado); // fire-and-forget
-  return equipoGuardado;
+    if (error) throw error;
+    const equipoGuardado = rowToEquipo(data);
+    sincronizarSheet('crear_inventario', equipoGuardado); // fire-and-forget
+    return equipoGuardado;
+  } catch (e) {
+    if (esErrorDeRed(e)) {
+      const localId = await agregarAColaOffline({ tipo: 'inventario', userId: user.id, data: equipo });
+      return { ...equipo, id: `offline_${localId}`, _offline: true, _localId: localId };
+    }
+    throw e;
+  }
 }
 
 export async function obtenerEquipos() {
-  const { data, error } = await supabase
-    .from('inventario')
-    .select('*')
-    .order('created_at', { ascending: false });
-  if (error) throw error;
-  return (data || []).map(rowToEquipo);
+  try {
+    const { data, error } = await conTimeout(
+      supabase.from('inventario').select('*').order('created_at', { ascending: false })
+    );
+    if (error) throw error;
+    const online = (data || []).map(rowToEquipo);
+    const offline = await obtenerEquiposOffline();
+    // Si hay pendientes offline y hay internet, sincronizar en background
+    if (offline.length > 0) {
+      sincronizarInventarioOffline().catch(() => {});
+    }
+    return [...offline, ...online];
+  } catch (e) {
+    if (esErrorDeRed(e)) {
+      return await obtenerEquiposOffline();
+    }
+    throw e;
+  }
 }
 
 export async function buscarEquipos(query) {
-  const { data, error } = await supabase
-    .from('inventario')
-    .select('*')
-    .order('created_at', { ascending: false });
-  if (error) throw error;
-
-  const equipos = (data || []).map(rowToEquipo);
+  const equipos = await obtenerEquipos();
   if (!query?.trim()) return equipos;
-
   const q = query.toLowerCase();
   return equipos.filter(e =>
     [e.activo, e.marca, e.modelo, e.serie, e.host, e.ip, e.mac,
@@ -165,6 +225,36 @@ export async function eliminarEquipo(id) {
     .eq('id', id);
   if (error) throw error;
   sincronizarSheet('eliminar_inventario', { id }); // fire-and-forget
+}
+
+/** Sincroniza la cola offline de inventario con Supabase */
+export async function sincronizarInventarioOffline() {
+  const cola = await obtenerColaOffline();
+  const pendientes = cola.filter(item => item.tipo === 'inventario');
+  if (!pendientes.length) return { sincronizados: 0, errores: 0 };
+
+  const { data: { session } } = await supabase.auth.getSession();
+  const user = session?.user;
+  if (!user) return { sincronizados: 0, errores: 0 };
+
+  let sincronizados = 0, errores = 0;
+  for (const item of pendientes) {
+    try {
+      const equipo = sanitizarObjeto(item.data);
+      const { data, error } = await supabase
+        .from('inventario')
+        .insert(equipoToRow(equipo, user.id))
+        .select()
+        .single();
+      if (error) throw error;
+      await eliminarDeColaOffline(item.localId);
+      sincronizarSheet('crear_inventario', rowToEquipo(data));
+      sincronizados++;
+    } catch {
+      errores++;
+    }
+  }
+  return { sincronizados, errores };
 }
 
 /** Busca un equipo exacto por código de activo (para autocompletar en el formulario) */

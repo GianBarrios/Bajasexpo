@@ -153,8 +153,8 @@ export default function FormScreen({ onVolver, onMenuPress, registroEditar }) {
           <Text style={styles.backTxt}>☰</Text>
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{modoEdicion ? 'Editar Reporte de Baja' : 'Nuevo Reporte de Baja'}</Text>
-        <TouchableOpacity onPress={onVolver} style={styles.backBtn}>
-          <Text style={styles.backTxt}>← Volver</Text>
+        <TouchableOpacity onPress={onVolver} style={styles.volverBtn}>
+          <Text style={styles.volverTxt}>← Volver</Text>
         </TouchableOpacity>
       </View>
 
@@ -174,7 +174,7 @@ export default function FormScreen({ onVolver, onMenuPress, registroEditar }) {
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior="padding"
         keyboardVerticalOffset={0}
       >
         <View style={styles.content}>
@@ -246,6 +246,8 @@ const styles = StyleSheet.create({
   header:         { ...SHARED.header },
   backBtn:        { ...SHARED.headerIconBtn },
   backTxt:        { color: C.white, fontSize: T.base },
+  volverBtn:      { ...SHARED.headerBackBtn },
+  volverTxt:      { ...SHARED.headerBackTxt },
   headerTitle:    { ...SHARED.headerTitle },
   tabBar:         { ...SHARED.tabBar },
   tab:            { ...SHARED.tab },

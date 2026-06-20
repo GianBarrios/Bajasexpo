@@ -28,15 +28,20 @@ const VACIO = {
 function TarjetaEquipo({ equipo, onVer, onEliminar }) {
   return (
     <TouchableOpacity style={styles.tarjeta} onPress={() => onVer(equipo)} activeOpacity={0.75}>
-      {/* Franja de color superior */}
-      <View style={{ height: 3, backgroundColor: '#2E7D32' }} />
+      {/* Franja de color superior — naranja si está offline */}
+      <View style={{ height: 3, backgroundColor: equipo._offline ? '#F59E0B' : '#2E7D32' }} />
 
       <View style={{ padding: 14 }}>
         <View style={styles.tarjetaTop}>
           <View style={styles.badge}>
             <Text style={styles.badgeTxt}>{equipo.activo || '—'}</Text>
           </View>
-          {!!equipo.estado && (
+          {equipo._offline && (
+            <View style={styles.offlineBadge}>
+              <Text style={styles.offlineBadgeTxt}>⏳ Pendiente de sync</Text>
+            </View>
+          )}
+          {!equipo._offline && !!equipo.estado && (
             <View style={styles.estadoBadge}>
               <Text style={styles.estadoTxt}>{equipo.estado}</Text>
             </View>
@@ -114,7 +119,7 @@ function FormularioEquipo({ visible, inicial, nombreTecnico, onGuardar, onCerrar
 
         <KeyboardAvoidingView
           style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior="padding"
         >
         <ScrollView
           style={styles.formScroll}
@@ -349,14 +354,22 @@ export default function InventarioScreen({ onMenuPress }) {
 
   const handleGuardar = async (datos) => {
     try {
+      let resultado;
       if (datos.id) {
         await actualizarEquipo(datos);
       } else {
-        await guardarEquipo(datos);
+        resultado = await guardarEquipo(datos);
       }
       setModalForm(false);
       setEquipoEditar(null);
       cargar(query);
+      if (resultado?._offline) {
+        Alert.alert(
+          '⚠️ Guardado sin internet',
+          'El equipo se guardó en el dispositivo y se sincronizará automáticamente cuando recuperes la conexión.',
+          [{ text: 'Entendido' }]
+        );
+      }
     } catch (e) {
       Alert.alert('Error', `No se pudo guardar: ${e.message}`);
     }
@@ -555,6 +568,12 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: C.borderL,
   },
   estadoTxt:    { color: C.t2, fontSize: 10.5, fontWeight: '600' },
+  offlineBadge: {
+    backgroundColor: '#FEF3C7', borderRadius: 20,
+    paddingHorizontal: 8, paddingVertical: 3,
+    borderWidth: 1, borderColor: '#F59E0B',
+  },
+  offlineBadgeTxt: { color: '#92400E', fontSize: 10.5, fontWeight: '600' },
   tarjetaTitulo:{ fontSize: T.md, fontWeight: '700', color: C.t1, marginBottom: 3 },
   tarjetaSub:   { fontSize: T.sm, color: C.t2, marginBottom: 2 },
   tarjetaMeta:  { fontSize: T.sm, color: C.t3, marginBottom: 2 },

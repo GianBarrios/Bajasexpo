@@ -229,8 +229,21 @@ export async function generarSalaPDF(datos) {
   // ── Guardar y compartir ───────────────────────────────────────────────────
   const pdfBytes = await pdfDoc.save();
   const b64out   = uint8ToBase64(pdfBytes);
-  const nombre   = `SALA_${(datos.finca || 'informe').replace(/\s+/g,'_').toUpperCase()}_${datos.fecha || ''}.pdf`;
-  const uri      = FileSystem.documentDirectory + nombre;
+
+  // Sanitizar nombre: quitar acentos, dejar solo alfanuméricos y guiones bajos
+  const safeFinca = (datos.finca || 'informe')
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-zA-Z0-9]/g, '_')
+    .toUpperCase()
+    .slice(0, 30);
+  const safeFecha = (datos.fecha || '').replace(/[^0-9]/g, '');
+  const nombre = `BIOMET_${safeFinca}_${safeFecha || Date.now()}.pdf`;
+
+  // Usar documentDirectory con fallback a cacheDirectory
+  const baseDir = FileSystem.documentDirectory || FileSystem.cacheDirectory;
+  if (!baseDir) throw new Error('No se encontro directorio de almacenamiento en este dispositivo.');
+  const uri = baseDir + nombre;
+
   await FileSystem.writeAsStringAsync(uri, b64out, { encoding: 'base64' });
   await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Compartir informe de sala' });
 }

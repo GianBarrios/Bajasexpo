@@ -769,8 +769,8 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress, entrega
           <Text style={st.headerBtnTxt}>☰</Text>
         </TouchableOpacity>
         <Text style={st.headerTitle}>{modoEdicion ? 'Editar Entrega de Equipo' : 'Nueva Entrega de Equipo'}</Text>
-        <TouchableOpacity onPress={onVolver} style={st.headerBtn}>
-          <Text style={st.headerBtnTxt}>← Volver</Text>
+        <TouchableOpacity onPress={onVolver} style={st.volverBtn}>
+          <Text style={st.volverTxt}>← Volver</Text>
         </TouchableOpacity>
       </View>
 
@@ -789,7 +789,7 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress, entrega
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior="padding"
       >
         <View style={{ flex: 1 }}>
           {/* Todos los tabs permanecen montados; solo se ocultan para preservar su estado local */}
@@ -863,6 +863,8 @@ const st = StyleSheet.create({
   headerBtn:    { ...SHARED.headerIconBtn },
   headerBtnTxt: { ...SHARED.headerIconTxt, fontSize: T.sm },
   headerTitle:  { ...SHARED.headerTitle },
+  volverBtn:    { ...SHARED.headerBackBtn },
+  volverTxt:    { ...SHARED.headerBackTxt },
 
   // ── Tabs ──
   tabBar:      { ...SHARED.tabBar },

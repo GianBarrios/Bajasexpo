@@ -93,21 +93,10 @@ export async function generarSalaMeetingPDF(datos) {
   const obs=winAnsi(datos.observaciones||'');
   [0,1,2,3].forEach(li=>{const s=obs.slice(li*68,(li+1)*68);if(s)dt(s,113,668+li*13,8.0);});
 
-  // Nombre
-  p1.drawRectangle({x:109.9,y:rY(720,37),width:409.2,height:37,borderColor:BLACK,borderWidth:0.5});
+  // Nombre de quien atendió
+  p1.drawRectangle({x:109.9,y:rY(720,74),width:409.2,height:74,borderColor:BLACK,borderWidth:0.5});
   p1.drawText(winAnsi('Persona que atendio la visita:'),{x:113,y:tY(724,7.5),size:7.5,font:fnt,color:GRAY});
-  dt(datos.nombre_atiende||'',113,735,9.5,true);
-
-  // Firma
-  p1.drawRectangle({x:109.9,y:rY(759,74),width:409.2,height:74,borderColor:BLACK,borderWidth:0.5});
-  p1.drawText(winAnsi('Firma:'),{x:113,y:tY(763,7.5),size:7.5,font:fnt,color:GRAY});
-  if (datos.firma) {
-    try {
-      const img=await pdfDoc.embedPng(b64ToBytes(datos.firma));
-      const scale=Math.min(390/img.width,58/img.height);
-      p1.drawImage(img,{x:109.9+(409.2-img.width*scale)/2,y:rY(771,img.height*scale),width:img.width*scale,height:img.height*scale});
-    } catch(e){console.warn('[PdfSalaMeetingService] firma:',e?.message);}
-  }
+  dt((datos.nombre_atiende||'').toUpperCase(),113,745,11,true);
 
   // Página 2: fotos
   const PW=595.28,PH=841.89,fp=pdfDoc.addPage([PW,PH]);
@@ -128,8 +117,21 @@ export async function generarSalaMeetingPDF(datos) {
   }
 
   const pdfBytes=await pdfDoc.save();
-  const nombre=`SALA_${(datos.finca||'informe').replace(/\s+/g,'_').toUpperCase()}_${datos.fecha||''}.pdf`;
-  const uri=FileSystem.documentDirectory+nombre;
+
+  // Sanitizar nombre: quitar acentos, dejar solo alfanuméricos y guiones bajos
+  const safeFinca = (datos.finca || 'informe')
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-zA-Z0-9]/g, '_')
+    .toUpperCase()
+    .slice(0, 30);
+  const safeFecha = (datos.fecha || '').replace(/[^0-9]/g, '');
+  const nombre = `SALA_${safeFinca}_${safeFecha || Date.now()}.pdf`;
+
+  // Usar documentDirectory con fallback a cacheDirectory
+  const baseDir = FileSystem.documentDirectory || FileSystem.cacheDirectory;
+  if (!baseDir) throw new Error('No se encontro directorio de almacenamiento en este dispositivo.');
+  const uri = baseDir + nombre;
+
   await FileSystem.writeAsStringAsync(uri,uint8ToBase64(pdfBytes),{encoding:'base64'});
   await Sharing.shareAsync(uri,{mimeType:'application/pdf',dialogTitle:'Compartir informe de sala'});
 }

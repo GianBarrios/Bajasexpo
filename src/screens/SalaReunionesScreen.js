@@ -8,16 +8,17 @@
  * - Genera PDF con PdfSalaService
  */
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
   ScrollView, Alert, ActivityIndicator, Platform, Image,
-  KeyboardAvoidingView,
+  KeyboardAvoidingView, FlatList,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { WebView } from 'react-native-webview';
 import { generarSalaPDF } from '../services/PdfSalaService';
+import { supabase } from '../services/SupabaseService';
 
 /* ─── Items del checklist ──────────────────────────────────────────────────── */
 const ITEMS = [
@@ -115,11 +116,11 @@ function Campo({ label, value, onChange, multiline = false, placeholder = '' }) 
       <TextInput
         style={[s.campoInput, multiline && { height: 80, textAlignVertical: 'top' }]}
         value={value}
-        onChangeText={onChange}
+        onChangeText={text => onChange(text.toUpperCase())}
         placeholder={placeholder}
         placeholderTextColor="#B0BEC5"
         multiline={multiline}
-        autoCapitalize="words"
+        autoCapitalize="characters"
       />
     </View>
   );
@@ -163,9 +164,34 @@ export default function SalaReunionesScreen({ onMenuPress }) {
   const [generando,     setGenerando]     = useState(false);
   const [seccion,       setSeccion]       = useState('datos'); // datos | check | firma | fotos
 
+  const [verHistorial,  setVerHistorial]  = useState(true);
+  const [historial,     setHistorial]     = useState([]);
+  const [cargandoHist,  setCargandoHist]  = useState(false);
+  const [expandido,     setExpandido]     = useState(null);
+
   const webviewRef = useRef(null);
 
   const setItem = (key, val) => setChecklist(p => ({ ...p, [key]: val }));
+
+  const cargarHistorial = useCallback(async () => {
+    setCargandoHist(true);
+    try {
+      const { data, error } = await supabase
+        .from('limpieza_biometricos')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(50);
+      if (!error) setHistorial(data || []);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setCargandoHist(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (verHistorial) cargarHistorial();
+  }, [verHistorial, cargarHistorial]);
 
   /* ─── Selector de foto ─────────────────────────────────────────────────── */
   const elegirFoto = async (idx) => {
@@ -223,6 +249,18 @@ export default function SalaReunionesScreen({ onMenuPress }) {
         checklist, tecnico, finca, fecha, observaciones,
         nombre_atiende: nombre, firma, fotos,
       });
+      // Guardar en historial
+      const { data: { user } } = await supabase.auth.getUser();
+      await supabase.from('limpieza_biometricos').insert({
+        tecnico_id: user?.id ?? null,
+        tecnico,
+        finca,
+        fecha,
+        nombre_atiende: nombre,
+        observaciones,
+        checklist,
+      });
+      Alert.alert('✅ Listo', 'PDF generado y guardado en historial.');
     } catch (e) {
       console.error(e);
       Alert.alert('Error', e.message || 'No se pudo generar el PDF.');
@@ -259,6 +297,10 @@ export default function SalaReunionesScreen({ onMenuPress }) {
     { key: 'fotos', label: '📷 Fotos'   },
   ];
 
+  const siCount  = reg => reg.checklist ? Object.values(reg.checklist).filter(v => v === true).length : 0;
+  const noCount  = reg => reg.checklist ? Object.values(reg.checklist).filter(v => v === false).length : 0;
+  const fmtDate  = iso => { try { return new Date(iso).toLocaleDateString('es-CR', { day:'2-digit', month:'short', year:'numeric' }); } catch { return iso; } };
+
   return (
     <SafeAreaView style={s.root} edges={['top', 'bottom']}>
 
@@ -268,132 +310,214 @@ export default function SalaReunionesScreen({ onMenuPress }) {
           <Text style={s.menuIco}>☰</Text>
         </TouchableOpacity>
         <Text style={s.headerTitulo} numberOfLines={1}>Limpieza de Biométricos</Text>
-        <View style={{ width: 42 }} />
-      </View>
-
-      {/* ── Tabs ── */}
-      <View style={s.tabs}>
-        {TABS.map(t => (
-          <TouchableOpacity
-            key={t.key}
-            style={[s.tab, seccion === t.key && s.tabActivo]}
-            onPress={() => setSeccion(t.key)}
-            activeOpacity={0.7}
-          >
-            <Text style={[s.tabTxt, seccion === t.key && s.tabTxtActivo]} numberOfLines={1}>
-              {t.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      {/* ── Contenido ── */}
-      {seccion === 'datos' && (
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView style={s.scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-            <Text style={s.secTitulo}>Datos Generales</Text>
-            <Campo label="Técnico Responsable *" value={tecnico} onChange={setTecnico} placeholder="Nombre del técnico" />
-            <Campo label="Finca / Ubicación"     value={finca}   onChange={setFinca}   placeholder="Nombre de la finca o sucursal" />
-            <Campo label="Fecha (AAAA-MM-DD)"    value={fecha}   onChange={setFecha}   placeholder="2026-06-15" />
-            <Campo label="Observaciones" value={observaciones} onChange={setObservaciones} multiline placeholder="Notas adicionales..." />
-          </ScrollView>
-        </KeyboardAvoidingView>
-      )}
-
-      {seccion === 'check' && (
-        <ScrollView style={s.scroll} contentContainerStyle={s.content}>
-          <Text style={s.secTitulo}>Check List — 15 ítems</Text>
-          <View style={s.checkHeader}>
-            <Text style={[s.checkHeaderTxt, { flex: 1 }]}>Ítem</Text>
-            <Text style={[s.checkHeaderTxt, { width: 44, textAlign: 'center' }]}>SI</Text>
-            <Text style={[s.checkHeaderTxt, { width: 44, textAlign: 'center' }]}>NO</Text>
-          </View>
-          {ITEMS.map((item, i) => (
-            <FilaCheck
-              key={item.key}
-              num={i + 1}
-              label={item.label}
-              value={checklist[item.key]}
-              onChange={(v) => setItem(item.key, v)}
-            />
-          ))}
-        </ScrollView>
-      )}
-
-      {seccion === 'firma' && (
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView style={s.scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-            <Text style={s.secTitulo}>Persona que Atendió la Visita</Text>
-            <Campo label="Nombre completo" value={nombre} onChange={setNombre} placeholder="Nombre de quien atendió" />
-
-            <Text style={s.secTitulo}>Firma</Text>
-            <View style={s.canvasWrap}>
-              <WebView
-                ref={webviewRef}
-                source={{ html: HTML_FIRMA }}
-                style={s.canvas}
-                onMessage={onWebViewMsg}
-                scrollEnabled={false}
-                bounces={false}
-                javaScriptEnabled
-                domStorageEnabled
-              />
-            </View>
-
-            <View style={s.firmaFooter}>
-              <TouchableOpacity style={s.btnLimpiar} onPress={limpiarFirma}>
-                <Text style={s.btnLimpiarTxt}>🗑 Limpiar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[s.btnCapturar, firma && s.btnCapturarOk]}
-                onPress={exportarFirma}
-              >
-                <Text style={s.btnCapturarTxt}>
-                  {firma ? '✓ Firma capturada' : '💾 Capturar firma'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      )}
-
-      {seccion === 'fotos' && (
-        <ScrollView style={s.scroll} contentContainerStyle={s.content}>
-          <Text style={s.secTitulo}>Fotografías</Text>
-          <Text style={s.secDesc}>Las 3 fotos aparecerán en una página adicional en el PDF.</Text>
-          {[0, 1, 2].map(i => (
-            <View key={i} style={s.fotoCard}>
-              <Text style={s.fotoLabel}>Foto {i + 1}</Text>
-              {previews[i] ? (
-                <TouchableOpacity onPress={() => elegirFotoOpciones(i)} activeOpacity={0.85}>
-                  <Image source={{ uri: previews[i] }} style={s.fotoPrev} resizeMode="cover" />
-                  <Text style={s.fotoCambiar}>Toca para cambiar</Text>
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity style={s.fotoVacia} onPress={() => elegirFotoOpciones(i)} activeOpacity={0.7}>
-                  <Text style={s.fotoVaciaIco}>📷</Text>
-                  <Text style={s.fotoVaciaTxt}>Agregar foto</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          ))}
-        </ScrollView>
-      )}
-
-      {/* ── Botón generar ── */}
-      <View style={s.footerBar}>
         <TouchableOpacity
-          style={[s.btnGenerar, generando && s.btnGenerandoStyle]}
-          onPress={handleGenerar}
-          disabled={generando}
-          activeOpacity={0.85}
+          style={[s.histBtn, verHistorial && s.histBtnActivo]}
+          onPress={() => setVerHistorial(v => !v)}
+          activeOpacity={0.8}
         >
-          {generando
-            ? <ActivityIndicator color="#fff" size="small" />
-            : <Text style={s.btnGenerarTxt}>📄  Generar PDF</Text>
-          }
+          <Text style={[s.histBtnTxt, verHistorial && s.histBtnTxtActivo]}>
+            {verHistorial ? '✏️ Nuevo' : '📋 Historial'}
+          </Text>
         </TouchableOpacity>
       </View>
+
+      {/* ── MODO HISTORIAL ─────────────────────────────────────────────── */}
+      {verHistorial ? (
+        <View style={{ flex: 1 }}>
+          <View style={s.histHeader}>
+            <Text style={s.histHeaderTxt}>Informes guardados</Text>
+            <TouchableOpacity onPress={cargarHistorial} style={s.refreshBtn} activeOpacity={0.7}>
+              <Text style={s.refreshTxt}>{cargandoHist ? '⏳' : '🔄'}</Text>
+            </TouchableOpacity>
+          </View>
+          {cargandoHist && <ActivityIndicator color="#1A6B35" style={{ marginTop: 32 }} />}
+          {!cargandoHist && historial.length === 0 && (
+            <View style={s.emptyWrap}>
+              <Text style={s.emptyIco}>🧹</Text>
+              <Text style={s.emptyTxt}>No hay informes guardados aún.</Text>
+              <Text style={s.emptyDesc}>Genera tu primer informe y aparecerá aquí.</Text>
+            </View>
+          )}
+          <FlatList
+            data={historial}
+            keyExtractor={i => i.id}
+            contentContainerStyle={{ padding: 14, paddingBottom: 30 }}
+            renderItem={({ item }) => {
+              const abierto = expandido === item.id;
+              const si = siCount(item);
+              const no = noCount(item);
+              return (
+                <TouchableOpacity
+                  style={s.histCard}
+                  onPress={() => setExpandido(abierto ? null : item.id)}
+                  activeOpacity={0.85}
+                >
+                  <View style={s.histCardTop}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.histCardFinca} numberOfLines={1}>{item.finca || 'Sin finca'}</Text>
+                      <Text style={s.histCardFecha}>{item.fecha || fmtDate(item.created_at)}</Text>
+                    </View>
+                    <View style={s.histBadges}>
+                      <View style={[s.badge, { backgroundColor: '#DCFCE7' }]}><Text style={[s.badgeTxt, { color: '#166534' }]}>✓ {si}</Text></View>
+                      <View style={[s.badge, { backgroundColor: '#FEE2E2' }]}><Text style={[s.badgeTxt, { color: '#991B1B' }]}>✗ {no}</Text></View>
+                    </View>
+                    <Text style={s.histArrow}>{abierto ? '▲' : '▼'}</Text>
+                  </View>
+                  <Text style={s.histCardTecnico}>👤 {item.tecnico}</Text>
+                  {item.nombre_atiende ? <Text style={s.histCardNombre}>Atendió: {item.nombre_atiende}</Text> : null}
+                  {abierto && item.checklist && (
+                    <View style={s.histDetalle}>
+                      {ITEMS.map(it => {
+                        const v = item.checklist[it.key];
+                        if (v === null || v === undefined) return null;
+                        return (
+                          <View key={it.key} style={s.histDetalleRow}>
+                            <Text style={[s.histDetalleIco, { color: v ? '#16A34A' : '#DC2626' }]}>{v ? '✓' : '✗'}</Text>
+                            <Text style={s.histDetalleLbl} numberOfLines={1}>{it.label}</Text>
+                          </View>
+                        );
+                      })}
+                      {item.observaciones ? (
+                        <View style={s.histObs}>
+                          <Text style={s.histObsLabel}>Observaciones:</Text>
+                          <Text style={s.histObsTxt}>{item.observaciones}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  )}
+                </TouchableOpacity>
+              );
+            }}
+          />
+        </View>
+      ) : (
+        <>
+          {/* ── MODO FORMULARIO ─────────────────────────────────────────────── */}
+          {/* ── Tabs ── */}
+          <View style={s.tabs}>
+            {TABS.map(t => (
+              <TouchableOpacity
+                key={t.key}
+                style={[s.tab, seccion === t.key && s.tabActivo]}
+                onPress={() => setSeccion(t.key)}
+                activeOpacity={0.7}
+              >
+                <Text style={[s.tabTxt, seccion === t.key && s.tabTxtActivo]} numberOfLines={1}>
+                  {t.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* ── Contenido ── */}
+          {seccion === 'datos' && (
+            <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+              <ScrollView style={s.scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+                <Text style={s.secTitulo}>Datos Generales</Text>
+                <Campo label="Técnico Responsable *" value={tecnico} onChange={setTecnico} placeholder="Nombre del técnico" />
+                <Campo label="Finca / Ubicación"     value={finca}   onChange={setFinca}   placeholder="Nombre de la finca o sucursal" />
+                <Campo label="Fecha (AAAA-MM-DD)"    value={fecha}   onChange={setFecha}   placeholder="2026-06-15" />
+                <Campo label="Observaciones" value={observaciones} onChange={setObservaciones} multiline placeholder="Notas adicionales..." />
+              </ScrollView>
+            </KeyboardAvoidingView>
+          )}
+
+          {seccion === 'check' && (
+            <ScrollView style={s.scroll} contentContainerStyle={s.content}>
+              <Text style={s.secTitulo}>Check List — 15 ítems</Text>
+              <View style={s.checkHeader}>
+                <Text style={[s.checkHeaderTxt, { flex: 1 }]}>Ítem</Text>
+                <Text style={[s.checkHeaderTxt, { width: 44, textAlign: 'center' }]}>SI</Text>
+                <Text style={[s.checkHeaderTxt, { width: 44, textAlign: 'center' }]}>NO</Text>
+              </View>
+              {ITEMS.map((item, i) => (
+                <FilaCheck
+                  key={item.key}
+                  num={i + 1}
+                  label={item.label}
+                  value={checklist[item.key]}
+                  onChange={(v) => setItem(item.key, v)}
+                />
+              ))}
+            </ScrollView>
+          )}
+
+          {seccion === 'firma' && (
+            <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+              <ScrollView style={s.scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+                <Text style={s.secTitulo}>Persona que Atendió la Visita</Text>
+                <Campo label="Nombre completo" value={nombre} onChange={setNombre} placeholder="Nombre de quien atendió" />
+
+                <Text style={s.secTitulo}>Firma</Text>
+                <View style={s.canvasWrap}>
+                  <WebView
+                    ref={webviewRef}
+                    source={{ html: HTML_FIRMA }}
+                    style={s.canvas}
+                    onMessage={onWebViewMsg}
+                    scrollEnabled={false}
+                    bounces={false}
+                    javaScriptEnabled
+                    domStorageEnabled
+                  />
+                </View>
+
+                <View style={s.firmaFooter}>
+                  <TouchableOpacity style={s.btnLimpiar} onPress={limpiarFirma}>
+                    <Text style={s.btnLimpiarTxt}>🗑 Limpiar</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[s.btnCapturar, firma && s.btnCapturarOk]}
+                    onPress={exportarFirma}
+                  >
+                    <Text style={s.btnCapturarTxt}>
+                      {firma ? '✓ Firma capturada' : '💾 Capturar firma'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </ScrollView>
+            </KeyboardAvoidingView>
+          )}
+
+          {seccion === 'fotos' && (
+            <ScrollView style={s.scroll} contentContainerStyle={s.content}>
+              <Text style={s.secTitulo}>Fotografías</Text>
+              <Text style={s.secDesc}>Las 3 fotos aparecerán en una página adicional en el PDF.</Text>
+              {[0, 1, 2].map(i => (
+                <View key={i} style={s.fotoCard}>
+                  <Text style={s.fotoLabel}>Foto {i + 1}</Text>
+                  {previews[i] ? (
+                    <TouchableOpacity onPress={() => elegirFotoOpciones(i)} activeOpacity={0.85}>
+                      <Image source={{ uri: previews[i] }} style={s.fotoPrev} resizeMode="cover" />
+                      <Text style={s.fotoCambiar}>Toca para cambiar</Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <TouchableOpacity style={s.fotoVacia} onPress={() => elegirFotoOpciones(i)} activeOpacity={0.7}>
+                      <Text style={s.fotoVaciaIco}>📷</Text>
+                      <Text style={s.fotoVaciaTxt}>Agregar foto</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              ))}
+            </ScrollView>
+          )}
+
+          {/* ── Botón generar ── */}
+          <View style={s.footerBar}>
+            <TouchableOpacity
+              style={[s.btnGenerar, generando && s.btnGenerandoStyle]}
+              onPress={handleGenerar}
+              disabled={generando}
+              activeOpacity={0.85}
+            >
+              {generando
+                ? <ActivityIndicator color="#fff" size="small" />
+                : <Text style={s.btnGenerarTxt}>📄  Generar PDF</Text>
+              }
+            </TouchableOpacity>
+          </View>
+        </>
+      )}
 
     </SafeAreaView>
   );
@@ -534,4 +658,34 @@ const s = StyleSheet.create({
   },
   btnGenerandoStyle: { backgroundColor: '#9E9E9E', elevation: 0, shadowOpacity: 0 },
   btnGenerarTxt: { color: '#fff', fontSize: 15, fontWeight: 'bold', letterSpacing: 0.3 },
+  // Historial
+  histBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.15)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
+  histBtnActivo: { backgroundColor: '#fff' },
+  histBtnTxt: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  histBtnTxtActivo: { color: '#1A6B35' },
+  histHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#E8EDE8' },
+  histHeaderTxt: { fontSize: 14, fontWeight: '700', color: '#1a2a1a' },
+  refreshBtn: { padding: 4 },
+  refreshTxt: { fontSize: 16 },
+  emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
+  emptyIco: { fontSize: 48, marginBottom: 12 },
+  emptyTxt: { fontSize: 15, fontWeight: '700', color: '#37474F', textAlign: 'center', marginBottom: 6 },
+  emptyDesc: { fontSize: 12.5, color: '#90A4AE', textAlign: 'center' },
+  histCard: { backgroundColor: '#fff', borderRadius: 14, padding: 14, marginBottom: 10, elevation: 2, shadowColor: '#000', shadowOpacity: 0.06, shadowOffset: { width: 0, height: 2 }, shadowRadius: 5, borderLeftWidth: 3, borderLeftColor: '#1A6B35' },
+  histCardTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
+  histCardFinca: { fontSize: 14, fontWeight: '700', color: '#1a2a1a' },
+  histCardFecha: { fontSize: 11.5, color: '#78909C', marginTop: 1 },
+  histBadges: { flexDirection: 'row', gap: 4 },
+  badge: { borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
+  badgeTxt: { fontSize: 11, fontWeight: '700' },
+  histArrow: { fontSize: 10, color: '#90A4AE' },
+  histCardTecnico: { fontSize: 12, color: '#546E7A', marginTop: 2 },
+  histCardNombre: { fontSize: 12, color: '#78909C', marginTop: 1 },
+  histDetalle: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#F0F4F0', gap: 4 },
+  histDetalleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  histDetalleIco: { fontSize: 13, fontWeight: '700', width: 16, textAlign: 'center' },
+  histDetalleLbl: { flex: 1, fontSize: 12, color: '#455A64' },
+  histObs: { marginTop: 8, padding: 8, backgroundColor: '#F5F7F5', borderRadius: 8 },
+  histObsLabel: { fontSize: 11, fontWeight: '700', color: '#546E7A', marginBottom: 2 },
+  histObsTxt: { fontSize: 12, color: '#37474F' },
 });

@@ -216,7 +216,7 @@ function ModalDetalle({ item, visible, onClose, onGuardado, onEliminado }) {
           </TouchableOpacity>
         </View>
 
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           {modo === 'ver' ? (
             <View style={det.seccion}>
@@ -303,7 +303,7 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
             <Text style={det.headerSub}>Registro de inventario</Text>
           </View>
         </View>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <FormAntena
             form={form} setForm={setForm}

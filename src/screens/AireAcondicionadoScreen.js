@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, FlatList,
   StyleSheet, Alert, Modal, ScrollView, ActivityIndicator,
@@ -6,20 +6,143 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   guardarAc, obtenerAcs, buscarAcs, actualizarAc, eliminarAc,
   CAPACIDADES, grsDesdeCapacidad,
 } from '../services/AcService';
+
+// ── Empresas predefinidas ─────────────────────────────────────────────────────
+
+const EMPRESAS_DEFAULT = [
+  'AGROSERVICIOS EL TRIUNFO S.A',
+  'INVERSIONES TROPICALES DE GUATEMALA S.A',
+  'SERVICIOS VARIOS S.A',
+  'SANTA ROSA S.A',
+];
+const EMPRESAS_STORAGE_KEY = 'ac_empresas_custom';
+
+async function cargarEmpresas() {
+  try {
+    const stored = await AsyncStorage.getItem(EMPRESAS_STORAGE_KEY);
+    const custom = stored ? JSON.parse(stored) : [];
+    return [...EMPRESAS_DEFAULT, ...custom.filter(e => !EMPRESAS_DEFAULT.includes(e))];
+  } catch { return [...EMPRESAS_DEFAULT]; }
+}
+
+async function guardarEmpresaCustom(nombre, listaActual) {
+  try {
+    const custom = listaActual.filter(e => !EMPRESAS_DEFAULT.includes(e));
+    if (!custom.includes(nombre)) {
+      await AsyncStorage.setItem(EMPRESAS_STORAGE_KEY, JSON.stringify([...custom, nombre]));
+    }
+  } catch { /* silencioso */ }
+}
 
 // ── Estado vacío ──────────────────────────────────────────────────────────────
 
 const VACIO = {
   activo: '', responsable: '', ubicacion: '', anioServicio: '',
   empresa: '', unidadNegocio: '', marca: '', capacidad: '', cultivo: '',
-  refrigerante: '', refrigeranteGrs: 0,
+  refrigerante: 'R-410A', refrigeranteGrs: 0, area: '',
 };
 
-const CULTIVOS = ['Palma', 'Banano', 'Plátano'];
+const CULTIVOS      = ['Palma', 'Banano', 'Plátano'];
+const AREAS         = ['AGRICOLA', 'EXTRACTORA', 'TALLER'];
+const REFRIGERANTES_DEFAULT = ['R-410A'];
+const REFRIGERANTES_STORAGE_KEY = 'ac_refrigerantes_custom';
+
+// ── Selector de empresa ───────────────────────────────────────────────────────
+
+function SelectorEmpresa({ valor, onChange }) {
+  const [empresas,      setEmpresas]      = useState(EMPRESAS_DEFAULT);
+  const [mostrarInput,  setMostrarInput]  = useState(false);
+  const [nuevaEmpresa,  setNuevaEmpresa]  = useState('');
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    cargarEmpresas().then(setEmpresas);
+  }, []);
+
+  const seleccionar = (emp) => {
+    onChange(valor === emp ? '' : emp);
+    setMostrarInput(false);
+  };
+
+  const confirmarNueva = async () => {
+    const nombre = nuevaEmpresa.trim().toUpperCase();
+    if (!nombre) return;
+    // si ya existe solo seleccionarla
+    const nuevaLista = empresas.includes(nombre)
+      ? empresas
+      : [...empresas, nombre];
+    if (!empresas.includes(nombre)) {
+      await guardarEmpresaCustom(nombre, nuevaLista);
+      setEmpresas(nuevaLista);
+    }
+    onChange(nombre);
+    setMostrarInput(false);
+    setNuevaEmpresa('');
+  };
+
+  const cancelarNueva = () => { setMostrarInput(false); setNuevaEmpresa(''); };
+
+  return (
+    <View style={sf.selectorWrap}>
+      <Text style={sf.selectorLabel}>Empresa</Text>
+      <View style={{ gap: 7 }}>
+        {empresas.map(emp => {
+          const activo = valor === emp;
+          return (
+            <TouchableOpacity
+              key={emp}
+              style={[sf.empresaBtn, activo && sf.empresaBtnActivo]}
+              onPress={() => seleccionar(emp)}
+              activeOpacity={0.7}
+            >
+              <Text style={[sf.empresaBtnTxt, activo && sf.empresaBtnTxtActivo]} numberOfLines={2}>
+                {emp}
+              </Text>
+              {activo && <Text style={sf.empresaCheckmark}>✓</Text>}
+            </TouchableOpacity>
+          );
+        })}
+
+        {!mostrarInput ? (
+          <TouchableOpacity
+            style={sf.empresaBtnOtro}
+            onPress={() => { setMostrarInput(true); setTimeout(() => inputRef.current?.focus(), 100); }}
+            activeOpacity={0.7}
+          >
+            <Text style={sf.empresaBtnOtroTxt}>➕  Otra empresa...</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={sf.empresaInputBox}>
+            <TextInput
+              ref={inputRef}
+              style={sf.empresaInputField}
+              value={nuevaEmpresa}
+              onChangeText={t => setNuevaEmpresa(t.toUpperCase())}
+              placeholder="NOMBRE DE LA EMPRESA"
+              placeholderTextColor="#B0BAC0"
+              autoCapitalize="characters"
+              returnKeyType="done"
+              onSubmitEditing={confirmarNueva}
+            />
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+              <TouchableOpacity style={sf.empresaBtnCancelar} onPress={cancelarNueva} activeOpacity={0.8}>
+                <Text style={sf.empresaBtnCancelarTxt}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={sf.empresaBtnGuardar} onPress={confirmarNueva} activeOpacity={0.8}>
+                <Text style={sf.empresaBtnGuardarTxt}>✓  Guardar y seleccionar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
 
 // ── Selector de capacidad ─────────────────────────────────────────────────────
 
@@ -75,6 +198,142 @@ function SelectorCultivo({ valor, onChange }) {
   );
 }
 
+// ── Selector de área ─────────────────────────────────────────────────────────
+
+function SelectorArea({ valor, onChange }) {
+  return (
+    <View style={sf.selectorWrap}>
+      <Text style={sf.selectorLabel}>Área</Text>
+      <View style={sf.selectorRow}>
+        {AREAS.map(a => {
+          const activo = valor === a;
+          return (
+            <TouchableOpacity
+              key={a}
+              style={[sf.areaBtn, activo && sf.areaBtnActivo]}
+              onPress={() => onChange(activo ? '' : a)}
+              activeOpacity={0.7}
+            >
+              <Text style={[sf.areaBtnTxt, activo && sf.areaBtnTxtActivo]}>
+                {a}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+// ── Selector de refrigerante ──────────────────────────────────────────────────
+
+async function cargarRefrigerantes() {
+  try {
+    const stored = await AsyncStorage.getItem(REFRIGERANTES_STORAGE_KEY);
+    const custom = stored ? JSON.parse(stored) : [];
+    return [...REFRIGERANTES_DEFAULT, ...custom.filter(r => !REFRIGERANTES_DEFAULT.includes(r))];
+  } catch { return [...REFRIGERANTES_DEFAULT]; }
+}
+
+async function guardarRefrigeranteCustom(nombre, listaActual) {
+  try {
+    const custom = listaActual.filter(r => !REFRIGERANTES_DEFAULT.includes(r));
+    if (!custom.includes(nombre)) {
+      await AsyncStorage.setItem(REFRIGERANTES_STORAGE_KEY, JSON.stringify([...custom, nombre]));
+    }
+  } catch { /* silencioso */ }
+}
+
+function SelectorRefrigerante({ valor, onChange }) {
+  const [lista,        setLista]        = useState(REFRIGERANTES_DEFAULT);
+  const [mostrarInput, setMostrarInput] = useState(false);
+  const [nuevo,        setNuevo]        = useState('');
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    cargarRefrigerantes().then(setLista);
+  }, []);
+
+  const seleccionar = (ref) => {
+    onChange(valor === ref ? '' : ref);
+    setMostrarInput(false);
+  };
+
+  const confirmarNuevo = async () => {
+    const nombre = nuevo.trim().toUpperCase();
+    if (!nombre) return;
+    const nuevaLista = lista.includes(nombre) ? lista : [...lista, nombre];
+    if (!lista.includes(nombre)) {
+      await guardarRefrigeranteCustom(nombre, nuevaLista);
+      setLista(nuevaLista);
+    }
+    onChange(nombre);
+    setMostrarInput(false);
+    setNuevo('');
+  };
+
+  return (
+    <View style={sf.selectorWrap}>
+      <Text style={sf.selectorLabel}>Refrigerante</Text>
+      <View style={sf.selectorRow}>
+        {lista.map(ref => {
+          const activo = valor === ref;
+          const esDefault = ref === 'R-410A';
+          return (
+            <TouchableOpacity
+              key={ref}
+              style={[
+                sf.refBtn,
+                activo && sf.refBtnActivo,
+                esDefault && !activo && sf.refBtnDefault,
+              ]}
+              onPress={() => seleccionar(ref)}
+              activeOpacity={0.7}
+            >
+              <Text style={[sf.refBtnTxt, activo && sf.refBtnTxtActivo, esDefault && !activo && sf.refBtnTxtDefault]}>
+                {ref}{esDefault ? ' ★' : ''}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {!mostrarInput ? (
+        <TouchableOpacity
+          style={sf.refBtnOtro}
+          onPress={() => { setMostrarInput(true); setTimeout(() => inputRef.current?.focus(), 100); }}
+          activeOpacity={0.7}
+        >
+          <Text style={sf.refBtnOtroTxt}>➕  Otro refrigerante...</Text>
+        </TouchableOpacity>
+      ) : (
+        <View style={[sf.empresaInputBox, { marginTop: 8 }]}>
+          <TextInput
+            ref={inputRef}
+            style={sf.empresaInputField}
+            value={nuevo}
+            onChangeText={t => setNuevo(t.toUpperCase())}
+            placeholder="Ej: R-407C"
+            placeholderTextColor="#B0BAC0"
+            autoCapitalize="characters"
+            returnKeyType="done"
+            onSubmitEditing={confirmarNuevo}
+          />
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+            <TouchableOpacity style={sf.empresaBtnCancelar}
+              onPress={() => { setMostrarInput(false); setNuevo(''); }} activeOpacity={0.8}>
+              <Text style={sf.empresaBtnCancelarTxt}>Cancelar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={sf.empresaBtnGuardar} onPress={confirmarNuevo} activeOpacity={0.8}>
+              <Text style={sf.empresaBtnGuardarTxt}>✓  Guardar y seleccionar</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
 // ── Selector de fecha ─────────────────────────────────────────────────────────
 
 function CampoFecha({ label, value, onChange }) {
@@ -120,8 +379,13 @@ function CampoFecha({ label, value, onChange }) {
 function Campo({ label, value, onChange, placeholder, required, keyboard }) {
   const handleChange = (txt) => {
     if (keyboard === 'numeric') onChange(txt.replace(/[^0-9]/g, ''));
-    else onChange(txt);
+    else if (keyboard === 'unidad') onChange(txt.toUpperCase()); // letras + números + decimales, en mayúsculas
+    else onChange(txt.toUpperCase());
   };
+
+  // "unidad": teclado completo (letras + números + punto decimal)
+  const kbType = keyboard === 'numeric' ? 'numeric' : 'default';
+
   return (
     <View style={sf.campoWrap}>
       <Text style={sf.campoLabel}>{label}{required && ' *'}</Text>
@@ -131,7 +395,7 @@ function Campo({ label, value, onChange, placeholder, required, keyboard }) {
         onChangeText={handleChange}
         placeholder={placeholder || ''}
         placeholderTextColor="#B0BAC0"
-        keyboardType={keyboard || 'default'}
+        keyboardType={kbType}
         autoCapitalize={keyboard === 'numeric' ? 'none' : 'characters'}
       />
     </View>
@@ -148,12 +412,13 @@ function CamposFormAc({ form, set }) {
       <Campo label="Responsable"      value={form.responsable}  onChange={set('responsable')}  />
       <Campo label="Ubicación"        value={form.ubicacion}    onChange={set('ubicacion')}    />
       <CampoFecha label="Año de puesta en servicio" value={form.anioServicio} onChange={set('anioServicio')} />
-      <Campo label="Empresa"          value={form.empresa}      onChange={set('empresa')}      keyboard="numeric" />
-      <Campo label="Unidad de Negocio" value={form.unidadNegocio} onChange={set('unidadNegocio')} />
+      <SelectorEmpresa valor={form.empresa} onChange={set('empresa')} />
+      <Campo label="Unidad de Negocio" value={form.unidadNegocio} onChange={set('unidadNegocio')} keyboard="unidad" />
       <Campo label="Marca del Equipo" value={form.marca}        onChange={set('marca')}        />
-      <SelectorCultivo valor={form.cultivo} onChange={set('cultivo')} />
-      <Campo label="Refrigerante"     value={form.refrigerante} onChange={set('refrigerante')} />
-      <SelectorCapacidad valor={form.capacidad} onChange={set('capacidad')} />
+      <SelectorCultivo    valor={form.cultivo}     onChange={set('cultivo')}     />
+      <SelectorArea       valor={form.area}        onChange={set('area')}        />
+      <SelectorRefrigerante valor={form.refrigerante} onChange={set('refrigerante')} />
+      <SelectorCapacidad  valor={form.capacidad}   onChange={set('capacidad')}   />
 
       {/* Refrigerante en grs — solo lectura */}
       <View style={sf.campoWrap}>
@@ -203,7 +468,7 @@ function TarjetaAc({ ac, onPress }) {
           </View>
         )}
         <Text style={tst.sub}>
-          {[ac.ubicacion, ac.cultivo].filter(Boolean).join('  ·  ') || '—'}
+          {[ac.ubicacion, ac.cultivo, ac.area].filter(Boolean).join('  ·  ') || '—'}
         </Text>
         {ac.refrigeranteGrs > 0 && (
           <View style={tst.refRow}>
@@ -281,7 +546,7 @@ function ModalDetalle({ ac, visible, onClose, onGuardado, onEliminado }) {
           </View>
         </View>
 
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           {modo === 'ver' ? (
             <>
@@ -295,6 +560,7 @@ function ModalDetalle({ ac, visible, onClose, onGuardado, onEliminado }) {
                 <Fila label="Unidad de Negocio"         valor={ac.unidadNegocio} />
                 <Fila label="Marca"                     valor={ac.marca} />
                 <Fila label="Cultivo"                   valor={ac.cultivo} />
+                <Fila label="Área"                      valor={ac.area} />
               </View>
               <View style={det.seccion}>
                 <Text style={det.seccionTitulo}>Refrigeración</Text>
@@ -353,6 +619,13 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
       onGuardado(nuevo);
       setForm(VACIO);
       onClose();
+      if (nuevo?._offline) {
+        Alert.alert(
+          '⚠️ Guardado sin internet',
+          'El equipo se guardó en el dispositivo y se sincronizará automáticamente cuando recuperes la conexión.',
+          [{ text: 'Entendido' }]
+        );
+      }
     } catch (e) { Alert.alert('Error al guardar', e.message); }
     finally { setGuardando(false); }
   };
@@ -370,7 +643,7 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
             <Text style={det.headerSub}>Registro de inventario</Text>
           </View>
         </View>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <CamposFormAc form={form} set={set} />
           <TouchableOpacity
@@ -537,6 +810,43 @@ const sf = StyleSheet.create({
   selectorBtnTxt:       { fontSize: 13, color: '#555', fontWeight: '600' },
   selectorBtnTxtActivo: { color: '#fff' },
 
+  // Empresa
+  empresaBtn: {
+    paddingHorizontal: 14, paddingVertical: 12,
+    borderRadius: 12, borderWidth: 1.5, borderColor: '#D0D8E8',
+    backgroundColor: '#F5F7FF',
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+  },
+  empresaBtnActivo:    { backgroundColor: '#1E88E5', borderColor: '#1565C0' },
+  empresaBtnTxt:       { flex: 1, fontSize: 13, color: '#455A64', fontWeight: '600', lineHeight: 18 },
+  empresaBtnTxtActivo: { color: '#fff' },
+  empresaCheckmark:    { color: '#fff', fontSize: 15, fontWeight: 'bold', marginLeft: 8 },
+  empresaBtnOtro: {
+    paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12,
+    borderWidth: 1.5, borderColor: '#A5D6A7', borderStyle: 'dashed',
+    backgroundColor: '#F1F8E9', alignItems: 'center',
+  },
+  empresaBtnOtroTxt: { fontSize: 13, color: '#2E7D32', fontWeight: '700' },
+  empresaInputBox: {
+    borderWidth: 1.5, borderColor: '#90CAF9', borderRadius: 12,
+    padding: 12, backgroundColor: '#E3F2FD',
+  },
+  empresaInputField: {
+    borderWidth: 1, borderColor: '#BBDEFB', borderRadius: 10,
+    paddingHorizontal: 12, paddingVertical: 10,
+    fontSize: 14, color: '#1a2a1a', backgroundColor: '#fff',
+  },
+  empresaBtnCancelar: {
+    flex: 1, paddingVertical: 10, borderRadius: 10,
+    backgroundColor: '#EF5350', alignItems: 'center',
+  },
+  empresaBtnCancelarTxt: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  empresaBtnGuardar: {
+    flex: 2, paddingVertical: 10, borderRadius: 10,
+    backgroundColor: '#1E88E5', alignItems: 'center',
+  },
+  empresaBtnGuardarTxt: { color: '#fff', fontWeight: '700', fontSize: 13 },
+
   // Cultivo
   cultivoBtn: {
     flex: 1, paddingVertical: 11, borderRadius: 12,
@@ -546,6 +856,34 @@ const sf = StyleSheet.create({
   cultivoBtnActivo:    { backgroundColor: '#2E7D32', borderColor: '#1B5E20' },
   cultivoBtnTxt:       { fontSize: 13, color: '#2E7D32', fontWeight: '700' },
   cultivoBtnTxtActivo: { color: '#fff' },
+  // ── Selector de refrigerante ──
+  refBtn: {
+    paddingHorizontal: 14, paddingVertical: 9,
+    borderRadius: 10, borderWidth: 1.5, borderColor: '#D0D8E8', backgroundColor: '#F5F7FF',
+  },
+  refBtnDefault: {
+    borderColor: '#0277BD', backgroundColor: '#E1F5FE',
+  },
+  refBtnActivo: { backgroundColor: '#0277BD', borderColor: '#01579B' },
+  refBtnTxt:       { fontSize: 13, color: '#555', fontWeight: '600' },
+  refBtnTxtDefault: { color: '#01579B', fontWeight: '700' },
+  refBtnTxtActivo: { color: '#fff', fontWeight: '700' },
+  refBtnOtro: {
+    marginTop: 8, paddingVertical: 10, borderRadius: 10,
+    borderWidth: 1.5, borderColor: '#A5D6A7', borderStyle: 'dashed',
+    backgroundColor: '#F1F8E9', alignItems: 'center',
+  },
+  refBtnOtroTxt: { fontSize: 13, color: '#2E7D32', fontWeight: '700' },
+
+  // ── Selector de área ──
+  areaBtn: {
+    flex: 1, paddingVertical: 11, borderRadius: 12,
+    borderWidth: 1.5, borderColor: '#B0BEC5', backgroundColor: '#ECEFF1',
+    alignItems: 'center',
+  },
+  areaBtnActivo:    { backgroundColor: '#0277BD', borderColor: '#01579B' },
+  areaBtnTxt:       { fontSize: 13, color: '#37474F', fontWeight: '700' },
+  areaBtnTxtActivo: { color: '#fff' },
 });
 
 const tst = StyleSheet.create({

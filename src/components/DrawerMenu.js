@@ -46,6 +46,17 @@ const SECCIONES = [
       { key: 'limpieza_gabinetes',label: 'Limpieza Gabinetes', emoji: '🧹' },
     ],
   },
+  {
+    key: 'seguimiento',
+    label: 'Seguimiento',
+    emoji: '📌',
+    color: '#B45309',
+    bg: '#FEF3C7',
+    items: [
+      { key: 'incidencias',    label: 'Incidencias',    emoji: '🚨' },
+      { key: 'mantenimientos', label: 'Mantenimientos', emoji: '🔧' },
+    ],
+  },
 ];
 
 // ── Avatar con iniciales ───────────────────────────────────────────────────────
