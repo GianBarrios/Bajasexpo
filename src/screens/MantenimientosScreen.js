@@ -14,10 +14,10 @@ import KeyboardAwareSheet from '../components/KeyboardAwareSheet';
 
 /* ── Tipos de mantenimiento ──────────────────────────────────────────────────── */
 const TIPOS_MANT = [
-  { key: 'Computadoras', emoji: '💻', color: '#1D4ED8', bg: '#EFF6FF', borde: '#BFDBFE' },
-  { key: 'Aires',        emoji: '❄️',  color: '#0891B2', bg: '#ECFEFF', borde: '#A5F3FC' },
-  { key: 'Ricoh',        emoji: '🖨️',  color: '#7C3AED', bg: '#F5F3FF', borde: '#DDD6FE' },
-  { key: 'Canella',      emoji: '🔧',  color: '#EA580C', bg: '#FFF7ED', borde: '#FED7AA' },
+  { key: 'Computadoras', emoji: '💻', color: '#1D4ED8', bg: '#EFF6FF', borde: '#BFDBFE', desc: 'Laptops, desktops, monitores y periféricos' },
+  { key: 'Aires',        emoji: '❄️',  color: '#0891B2', bg: '#ECFEFF', borde: '#A5F3FC', desc: 'Aire acondicionado y sistemas de climatización' },
+  { key: 'Ricoh',        emoji: '🖨️',  color: '#7C3AED', bg: '#F5F3FF', borde: '#DDD6FE', desc: 'Impresoras y equipos multifunción Ricoh' },
+  { key: 'Canella',      emoji: '🔧',  color: '#EA580C', bg: '#FFF7ED', borde: '#FED7AA', desc: 'Mantenimiento de Canella y sistemas eléctricos' },
 ];
 
 const ESTADOS_MANT = ['Pendiente', 'En proceso', 'Completado'];
@@ -49,30 +49,43 @@ function fmtFecha(str) {
 function ModalSelectorTipo({ visible, onClose, onSeleccionar }) {
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <TouchableOpacity style={sel.overlay} activeOpacity={1} onPress={onClose}>
-        <View style={sel.sheet} onStartShouldSetResponder={() => true}>
-          <View style={sel.dragArea}><View style={sel.dragPill} /></View>
-          <Text style={sel.titulo}>¿Tipo de mantenimiento?</Text>
-          <Text style={sel.sub}>Selecciona la categoría a registrar</Text>
+      <KeyboardAwareSheet onClose={onClose}>
+        <View style={st.sheet}>
+          {/* Header */}
+          <View style={st.sheetHeader}>
+            <View style={st.dragArea}><View style={st.dragPill} /></View>
+            <View style={st.titleRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={st.sheetTitulo}>Nuevo Mantenimiento</Text>
+                <Text style={st.sheetSub}>Selecciona el tipo de mantenimiento</Text>
+              </View>
+              <TouchableOpacity onPress={onClose} style={st.closeBtn}>
+                <Text style={st.closeTxt}>✕</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
 
-          <View style={sel.grid}>
-            {TIPOS_MANT.map(tipo => (
+          {/* Opciones */}
+          <View style={{ padding: 16, gap: 10, paddingBottom: 24 }}>
+            {TIPOS_MANT.map(t => (
               <TouchableOpacity
-                key={tipo.key}
-                style={[sel.tipoBtn, { backgroundColor: tipo.bg, borderColor: tipo.borde }]}
-                onPress={() => onSeleccionar(tipo.key)}
-                activeOpacity={0.75}>
-                <Text style={sel.tipoEmoji}>{tipo.emoji}</Text>
-                <Text style={[sel.tipoLabel, { color: tipo.color }]}>{tipo.key}</Text>
+                key={t.key}
+                style={[st.tipoCard, { backgroundColor: t.bg, borderColor: t.borde }]}
+                onPress={() => onSeleccionar(t.key)}
+                activeOpacity={0.8}>
+                <View style={[st.tipoIcoWrap, { backgroundColor: t.borde }]}>
+                  <Text style={st.tipoEmoji}>{t.emoji}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[st.tipoLabel, { color: t.color }]}>{t.key}</Text>
+                  <Text style={st.tipoDesc}>{t.desc}</Text>
+                </View>
+                <Text style={st.tipoArrow}>›</Text>
               </TouchableOpacity>
             ))}
           </View>
-
-          <TouchableOpacity style={sel.cancelBtn} onPress={onClose}>
-            <Text style={sel.cancelTxt}>Cancelar</Text>
-          </TouchableOpacity>
         </View>
-      </TouchableOpacity>
+      </KeyboardAwareSheet>
     </Modal>
   );
 }
@@ -269,7 +282,6 @@ export default function MantenimientosScreen({ onMenuPress }) {
   const [lista,         setLista]         = useState([]);
   const [cargando,      setCargando]      = useState(true);
   const [busqueda,      setBusqueda]      = useState('');
-  const [filtroTipo,    setFiltroTipo]    = useState('');
   const [modalSelector, setModalSelector] = useState(false);
   const [modalForm,     setModalForm]     = useState(false);
   const [tipoSelec,     setTipoSelec]     = useState('');
@@ -286,11 +298,9 @@ export default function MantenimientosScreen({ onMenuPress }) {
   useEffect(() => { cargar(); }, [cargar]);
 
   const filtrados = lista.filter(r => {
-    const q   = busqueda.toLowerCase();
-    const okQ = !q || [r.descripcion, r.equipo, r.tecnico_asignado, r.tipo]
+    const q = busqueda.toLowerCase();
+    return !q || [r.descripcion, r.equipo, r.tecnico_asignado, r.tipo]
       .some(v => (v || '').toLowerCase().includes(q));
-    const okT = !filtroTipo || r.tipo === filtroTipo;
-    return okQ && okT;
   });
 
   function abrirNuevo(tipo) {
@@ -340,31 +350,6 @@ export default function MantenimientosScreen({ onMenuPress }) {
           <Text style={s.kpiLabel}>Completados</Text>
         </View>
       </View>
-
-      {/* Filtros por tipo */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}
-        contentContainerStyle={s.filtrosWrap}>
-        <TouchableOpacity
-          style={[s.filtroChip, !filtroTipo && s.filtroChipActivo]}
-          onPress={() => setFiltroTipo('')}>
-          <Text style={[s.filtroChipTxt, !filtroTipo && s.filtroChipTxtActivo]}>
-            Todos ({lista.length})
-          </Text>
-        </TouchableOpacity>
-        {TIPOS_MANT.map(t => {
-          const activo = filtroTipo === t.key;
-          const cnt    = lista.filter(r => r.tipo === t.key).length;
-          return (
-            <TouchableOpacity key={t.key}
-              style={[s.filtroChip, activo && { backgroundColor: t.color, borderColor: t.color }]}
-              onPress={() => setFiltroTipo(activo ? '' : t.key)}>
-              <Text style={[s.filtroChipTxt, activo && { color: '#fff' }]}>
-                {t.emoji} {t.key} ({cnt})
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
 
       {/* Buscador */}
       <View style={s.searchWrap}>
@@ -436,12 +421,6 @@ const s = StyleSheet.create({
   kpiNum:    { fontSize: 22, fontWeight: '900' },
   kpiLabel:  { fontSize: 10, color: '#64748B', marginTop: 2, fontWeight: '600' },
 
-  filtrosWrap:         { paddingHorizontal: 14, paddingBottom: 8, gap: 6 },
-  filtroChip:          { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, borderWidth: 1.5, borderColor: '#E2E8F0', backgroundColor: '#fff' },
-  filtroChipActivo:    { backgroundColor: '#0d2818', borderColor: '#0d2818' },
-  filtroChipTxt:       { fontSize: 12, fontWeight: '700', color: '#64748B' },
-  filtroChipTxtActivo: { color: '#fff' },
-
   searchWrap:  { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', marginHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: '#E2E8F0', paddingHorizontal: 12, paddingVertical: 10, gap: 8, marginBottom: 4 },
   searchInput: { flex: 1, fontSize: 14, color: '#1E293B' },
 
@@ -464,20 +443,40 @@ const s = StyleSheet.create({
   fecha:       { fontSize: 11, color: '#94A3B8', marginTop: 5 },
 });
 
-/* ── Estilos selector de tipo ────────────────────────────────────────────────── */
-const sel = StyleSheet.create({
-  overlay:   { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  sheet:     { backgroundColor: '#fff', borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingBottom: 32 },
-  dragArea:  { alignItems: 'center', paddingTop: 12, paddingBottom: 8 },
-  dragPill:  { width: 40, height: 4, borderRadius: 2, backgroundColor: '#CBD5E1' },
-  titulo:    { fontSize: 18, fontWeight: '900', color: '#0F172A', textAlign: 'center', marginTop: 4 },
-  sub:       { fontSize: 13, color: '#64748B', textAlign: 'center', marginTop: 4, marginBottom: 20, paddingHorizontal: 20 },
-  grid:      { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 16, gap: 12 },
-  tipoBtn:   { width: '47%', borderRadius: 20, borderWidth: 2, paddingVertical: 24, alignItems: 'center', gap: 8 },
-  tipoEmoji: { fontSize: 38 },
+/* ── Estilos selector de tipo (mismo patrón que Incidencias) ─────────────────── */
+const st = StyleSheet.create({
+  sheet: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 24, borderTopRightRadius: 24,
+  },
+  sheetHeader: {
+    backgroundColor: '#0d2818',
+    paddingHorizontal: 20, paddingTop: 0, paddingBottom: 16,
+    borderTopLeftRadius: 24, borderTopRightRadius: 24,
+  },
+  dragArea:    { alignItems: 'center', paddingTop: 10, marginBottom: 8 },
+  dragPill:    { width: 36, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.3)' },
+  titleRow:    { flexDirection: 'row', alignItems: 'center' },
+  sheetTitulo: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+  sheetSub:    { color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: 2 },
+  closeBtn: {
+    width: 32, height: 32, borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  closeTxt:   { color: '#fff', fontSize: 14, fontWeight: 'bold' },
+  tipoCard: {
+    flexDirection: 'row', alignItems: 'center',
+    borderRadius: 16, padding: 16, gap: 14, borderWidth: 1.5,
+  },
+  tipoIcoWrap: {
+    width: 52, height: 52, borderRadius: 14,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  tipoEmoji: { fontSize: 26 },
   tipoLabel: { fontSize: 15, fontWeight: '800' },
-  cancelBtn: { marginTop: 20, marginHorizontal: 16, borderRadius: 14, borderWidth: 1.5, borderColor: '#E2E8F0', paddingVertical: 13, alignItems: 'center' },
-  cancelTxt: { fontSize: 14, fontWeight: '700', color: '#64748B' },
+  tipoDesc:  { fontSize: 12, color: '#64748B', marginTop: 2 },
+  tipoArrow: { color: '#94A3B8', fontSize: 22, fontWeight: '300' },
 });
 
 /* ── Estilos hoja formulario ─────────────────────────────────────────────────── */
