@@ -10,9 +10,11 @@ import KeyboardAwareSheet from '../components/KeyboardAwareSheet';
 
 const ACCENT = '#6D28D9';
 
+const ESTADOS = ['Activo', 'En mantenimiento', 'Fuera de servicio', 'Baja'];
+
 const VACIO = {
   activo: '', ubicacion: '', serie: '',
-  modelo: '', ip: '', modelo_toner: '', empresa: '',
+  modelo: '', ip: '', modelo_toner: '', empresa: '', estado: 'Activo',
 };
 
 /* ── Helpers ─────────────────────────────────────────────────────────────────── */
@@ -61,6 +63,7 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
         ip:           form.ip.trim()           || null,
         modelo_toner: form.modelo_toner.trim() || null,
         empresa:      form.empresa.trim()      || null,
+        estado:       form.estado              || 'Activo',
       };
       const { error: err } = esNuevo
         ? await supabase.from('impresoras').insert(fila)
@@ -96,10 +99,11 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
 
             <Seccion label="IDENTIFICACIÓN" />
 
-            <CampoLabel label="🏷 Activo" />
+            <CampoLabel label="🏷 Activo (opcional)" />
             <TextInput value={form.activo} onChangeText={set('activo')}
-              placeholder="Ej: ACT-00123 (opcional)"
-              placeholderTextColor="#94A3B8" style={s.input} />
+              placeholder="Ej: 12345"
+              placeholderTextColor="#94A3B8" style={s.input}
+              keyboardType="numeric" />
 
             <CampoLabel label="🏢 Empresa *" />
             <TextInput value={form.empresa} onChangeText={set('empresa')}
@@ -134,7 +138,22 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
             <TextInput value={form.ip} onChangeText={set('ip')}
               placeholder="Ej: 192.168.1.50"
               placeholderTextColor="#94A3B8" style={s.input}
-              keyboardType="numeric" />
+              keyboardType="decimal-pad" />
+
+            <Seccion label="ESTADO" />
+            <CampoLabel label="📊 Estado" />
+            <View style={s.chipRow}>
+              {ESTADOS.map(e => {
+                const activo = form.estado === e;
+                return (
+                  <TouchableOpacity key={e}
+                    style={[s.chip, activo && { backgroundColor: ACCENT, borderColor: ACCENT }]}
+                    onPress={() => set('estado')(e)} activeOpacity={0.7}>
+                    <Text style={[s.chipTxt, activo && { color: '#fff' }]}>{e}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
 
           </ScrollView>
 
@@ -164,11 +183,18 @@ function TarjetaImpresora({ item, onPress, onEliminar }) {
       <View style={[tc.barra, { backgroundColor: ACCENT }]} />
       <View style={tc.cuerpo}>
         <View style={tc.top}>
-          {item.activo ? (
-            <View style={tc.activoBadge}>
-              <Text style={tc.activoTxt}>{item.activo}</Text>
-            </View>
-          ) : null}
+          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flex: 1 }}>
+            {item.activo ? (
+              <View style={tc.activoBadge}>
+                <Text style={tc.activoTxt}>#{item.activo}</Text>
+              </View>
+            ) : null}
+            {item.estado ? (
+              <View style={[tc.estadoBadge, item.estado !== 'Activo' && { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}>
+                <Text style={[tc.estadoTxt, item.estado !== 'Activo' && { color: '#92400E' }]}>{item.estado}</Text>
+              </View>
+            ) : null}
+          </View>
           <TouchableOpacity onPress={() => onEliminar(item.id)} style={tc.elimBtn}>
             <Text style={{ fontSize: 15 }}>🗑</Text>
           </TouchableOpacity>
@@ -332,11 +358,14 @@ const s = StyleSheet.create({
   emptySub: { fontSize: 13, color: '#94A3B8', marginTop: 4, textAlign: 'center' },
 
   // Form inputs
-  input:       { backgroundColor: '#F8FAFC', borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: '#1E293B' },
-  campoLabel:  { fontSize: 12, fontWeight: '700', color: '#475569', marginTop: 14, marginBottom: 6 },
-  seccion:     { flexDirection: 'row', alignItems: 'center', marginTop: 20, marginBottom: 4 },
-  seccionLinea:{ flex: 1, height: 1, backgroundColor: '#E2E8F0' },
-  seccionLabel:{ fontSize: 10, fontWeight: '800', color: '#94A3B8', marginHorizontal: 10, letterSpacing: 1 },
+  input:        { backgroundColor: '#F8FAFC', borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: '#1E293B' },
+  campoLabel:   { fontSize: 12, fontWeight: '700', color: '#475569', marginTop: 14, marginBottom: 6 },
+  seccion:      { flexDirection: 'row', alignItems: 'center', marginTop: 20, marginBottom: 4 },
+  seccionLinea: { flex: 1, height: 1, backgroundColor: '#E2E8F0' },
+  seccionLabel: { fontSize: 10, fontWeight: '800', color: '#94A3B8', marginHorizontal: 10, letterSpacing: 1 },
+  chipRow:      { flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 4 },
+  chip:         { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, borderWidth: 1.5, borderColor: '#E2E8F0', backgroundColor: '#F8FAFC' },
+  chipTxt:      { fontSize: 13, fontWeight: '700', color: '#475569' },
 });
 
 /* ── Estilos tarjeta ─────────────────────────────────────────────────────────── */
@@ -347,6 +376,8 @@ const tc = StyleSheet.create({
   top:        { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
   activoBadge:{ backgroundColor: '#EDE9FE', borderRadius: 20, borderWidth: 1, borderColor: '#DDD6FE', paddingHorizontal: 10, paddingVertical: 3 },
   activoTxt:  { fontSize: 11, fontWeight: '800', color: ACCENT },
+  estadoBadge:{ backgroundColor: '#D1FAE5', borderRadius: 20, borderWidth: 1, borderColor: '#A7F3D0', paddingHorizontal: 10, paddingVertical: 3 },
+  estadoTxt:  { fontSize: 11, fontWeight: '700', color: '#065F46' },
   elimBtn:    { width: 32, height: 32, borderRadius: 8, backgroundColor: '#FFF1F1', alignItems: 'center', justifyContent: 'center' },
   modelo:     { fontSize: 15, fontWeight: '700', color: '#1E293B', marginBottom: 5 },
   meta:       { fontSize: 12, color: '#64748B', marginBottom: 2 },
