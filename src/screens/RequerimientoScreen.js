@@ -1,12 +1,12 @@
 /**
  * RequerimientoScreen.js
  * Registro de requerimientos de equipos.
- * Flujo: formulario → guardar (abierto) → ingresar código(s) de activo fijo + número de requerimiento
+ * Flujo: formulario (múltiples equipos) → guardar → ingresar código(s) de activo fijo + número de requerimiento
  */
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, FlatList,
-  StyleSheet, Modal, ScrollView, Alert, ActivityIndicator,
+  StyleSheet, Modal, ScrollView, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../services/SupabaseService';
@@ -38,10 +38,13 @@ function fmtFecha(str) {
   return new Date(y, mo - 1, d).toLocaleDateString('es-CR', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+let _uid = 0;
+const mkId = () => String(++_uid);
+
 /* ── Buscador de tipo con autocompletar ──────────────────────────────────────── */
 function BuscadorTipo({ valor, onChange }) {
-  const [texto,    setTexto]    = useState(valor || '');
-  const [abierto,  setAbierto]  = useState(false);
+  const [texto,   setTexto]   = useState(valor || '');
+  const [abierto, setAbierto] = useState(false);
   const filtrados = TIPOS_REQ.filter(t => t.toLowerCase().includes(texto.toLowerCase()));
 
   function seleccionar(tipo) {
@@ -81,43 +84,62 @@ function BuscadorTipo({ valor, onChange }) {
 
 /* ── Modal: formulario nuevo requerimiento ───────────────────────────────────── */
 const VACIO = {
-  fecha: '', tipo: '',
+  fecha: '',
+  items: [],                   // [{ id, tipo }]  – lista de equipos a solicitar
   nombre_responsable: '', codigo_responsable: '', unidad_negocio: '',
   nombre_autoriza: '',
 };
 
 function ModalNuevo({ visible, onClose, onGuardado }) {
-  const [form,      setForm]      = useState({ ...VACIO });
-  const [guardando, setGuardando] = useState(false);
-  const [error,     setError]     = useState('');
+  const [form,         setForm]         = useState({ ...VACIO });
+  const [tipoNuevo,    setTipoNuevo]    = useState('');
+  const [buscadorKey,  setBuscadorKey]  = useState(0);   // cambia para resetear BuscadorTipo
+  const [guardando,    setGuardando]    = useState(false);
+  const [error,        setError]        = useState('');
 
   useEffect(() => {
     if (!visible) return;
-    setForm({ ...VACIO, fecha: fechaHoy() });
+    setForm({ ...VACIO, fecha: fechaHoy(), items: [] });
+    setTipoNuevo('');
+    setBuscadorKey(k => k + 1);
     setError('');
   }, [visible]);
 
   const set = campo => val => setForm(f => ({ ...f, [campo]: val }));
 
+  function agregarItem() {
+    const t = tipoNuevo.trim();
+    if (!t) return;
+    setForm(f => ({ ...f, items: [...f.items, { id: mkId(), tipo: t }] }));
+    setTipoNuevo('');
+    setBuscadorKey(k => k + 1);  // remonta el buscador limpio
+  }
+
+  function quitarItem(id) {
+    setForm(f => ({ ...f, items: f.items.filter(i => i.id !== id) }));
+  }
+
   async function guardar() {
-    if (!form.fecha)               { setError('Ingresa la fecha.'); return; }
-    if (!form.tipo.trim())         { setError('Selecciona el tipo de requerimiento.'); return; }
+    if (!form.fecha)                   { setError('Ingresa la fecha.'); return; }
+    if (form.items.length === 0)       { setError('Agrega al menos un equipo al requerimiento.'); return; }
     if (!form.nombre_responsable.trim()) { setError('Ingresa el nombre del responsable.'); return; }
     setGuardando(true); setError('');
     try {
       const { data: { session } } = await supabase.auth.getSession();
+      const tiposStr = form.items.map(i => i.tipo).join(', ');
       const { data, error: err } = await supabase.from('requerimientos').insert({
-        tecnico_id:           session?.user?.id ?? null,
-        fecha:                form.fecha,
-        tipo:                 form.tipo.trim(),
-        nombre_responsable:   form.nombre_responsable.trim(),
-        codigo_responsable:   form.codigo_responsable.trim() || null,
-        unidad_negocio:       form.unidad_negocio.trim()     || null,
-        nombre_autoriza:      form.nombre_autoriza.trim()    || null,
-        estado:               'pendiente',
+        tecnico_id:         session?.user?.id ?? null,
+        fecha:              form.fecha,
+        tipo:               tiposStr,
+        items:              form.items.map(i => ({ tipo: i.tipo })),
+        nombre_responsable: form.nombre_responsable.trim(),
+        codigo_responsable: form.codigo_responsable.trim() || null,
+        unidad_negocio:     form.unidad_negocio.trim()     || null,
+        nombre_autoriza:    form.nombre_autoriza.trim()    || null,
+        estado:             'pendiente',
       }).select().single();
       if (err) throw err;
-      onGuardado(data); // pasa el registro recién creado para pedir activos
+      onGuardado(data);
     } catch (e) { setError(e.message); }
     finally { setGuardando(false); }
   }
@@ -142,7 +164,7 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
           <ScrollView style={sh.body} keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
 
-            {/* ── SECCIÓN 1: Fecha + Tipo ── */}
+            {/* ── SECCIÓN 1: Fecha + Equipos ── */}
             <Seccion label="SOLICITUD" />
 
             <CampoLabel label="📅 Fecha de solicitud" />
@@ -155,8 +177,36 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
               keyboardType="numeric"
             />
 
-            <CampoLabel label="🖥 Tipo de requerimiento" />
-            <BuscadorTipo valor={form.tipo} onChange={set('tipo')} />
+            <CampoLabel label="📦 Equipos solicitados" />
+
+            {/* Lista de equipos ya agregados */}
+            {form.items.map(item => (
+              <View key={item.id} style={s.itemChip}>
+                <Text style={s.itemChipTxt}>📦 {item.tipo}</Text>
+                <TouchableOpacity
+                  onPress={() => quitarItem(item.id)}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <Text style={s.itemChipDel}>✕</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+
+            {/* Fila para agregar nuevo equipo */}
+            <View style={s.addItemRow}>
+              <View style={{ flex: 1 }}>
+                <BuscadorTipo key={buscadorKey} valor={tipoNuevo} onChange={setTipoNuevo} />
+              </View>
+              <TouchableOpacity
+                style={[s.addBtn, !tipoNuevo.trim() && s.addBtnDisabled]}
+                onPress={agregarItem}
+                activeOpacity={0.8}
+                disabled={!tipoNuevo.trim()}>
+                <Text style={s.addBtnTxt}>＋</Text>
+              </TouchableOpacity>
+            </View>
+            {form.items.length === 0 && (
+              <Text style={s.itemsHint}>Selecciona un tipo y toca ＋ para agregar</Text>
+            )}
 
             {/* ── SECCIÓN 2: Responsable ── */}
             <Seccion label="RESPONSABLE" />
@@ -220,42 +270,45 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
   );
 }
 
-/* ── Modal: ingresar activos fijos ───────────────────────────────────────────── */
+/* ── Modal: ingresar activos fijos (uno por equipo) ─────────────────────────── */
 function ModalActivos({ visible, onClose, registro, onGuardado }) {
-  const tipo = registro?.tipo?.toLowerCase() || '';
-  const esLaptop     = tipo.includes('laptop');
-  const esEscritorio = tipo.includes('escritorio');
-
-  const [activos,    setActivos]    = useState({ principal: '', secundario: '', num_req: '' });
-  const [guardando,  setGuardando]  = useState(false);
-  const [error,      setError]      = useState('');
+  const [itemsActivos, setItemsActivos] = useState([]);
+  const [numReq,       setNumReq]       = useState('');
+  const [guardando,    setGuardando]    = useState(false);
+  const [error,        setError]        = useState('');
 
   useEffect(() => {
-    if (!visible) return;
-    setActivos({ principal: '', secundario: '', num_req: '' });
+    if (!visible || !registro) return;
+    // Nuevo formato (items JSONB) o fallback al tipo legacy
+    const fuente = registro.items?.length
+      ? registro.items
+      : [{ tipo: registro.tipo || 'Equipo' }];
+    setItemsActivos(fuente.map(i => ({ tipo: i.tipo || '', principal: '', secundario: '' })));
+    setNumReq('');
     setError('');
-  }, [visible]);
+  }, [visible, registro]);
 
-  const set = campo => val => setActivos(a => ({ ...a, [campo]: val }));
-
-  const labelPrincipal   = esLaptop     ? '💻 Código activo — Laptop'
-                         : esEscritorio ? '🖥 Código activo — Computadora'
-                         : '🏷 Código de activo fijo';
-  const labelSecundario  = esLaptop     ? '🎒 Código activo — Mochila'
-                         : esEscritorio ? '🖥 Código activo — Monitor'
-                         : null;
+  function setItemField(idx, campo, val) {
+    setItemsActivos(arr => arr.map((item, i) => i === idx ? { ...item, [campo]: val } : item));
+  }
 
   async function guardar() {
     setGuardando(true); setError('');
     try {
-      const updates = {
-        codigo_activo_principal: activos.principal.trim()  || null,
-        codigo_activo_secundario: activos.secundario.trim() || null,
-        numero_requerimiento:    activos.num_req.trim()    || null,
-        estado:                  'completado',
-      };
-      const { error: err } = await supabase.from('requerimientos')
-        .update(updates).eq('id', registro.id);
+      const itemsSaved = itemsActivos.map(i => ({
+        tipo:              i.tipo,
+        codigo_principal:  i.principal.trim()  || null,
+        codigo_secundario: i.secundario.trim() || null,
+      }));
+      // Mantener campos legacy con datos del primer equipo
+      const primero = itemsSaved[0] || {};
+      const { error: err } = await supabase.from('requerimientos').update({
+        items:                    itemsSaved,
+        codigo_activo_principal:  primero.codigo_principal  || null,
+        codigo_activo_secundario: primero.codigo_secundario || null,
+        numero_requerimiento:     numReq.trim() || null,
+        estado:                   'completado',
+      }).eq('id', registro.id);
       if (err) throw err;
       onGuardado();
     } catch (e) { setError(e.message); }
@@ -273,7 +326,9 @@ function ModalActivos({ visible, onClose, registro, onGuardado }) {
             <View style={sh.titleRow}>
               <View style={{ flex: 1 }}>
                 <Text style={sh.titulo}>🏷 Activos Fijos</Text>
-                <Text style={sh.sub}>{registro.tipo} · {registro.nombre_responsable}</Text>
+                <Text style={sh.sub}>
+                  {registro.nombre_responsable} · {itemsActivos.length} equipo{itemsActivos.length !== 1 ? 's' : ''}
+                </Text>
               </View>
               <TouchableOpacity onPress={onClose} style={sh.closeBtn}>
                 <Text style={sh.closeTxt}>✕</Text>
@@ -284,36 +339,53 @@ function ModalActivos({ visible, onClose, registro, onGuardado }) {
           <ScrollView style={sh.body} keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
 
-            <Seccion label="CÓDIGOS DE ACTIVO FIJO" />
-
-            <CampoLabel label={labelPrincipal} />
-            <TextInput
-              value={activos.principal}
-              onChangeText={set('principal')}
-              placeholder="Ej: ACT-0012345"
-              placeholderTextColor="#94A3B8"
-              style={s.input}
-            />
-
-            {labelSecundario && (
-              <>
-                <CampoLabel label={labelSecundario} />
-                <TextInput
-                  value={activos.secundario}
-                  onChangeText={set('secundario')}
-                  placeholder="Ej: ACT-0067890"
-                  placeholderTextColor="#94A3B8"
-                  style={s.input}
-                />
-              </>
-            )}
+            {/* Un bloque por cada equipo */}
+            {itemsActivos.map((item, idx) => {
+              const tipo        = item.tipo.toLowerCase();
+              const esLaptop    = tipo.includes('laptop');
+              const esEscrit    = tipo.includes('escritorio');
+              const labelPrinc  = esLaptop  ? '💻 Código activo — Laptop'
+                                : esEscrit  ? '🖥 Código activo — Computadora'
+                                : '🏷 Código de activo fijo';
+              const labelSecund = esLaptop  ? '🎒 Código activo — Mochila'
+                                : esEscrit  ? '🖥 Código activo — Monitor'
+                                : null;
+              return (
+                <View key={idx}>
+                  <Seccion label={
+                    itemsActivos.length > 1
+                      ? `EQUIPO ${idx + 1}: ${item.tipo.toUpperCase()}`
+                      : item.tipo.toUpperCase()
+                  } />
+                  <CampoLabel label={labelPrinc} />
+                  <TextInput
+                    value={item.principal}
+                    onChangeText={v => setItemField(idx, 'principal', v)}
+                    placeholder="Ej: ACT-0012345"
+                    placeholderTextColor="#94A3B8"
+                    style={s.input}
+                  />
+                  {labelSecund && (
+                    <>
+                      <CampoLabel label={labelSecund} />
+                      <TextInput
+                        value={item.secundario}
+                        onChangeText={v => setItemField(idx, 'secundario', v)}
+                        placeholder="Ej: ACT-0067890"
+                        placeholderTextColor="#94A3B8"
+                        style={s.input}
+                      />
+                    </>
+                  )}
+                </View>
+              );
+            })}
 
             <Seccion label="NÚMERO DE REQUERIMIENTO" />
-
             <CampoLabel label="📝 Número de requerimiento" />
             <TextInput
-              value={activos.num_req}
-              onChangeText={set('num_req')}
+              value={numReq}
+              onChangeText={setNumReq}
               placeholder="Ej: REQ-2026-0042"
               placeholderTextColor="#94A3B8"
               style={s.input}
@@ -342,6 +414,11 @@ function ModalActivos({ visible, onClose, registro, onGuardado }) {
 function ModalVer({ visible, onClose, registro }) {
   if (!registro) return null;
   const completado = registro.estado === 'completado';
+  // Soporte para items (nuevo) y tipo legacy (registros anteriores)
+  const items = registro.items?.length
+    ? registro.items
+    : registro.tipo ? [{ tipo: registro.tipo }] : [];
+  const tituloResumen = items.map(i => i.tipo).join(', ') || '—';
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -351,7 +428,7 @@ function ModalVer({ visible, onClose, registro }) {
             <View style={sh.dragArea}><View style={sh.dragPill} /></View>
             <View style={sh.titleRow}>
               <View style={{ flex: 1 }}>
-                <Text style={sh.titulo}>📋 {registro.tipo}</Text>
+                <Text style={sh.titulo} numberOfLines={2}>📋 {tituloResumen}</Text>
                 <Text style={sh.sub}>{completado ? '✅ Completado' : '🕐 Pendiente'}</Text>
               </View>
               <TouchableOpacity onPress={onClose} style={sh.closeBtn}>
@@ -364,22 +441,38 @@ function ModalVer({ visible, onClose, registro }) {
             contentContainerStyle={{ paddingBottom: 24 }}>
 
             <Seccion label="SOLICITUD" />
-            <InfoFila label="📅 Fecha" valor={fmtFecha(registro.fecha)} />
-            <InfoFila label="🖥 Tipo"  valor={registro.tipo} />
+            <InfoFila label="📅 Fecha"    valor={fmtFecha(registro.fecha)} />
+            <InfoFila label="📦 Equipos"  valor={
+              items.length > 1 ? `${items.length} equipos` : items[0]?.tipo
+            } />
 
             <Seccion label="RESPONSABLE" />
-            <InfoFila label="👤 Nombre"          valor={registro.nombre_responsable} />
-            <InfoFila label="🔢 Código"          valor={registro.codigo_responsable} />
-            <InfoFila label="🏢 Unidad negocio"  valor={registro.unidad_negocio} />
+            <InfoFila label="👤 Nombre"         valor={registro.nombre_responsable} />
+            <InfoFila label="🔢 Código"         valor={registro.codigo_responsable} />
+            <InfoFila label="🏢 Unidad negocio" valor={registro.unidad_negocio} />
 
             <Seccion label="AUTORIZACIÓN" />
             <InfoFila label="✅ Autoriza" valor={registro.nombre_autoriza} />
 
             {completado && (
               <>
-                <Seccion label="ACTIVOS FIJOS" />
-                <InfoFila label="🏷 Activo principal"  valor={registro.codigo_activo_principal} />
-                <InfoFila label="🏷 Activo secundario" valor={registro.codigo_activo_secundario} />
+                {items.map((item, idx) => (
+                  <View key={idx}>
+                    <Seccion label={
+                      items.length > 1
+                        ? `EQUIPO ${idx + 1}: ${item.tipo?.toUpperCase()}`
+                        : 'ACTIVOS FIJOS'
+                    } />
+                    {/* Activos del ítem (nuevo formato) */}
+                    {item.codigo_principal  && <InfoFila label="🏷 Activo principal"  valor={item.codigo_principal} />}
+                    {item.codigo_secundario && <InfoFila label="🏷 Activo secundario" valor={item.codigo_secundario} />}
+                    {/* Fallback campos legacy para registros anteriores */}
+                    {idx === 0 && !item.codigo_principal  && registro.codigo_activo_principal  &&
+                      <InfoFila label="🏷 Activo principal"  valor={registro.codigo_activo_principal} />}
+                    {idx === 0 && !item.codigo_secundario && registro.codigo_activo_secundario &&
+                      <InfoFila label="🏷 Activo secundario" valor={registro.codigo_activo_secundario} />}
+                  </View>
+                ))}
                 <InfoFila label="📝 N.º requerimiento" valor={registro.numero_requerimiento} />
               </>
             )}
@@ -394,19 +487,33 @@ function ModalVer({ visible, onClose, registro }) {
 /* ── Tarjeta de requerimiento ────────────────────────────────────────────────── */
 function TarjetaReq({ item, onPress }) {
   const completado = item.estado === 'completado';
+  const items = item.items?.length ? item.items : null;
+
+  // Texto principal: si hay múltiples, el primero + "y X más"; si hay uno o tipo legacy, ese
+  const tipoDisplay = items
+    ? items.length === 1
+      ? items[0].tipo
+      : `${items[0].tipo} y ${items.length - 1} más`
+    : (item.tipo || '—');
+
   return (
     <TouchableOpacity style={s.tarjeta} onPress={() => onPress(item)} activeOpacity={0.75}>
       <View style={[s.barra, { backgroundColor: completado ? '#22C55E' : '#F59E0B' }]} />
       <View style={s.cuerpo}>
         <View style={s.top}>
-          <Text style={[s.tipo, { color: ACCENT }]}>📋 Requerimiento</Text>
+          <Text style={[s.tipoTag, { color: ACCENT }]}>
+            📋 {items && items.length > 1 ? `${items.length} equipos` : 'Requerimiento'}
+          </Text>
           <View style={[s.badge, { backgroundColor: completado ? '#DCFCE7' : '#FEF3C7' }]}>
             <Text style={[s.badgeTxt, { color: completado ? '#166534' : '#92400E' }]}>
               {completado ? '✅ Completado' : '🕐 Pendiente'}
             </Text>
           </View>
         </View>
-        <Text style={s.nombreTxt}>{item.tipo}</Text>
+        <Text style={s.nombreTxt}>{tipoDisplay}</Text>
+        {items && items.length > 1 && (
+          <Text style={s.itemsList}>{items.map(i => i.tipo).join(' · ')}</Text>
+        )}
         <Text style={s.meta}>
           {item.nombre_responsable}{item.unidad_negocio ? ` · ${item.unidad_negocio}` : ''}
         </Text>
@@ -444,14 +551,14 @@ function InfoFila({ label, valor }) {
 
 /* ── PANTALLA PRINCIPAL ──────────────────────────────────────────────────────── */
 export default function RequerimientoScreen({ onMenuPress }) {
-  const [lista,          setLista]          = useState([]);
-  const [cargando,       setCargando]       = useState(true);
-  const [busqueda,       setBusqueda]       = useState('');
-  const [modalNuevo,     setModalNuevo]     = useState(false);
-  const [modalActivos,   setModalActivos]   = useState(false);
-  const [modalVer,       setModalVer]       = useState(false);
-  const [seleccion,      setSeleccion]      = useState(null);
-  const [reqPendiente,   setReqPendiente]   = useState(null); // recién creado, esperando activos
+  const [lista,        setLista]        = useState([]);
+  const [cargando,     setCargando]     = useState(true);
+  const [busqueda,     setBusqueda]     = useState('');
+  const [modalNuevo,   setModalNuevo]   = useState(false);
+  const [modalActivos, setModalActivos] = useState(false);
+  const [modalVer,     setModalVer]     = useState(false);
+  const [seleccion,    setSeleccion]    = useState(null);
+  const [reqPendiente, setReqPendiente] = useState(null);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -470,8 +577,8 @@ export default function RequerimientoScreen({ onMenuPress }) {
       .some(v => (v || '').toLowerCase().includes(q));
   });
 
-  const pendientes   = lista.filter(r => r.estado === 'pendiente').length;
-  const completados  = lista.filter(r => r.estado === 'completado').length;
+  const pendientes  = lista.filter(r => r.estado === 'pendiente').length;
+  const completados = lista.filter(r => r.estado === 'completado').length;
 
   function onGuardadoNuevo(registro) {
     setModalNuevo(false);
@@ -583,55 +690,66 @@ export default function RequerimientoScreen({ onMenuPress }) {
 
 /* ── Estilos ─────────────────────────────────────────────────────────────────── */
 const s = StyleSheet.create({
-  screen:      { flex: 1, backgroundColor: '#F8FAFC' },
-  header:      { backgroundColor: '#0d2818', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 },
-  menuBtn:     { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
-  headerTitulo:{ flex: 1, color: '#fff', fontSize: 17, fontWeight: '800', textAlign: 'center', marginHorizontal: 8 },
-  fabBtn:      { width: 36, height: 36, borderRadius: 10, backgroundColor: ACCENT, alignItems: 'center', justifyContent: 'center' },
+  screen:        { flex: 1, backgroundColor: '#F8FAFC' },
+  header:        { backgroundColor: '#0d2818', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 },
+  menuBtn:       { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
+  headerTitulo:  { flex: 1, color: '#fff', fontSize: 17, fontWeight: '800', textAlign: 'center', marginHorizontal: 8 },
+  fabBtn:        { width: 36, height: 36, borderRadius: 10, backgroundColor: ACCENT, alignItems: 'center', justifyContent: 'center' },
 
-  kpiRow:      { flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
-  kpi:         { flex: 1, borderRadius: 14, borderWidth: 1.5, paddingVertical: 10, alignItems: 'center' },
-  kpiNum:      { fontSize: 22, fontWeight: '900' },
-  kpiLabel:    { fontSize: 10, color: '#64748B', marginTop: 2, fontWeight: '600' },
+  kpiRow:        { flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
+  kpi:           { flex: 1, borderRadius: 14, borderWidth: 1.5, paddingVertical: 10, alignItems: 'center' },
+  kpiNum:        { fontSize: 22, fontWeight: '900' },
+  kpiLabel:      { fontSize: 10, color: '#64748B', marginTop: 2, fontWeight: '600' },
 
-  searchWrap:  { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', marginHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: '#E2E8F0', paddingHorizontal: 12, paddingVertical: 10, gap: 8, marginBottom: 4 },
-  searchIco:   { fontSize: 16 },
-  searchInput: { flex: 1, fontSize: 14, color: '#1E293B' },
+  searchWrap:    { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', marginHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: '#E2E8F0', paddingHorizontal: 12, paddingVertical: 10, gap: 8, marginBottom: 4 },
+  searchIco:     { fontSize: 16 },
+  searchInput:   { flex: 1, fontSize: 14, color: '#1E293B' },
 
-  centrado:    { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 60 },
-  emptyTxt:    { fontSize: 16, fontWeight: '700', color: '#334155' },
-  emptySub:    { fontSize: 13, color: '#94A3B8', marginTop: 4 },
+  centrado:      { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 60 },
+  emptyTxt:      { fontSize: 16, fontWeight: '700', color: '#334155' },
+  emptySub:      { fontSize: 13, color: '#94A3B8', marginTop: 4 },
 
-  tarjeta:     { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#E2E8F0', marginBottom: 10, overflow: 'hidden', elevation: 1, shadowColor: '#000', shadowOpacity: 0.05, shadowOffset: { width: 0, height: 2 }, shadowRadius: 4 },
-  barra:       { height: 4 },
-  cuerpo:      { padding: 14 },
-  top:         { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-  tipo:        { fontSize: 11, fontWeight: '700' },
-  badge:       { borderRadius: 20, paddingHorizontal: 8, paddingVertical: 3 },
-  badgeTxt:    { fontSize: 10, fontWeight: '700' },
-  nombreTxt:   { fontSize: 15, fontWeight: '800', color: '#1E293B', marginBottom: 2 },
-  meta:        { fontSize: 12, color: '#64748B', marginBottom: 2 },
-  fecha:       { fontSize: 11, color: '#94A3B8' },
-  numReq:      { fontSize: 11, color: ACCENT, fontWeight: '600', marginTop: 4 },
+  tarjeta:       { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#E2E8F0', marginBottom: 10, overflow: 'hidden', elevation: 1, shadowColor: '#000', shadowOpacity: 0.05, shadowOffset: { width: 0, height: 2 }, shadowRadius: 4 },
+  barra:         { height: 4 },
+  cuerpo:        { padding: 14 },
+  top:           { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
+  tipoTag:       { fontSize: 11, fontWeight: '700' },
+  badge:         { borderRadius: 20, paddingHorizontal: 8, paddingVertical: 3 },
+  badgeTxt:      { fontSize: 10, fontWeight: '700' },
+  nombreTxt:     { fontSize: 15, fontWeight: '800', color: '#1E293B', marginBottom: 2 },
+  itemsList:     { fontSize: 11, color: '#64748B', marginBottom: 2, fontStyle: 'italic' },
+  meta:          { fontSize: 12, color: '#64748B', marginBottom: 2 },
+  fecha:         { fontSize: 11, color: '#94A3B8' },
+  numReq:        { fontSize: 11, color: ACCENT, fontWeight: '600', marginTop: 4 },
 
   // Form
-  label:       { fontSize: 12, fontWeight: '700', color: '#475569', marginTop: 14, marginBottom: 6 },
-  input:       { backgroundColor: '#F8FAFC', borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: '#1E293B' },
-  dropdown:    { backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 12, marginTop: 4, overflow: 'hidden', zIndex: 100 },
-  dropdownItem:{ paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
-  dropdownTxt: { fontSize: 14, color: '#334155', fontWeight: '500' },
+  label:         { fontSize: 12, fontWeight: '700', color: '#475569', marginTop: 14, marginBottom: 6 },
+  input:         { backgroundColor: '#F8FAFC', borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: '#1E293B' },
+  dropdown:      { backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 12, marginTop: 4, overflow: 'hidden', zIndex: 100 },
+  dropdownItem:  { paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
+  dropdownTxt:   { fontSize: 14, color: '#334155', fontWeight: '500' },
 
-  seccion:      { flexDirection: 'row', alignItems: 'center', marginTop: 20, marginBottom: 4 },
-  seccionLinea: { flex: 1, height: 1, backgroundColor: '#E2E8F0' },
-  seccionLabel: { fontSize: 10, fontWeight: '800', color: '#94A3B8', marginHorizontal: 10, letterSpacing: 1 },
+  // Multi-item
+  itemChip:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#FEF3C7', borderRadius: 10, borderWidth: 1.5, borderColor: '#FDE68A', paddingHorizontal: 12, paddingVertical: 10, marginBottom: 6 },
+  itemChipTxt:   { fontSize: 14, color: '#92400E', fontWeight: '600', flex: 1 },
+  itemChipDel:   { fontSize: 15, color: '#EF4444', fontWeight: '700', paddingLeft: 8 },
+  addItemRow:    { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 6 },
+  addBtn:        { width: 48, height: 48, borderRadius: 12, backgroundColor: ACCENT, alignItems: 'center', justifyContent: 'center' },
+  addBtnDisabled:{ backgroundColor: '#CBD5E1' },
+  addBtnTxt:     { color: '#fff', fontSize: 22, fontWeight: '800', lineHeight: 26 },
+  itemsHint:     { fontSize: 11, color: '#94A3B8', marginTop: 6, textAlign: 'center' },
 
-  infoFila:  { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
-  infoLabel: { width: 130, fontSize: 12, fontWeight: '700', color: '#64748B' },
-  infoVal:   { flex: 1, fontSize: 13, color: '#1E293B', fontWeight: '500' },
+  seccion:       { flexDirection: 'row', alignItems: 'center', marginTop: 20, marginBottom: 4 },
+  seccionLinea:  { flex: 1, height: 1, backgroundColor: '#E2E8F0' },
+  seccionLabel:  { fontSize: 10, fontWeight: '800', color: '#94A3B8', marginHorizontal: 10, letterSpacing: 1 },
+
+  infoFila:      { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
+  infoLabel:     { width: 130, fontSize: 12, fontWeight: '700', color: '#64748B' },
+  infoVal:       { flex: 1, fontSize: 13, color: '#1E293B', fontWeight: '500' },
 });
 
 const sh = StyleSheet.create({
-  sheet:      { flex: 1, backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
+  sheet:      { height: '85%', backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
   header:     { paddingTop: 4, paddingBottom: 16, paddingHorizontal: 16 },
   dragArea:   { alignItems: 'center', paddingTop: 8, paddingBottom: 10 },
   dragPill:   { width: 36, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)' },
