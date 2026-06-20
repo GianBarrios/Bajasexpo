@@ -376,7 +376,7 @@ export default function MantenimientosScreen({ onMenuPress }) {
           <Text style={{ fontSize: 44, marginBottom: 12 }}>🔧</Text>
           <Text style={s.emptyTxt}>Sin mantenimientos</Text>
           <Text style={s.emptySub}>
-            {busqueda || filtroTipo ? 'Prueba con otros filtros' : 'Toca ＋ para registrar uno'}
+            {busqueda ? 'Prueba con otra búsqueda' : 'Toca ＋ para registrar uno'}
           </Text>
         </View>
       ) : (
