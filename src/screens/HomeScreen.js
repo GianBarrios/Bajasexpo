@@ -17,9 +17,10 @@ const SECCIONES = [
     bg:    '#E3F2FD',
     borde: '#90CAF9',
     items: [
-      { key:'inventario_ac',      label:'Aire Acondicionado', emoji:'❄️'  },
-      { key:'inventario_computo', label:'Cómputo',            emoji:'💻'  },
-      { key:'inventario_antenas', label:'Antenas',            emoji:'📡'  },
+      { key:'inventario_ac',         label:'Aire Acondicionado', emoji:'❄️'  },
+      { key:'inventario_computo',    label:'Cómputo',            emoji:'💻'  },
+      { key:'inventario_antenas',    label:'Antenas',            emoji:'📡'  },
+      { key:'inventario_impresoras', label:'Impresoras',         emoji:'🖨️'  },
     ],
   },
   {

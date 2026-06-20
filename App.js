@@ -16,6 +16,7 @@ import SalaMeetingScreen from './src/screens/SalaMeetingScreen';
 import IncidenciasScreen from './src/screens/IncidenciasScreen';
 import MantenimientosScreen from './src/screens/MantenimientosScreen';
 import RequerimientoScreen  from './src/screens/RequerimientoScreen';
+import ImpressorasScreen    from './src/screens/ImpressorasScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import CambiarPasswordScreen from './src/screens/CambiarPasswordScreen';
 import { supabase, obtenerPerfil, cierreSesionFueIntencional } from './src/services/SupabaseService';
@@ -310,7 +311,10 @@ export default function App() {
     if (screen === 'inventario_ac') return <AireAcondicionadoScreen onMenuPress={abrirMenu} />;
 
     // ── Inventario: Antenas ──
-    if (screen === 'inventario_antenas') return <AntenasScreen onMenuPress={abrirMenu} />;
+    if (screen === 'inventario_antenas')  return <AntenasScreen onMenuPress={abrirMenu} />;
+
+    // ── Inventario: Impresoras ──
+    if (screen === 'inventario_impresoras') return <ImpressorasScreen onMenuPress={abrirMenu} />;
 
     // ── Entrega de Equipos ──
     if (screen === 'entrega_equipo') {
