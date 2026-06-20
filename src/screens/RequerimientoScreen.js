@@ -128,7 +128,7 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
       const { data: userData } = await supabase.auth.getUser();
       const uid = userData?.user?.id ?? null;
       const tiposStr = form.items.map(i => i.tipo).join(', ');
-      const { data, error: err } = await supabase.from('requerimientos').insert({
+      const { error: err } = await supabase.from('requerimientos').insert({
         tecnico_id:         uid,
         fecha:              form.fecha,
         tipo:               tiposStr,
@@ -138,9 +138,9 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
         unidad_negocio:     form.unidad_negocio.trim()     || null,
         nombre_autoriza:    form.nombre_autoriza.trim()    || null,
         estado:             'pendiente',
-      }).select().single();
+      });
       if (err) throw err;
-      onGuardado(data);
+      onGuardado();
     } catch (e) { setError(e.message); }
     finally { setGuardando(false); }
   }
@@ -581,10 +581,8 @@ export default function RequerimientoScreen({ onMenuPress }) {
   const pendientes  = lista.filter(r => r.estado === 'pendiente').length;
   const completados = lista.filter(r => r.estado === 'completado').length;
 
-  function onGuardadoNuevo(registro) {
+  function onGuardadoNuevo() {
     setModalNuevo(false);
-    setReqPendiente(registro);
-    setModalActivos(true);
     cargar();
   }
 
@@ -594,9 +592,16 @@ export default function RequerimientoScreen({ onMenuPress }) {
     cargar();
   }
 
-  function abrirVer(item) {
-    setSeleccion(item);
-    setModalVer(true);
+  function abrirTarjeta(item) {
+    if (item.estado === 'pendiente') {
+      // Pendiente → abrir modal para completar activos y número de requerimiento
+      setReqPendiente(item);
+      setModalActivos(true);
+    } else {
+      // Completado → solo ver detalle
+      setSeleccion(item);
+      setModalVer(true);
+    }
   }
 
   return (
@@ -662,7 +667,7 @@ export default function RequerimientoScreen({ onMenuPress }) {
         <FlatList
           data={filtrados}
           keyExtractor={item => item.id}
-          renderItem={({ item }) => <TarjetaReq item={item} onPress={abrirVer} />}
+          renderItem={({ item }) => <TarjetaReq item={item} onPress={abrirTarjeta} />}
           contentContainerStyle={{ padding: 14, paddingBottom: 100 }}
           showsVerticalScrollIndicator={false}
         />
