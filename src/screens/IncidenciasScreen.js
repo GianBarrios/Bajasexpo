@@ -1237,7 +1237,7 @@ function TarjetaEquipo({ item, onEditar }) {
 }
 
 /* ── Modal: nueva incidencia Aire Acondicionado ─────────────────────────────── */
-const VACIO_AC = { fecha: '', codigo_activo: '', ubicacion: '', area: '', capacidad: '', comentarios: '' };
+const VACIO_AC = { fecha: '', numero_ticket: '', codigo_activo: '', ubicacion: '', area: '', capacidad: '', comentarios: '' };
 
 function ModalAC({ visible, onClose, onGuardado }) {
   const [form,       setForm]       = useState(VACIO_AC);
@@ -1292,14 +1292,15 @@ function ModalAC({ visible, onClose, onGuardado }) {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       const { error } = await supabase.from('incidencias_ac').insert({
-        tecnico_id:    user?.id ?? null,
-        fecha:         form.fecha,
-        codigo_activo: form.codigo_activo.trim(),
-        ubicacion:     form.ubicacion  || null,
-        area:          form.area       || null,
-        capacidad:     form.capacidad  || null,
-        comentarios:   form.comentarios.trim() || null,
-        estado:        'abierto',
+        tecnico_id:     user?.id ?? null,
+        fecha:          form.fecha,
+        numero_ticket:  form.numero_ticket.trim() || null,
+        codigo_activo:  form.codigo_activo.trim(),
+        ubicacion:      form.ubicacion  || null,
+        area:           form.area       || null,
+        capacidad:      form.capacidad  || null,
+        comentarios:    form.comentarios.trim() || null,
+        estado:         'abierto',
       });
       if (error) throw error;
       onGuardado();
@@ -1328,6 +1329,18 @@ function ModalAC({ visible, onClose, onGuardado }) {
             showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 12 }}>
 
             <CampoFecha value={form.fecha} onChange={set('fecha')} />
+
+            <View style={sf.campo}>
+              <Text style={sf.campoLabel}>🎫 N° de Ticket <Text style={sf.campoOpcional}>(opcional)</Text></Text>
+              <TextInput
+                style={sf.input}
+                value={form.numero_ticket}
+                onChangeText={set('numero_ticket')}
+                placeholder="Ej: TKT-001"
+                placeholderTextColor="#94A3B8"
+                autoCapitalize="characters"
+              />
+            </View>
 
             <View style={sf.campo}>
               <Text style={sf.campoLabel}>🏷 Código de Activo</Text>
@@ -1483,6 +1496,12 @@ function ModalVerAC({ visible, onClose, registro, onGuardado }) {
             showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
 
             <View style={sr.infoBox}>
+              {registro.numero_ticket ? (
+                <View style={sr.infoFila}>
+                  <Text style={sr.infoLabel}>🎫 Ticket</Text>
+                  <Text style={sr.infoVal}>{registro.numero_ticket}</Text>
+                </View>
+              ) : null}
               <View style={sr.infoFila}>
                 <Text style={sr.infoLabel}>🏷 Activo</Text>
                 <Text style={sr.infoVal}>{registro.codigo_activo}</Text>
@@ -2147,7 +2166,8 @@ const sf = StyleSheet.create({
   body: { paddingHorizontal: 18, paddingTop: 16 },
 
   campo:      { marginBottom: 14 },
-  campoLabel: { fontSize: 12, fontWeight: '700', color: '#475569', marginBottom: 6 },
+  campoLabel:    { fontSize: 12, fontWeight: '700', color: '#475569', marginBottom: 6 },
+  campoOpcional: { fontSize: 11, fontWeight: '500', color: '#94A3B8' },
   input: {
     borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 12,
     paddingHorizontal: 14, paddingVertical: 11,
