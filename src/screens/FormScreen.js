@@ -53,7 +53,9 @@ export default function FormScreen({ onVolver, onMenuPress, registroEditar }) {
       ? { foto1: registroEditar.fotos.foto1 || null, foto2: registroEditar.fotos.foto2 || null }
       : { foto1: null, foto2: null }
   );
-  const [firma, setFirma] = useState(null);
+  const [firma, setFirma] = useState(
+    registroEditar?.bajas?.firma || null
+  );
   const [generando, setGenerando] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [archivos, setArchivos] = useState({ pdf: null });
