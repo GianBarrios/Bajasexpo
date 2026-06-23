@@ -158,7 +158,7 @@ const P1 = {
   // firmaImagen: cx/lineY son el CENTRO de la zona (centro horizontal + Y de la línea).
   // El código calcula x = cx - w/2, y = lineY - h/2 para centrar siempre en la línea.
   firmaResponsableNombre: { x: 246, y: 235 },
-  firmaImagen:            { cx: 472, lineY: 237, w: 155, h: 55 },
+  firmaImagen:            { cx: 195, lineY: 237, w: 120, h: 50 },
 };
 
 // ─── Coordenadas — Página 2: BAJAS ───────────────────────────────────────────
