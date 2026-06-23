@@ -21,6 +21,7 @@ const SECCIONES = [
       { key:'inventario_computo',    label:'Cómputo',            emoji:'💻'  },
       { key:'inventario_antenas',    label:'Antenas',            emoji:'📡'  },
       { key:'inventario_impresoras', label:'Impresoras',         emoji:'🖨️'  },
+      { key:'inventario_ups',        label:'UPS',                emoji:'🔋'  },
     ],
   },
   {

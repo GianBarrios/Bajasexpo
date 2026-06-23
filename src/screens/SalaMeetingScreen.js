@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { generarSalaMeetingPDF } from '../services/PdfSalaMeetingService';
 import { supabase } from '../services/SupabaseService';
 
@@ -40,6 +41,42 @@ const TABS = [
   { key: 'check', label: '✅ Check' },
   { key: 'fotos', label: '📷 Fotos' },
 ];
+
+function CampoFecha({ label, value, onChange }) {
+  const [show, setShow] = useState(false);
+  const parseDate = (str) => {
+    if (!str) return new Date();
+    const [y, m, d] = str.split('-').map(Number);
+    if (y && m && d) return new Date(y, m - 1, d);
+    return new Date();
+  };
+  const fmt = (date) =>
+    `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+  return (
+    <View style={s.campo}>
+      <Text style={s.campoLabel}>{label}</Text>
+      <TouchableOpacity
+        style={[s.campoInput, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
+        onPress={() => setShow(true)} activeOpacity={0.7}>
+        <Text style={{ fontSize: 14, color: value ? '#263238' : '#90A4AE' }}>
+          {value || 'Seleccionar fecha'}
+        </Text>
+        <Text style={{ fontSize: 16 }}>📅</Text>
+      </TouchableOpacity>
+      {show && (
+        <DateTimePicker
+          value={parseDate(value)}
+          mode="date"
+          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+          onChange={(_, date) => {
+            setShow(Platform.OS === 'ios');
+            if (date) onChange(fmt(date));
+          }}
+        />
+      )}
+    </View>
+  );
+}
 
 function Campo({ label, value, onChange, multiline = false, placeholder = '' }) {
   return (
@@ -271,7 +308,7 @@ export default function SalaMeetingScreen({ onMenuPress }) {
                 <Text style={s.secTitulo}>Datos Generales</Text>
                 <Campo label="Técnico Responsable *" value={tecnico} onChange={setTecnico} placeholder="NOMBRE DEL TÉCNICO" />
                 <Campo label="Finca y Nombre de la Sala" value={finca} onChange={setFinca} placeholder="EJ: FINCA CENTRAL - SALA JUNTAS" />
-                <Campo label="Fecha (AAAA-MM-DD)" value={fecha} onChange={setFecha} placeholder="2026-06-15" />
+                <CampoFecha label="Fecha" value={fecha} onChange={setFecha} />
                 <Campo label="Persona que Atendió la Visita" value={nombre} onChange={setNombre} placeholder="NOMBRE DE QUIEN ATENDIÓ" />
                 <Campo label="Observaciones" value={observaciones} onChange={setObservaciones} multiline placeholder="NOTAS ADICIONALES..." />
               </ScrollView>

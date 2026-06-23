@@ -5,6 +5,7 @@ import {
   KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { CampoForm, SeccionHeader } from '../components/FormField';
 import {
   guardarEquipo, buscarEquipos, actualizarEquipo, eliminarEquipo,
@@ -22,6 +23,44 @@ const VACIO = {
   almacenamiento: '', ram: '', arq: '', familia: '',
   generacionSKU: '', frec: '', otros: '',
 };
+
+// ─── Selector de fecha ───────────────────────────────────────────────────────
+
+function CampoFecha({ label, value, onChangeText }) {
+  const [show, setShow] = useState(false);
+  const parseDate = (str) => {
+    if (!str) return new Date();
+    const [y, m, d] = str.split('-').map(Number);
+    if (y && m && d) return new Date(y, m - 1, d);
+    return new Date();
+  };
+  const fmt = (date) =>
+    `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+  return (
+    <View style={{ marginBottom: 12 }}>
+      <Text style={{ fontSize: 12, color: '#64748b', marginBottom: 4, fontWeight: '500' }}>{label}</Text>
+      <TouchableOpacity
+        style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+        onPress={() => setShow(true)} activeOpacity={0.7}>
+        <Text style={{ fontSize: 14, color: value ? '#1e293b' : '#94a3b8' }}>
+          {value || 'Seleccionar fecha'}
+        </Text>
+        <Text style={{ fontSize: 16 }}>📅</Text>
+      </TouchableOpacity>
+      {show && (
+        <DateTimePicker
+          value={parseDate(value)}
+          mode="date"
+          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+          onChange={(_, date) => {
+            setShow(Platform.OS === 'ios');
+            if (date) onChangeText(fmt(date));
+          }}
+        />
+      )}
+    </View>
+  );
+}
 
 // ─── Tarjeta de equipo en la lista ───────────────────────────────────────────
 
@@ -131,7 +170,7 @@ function FormularioEquipo({ visible, inicial, nombreTecnico, onGuardar, onCerrar
           <SeccionHeader titulo="IDENTIFICACIÓN" icono="🏷️" />
           <CampoForm label="Activo *"            value={datos.activo}            onChangeText={set('activo')} />
           <CampoForm label="Localidad"           value={datos.localidad}         onChangeText={set('localidad')} />
-          <CampoForm label="Fecha"               value={datos.fecha}             onChangeText={set('fecha')}   placeholder="ej: 2025-05-20" />
+          <CampoFecha label="Fecha"              value={datos.fecha}             onChangeText={set('fecha')} />
           {/* Técnico se asigna automáticamente desde el perfil del usuario logueado */}
           <View style={{ marginBottom: 12 }}>
             <Text style={{ fontSize: 12, color: '#64748b', marginBottom: 4, fontWeight: '500' }}>Técnico</Text>
@@ -252,21 +291,11 @@ function ModalReporte({ visible, onCerrar }) {
           <SeccionHeader titulo="RANGO DE FECHAS" icono="📅" />
           <View style={styles.rowDoble}>
             <View style={styles.mitad}>
-              <CampoForm
-                label="Desde (YYYY-MM-DD)"
-                value={filtros.fechaDesde}
-                onChangeText={set('fechaDesde')}
-                placeholder="2025-01-01"
-              />
+              <CampoFecha label="Desde" value={filtros.fechaDesde} onChangeText={set('fechaDesde')} />
             </View>
             <View style={{ width: 10 }} />
             <View style={styles.mitad}>
-              <CampoForm
-                label="Hasta (YYYY-MM-DD)"
-                value={filtros.fechaHasta}
-                onChangeText={set('fechaHasta')}
-                placeholder="2025-12-31"
-              />
+              <CampoFecha label="Hasta" value={filtros.fechaHasta} onChangeText={set('fechaHasta')} />
             </View>
           </View>
 

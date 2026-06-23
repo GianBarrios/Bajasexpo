@@ -17,6 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { WebView } from 'react-native-webview';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { generarSalaPDF } from '../services/PdfSalaService';
 import { supabase } from '../services/SupabaseService';
 
@@ -107,6 +108,43 @@ const HTML_FIRMA = `<!DOCTYPE html><html><head>
   document.addEventListener('message',handleMsg);
   window.addEventListener('message',handleMsg);
 </script></body></html>`;
+
+/* ─── Selector de fecha ─────────────────────────────────────────────────────── */
+function CampoFecha({ label, value, onChange }) {
+  const [show, setShow] = useState(false);
+  const parseDate = (str) => {
+    if (!str) return new Date();
+    const [y, m, d] = str.split('-').map(Number);
+    if (y && m && d) return new Date(y, m - 1, d);
+    return new Date();
+  };
+  const fmt = (date) =>
+    `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+  return (
+    <View style={s.campo}>
+      <Text style={s.campoLabel}>{label}</Text>
+      <TouchableOpacity
+        style={[s.campoInput, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
+        onPress={() => setShow(true)} activeOpacity={0.7}>
+        <Text style={{ fontSize: 14, color: value ? '#263238' : '#B0BEC5' }}>
+          {value || 'Seleccionar fecha'}
+        </Text>
+        <Text style={{ fontSize: 16 }}>📅</Text>
+      </TouchableOpacity>
+      {show && (
+        <DateTimePicker
+          value={parseDate(value)}
+          mode="date"
+          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+          onChange={(_, date) => {
+            setShow(Platform.OS === 'ios');
+            if (date) onChange(fmt(date));
+          }}
+        />
+      )}
+    </View>
+  );
+}
 
 /* ─── Componente de campo de texto ─────────────────────────────────────────── */
 function Campo({ label, value, onChange, multiline = false, placeholder = '' }) {
@@ -416,7 +454,7 @@ export default function SalaReunionesScreen({ onMenuPress }) {
                 <Text style={s.secTitulo}>Datos Generales</Text>
                 <Campo label="Técnico Responsable *" value={tecnico} onChange={setTecnico} placeholder="Nombre del técnico" />
                 <Campo label="Finca / Ubicación"     value={finca}   onChange={setFinca}   placeholder="Nombre de la finca o sucursal" />
-                <Campo label="Fecha (AAAA-MM-DD)"    value={fecha}   onChange={setFecha}   placeholder="2026-06-15" />
+                <CampoFecha label="Fecha" value={fecha} onChange={setFecha} />
                 <Campo label="Observaciones" value={observaciones} onChange={setObservaciones} multiline placeholder="Notas adicionales..." />
               </ScrollView>
             </KeyboardAvoidingView>

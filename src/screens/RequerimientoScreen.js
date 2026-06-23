@@ -6,9 +6,10 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, FlatList,
-  StyleSheet, Modal, ScrollView, ActivityIndicator,
+  StyleSheet, Modal, ScrollView, ActivityIndicator, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { supabase } from '../services/SupabaseService';
 import KeyboardAwareSheet from '../components/KeyboardAwareSheet';
 
@@ -168,15 +169,7 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
             {/* ── SECCIÓN 1: Fecha + Equipos ── */}
             <Seccion label="SOLICITUD" />
 
-            <CampoLabel label="📅 Fecha de solicitud" />
-            <TextInput
-              value={form.fecha}
-              onChangeText={set('fecha')}
-              placeholder="AAAA-MM-DD"
-              placeholderTextColor="#94A3B8"
-              style={s.input}
-              keyboardType="numeric"
-            />
+            <CampoFecha label="📅 Fecha de solicitud" value={form.fecha} onChange={set('fecha')} />
 
             <CampoLabel label="📦 Equipos solicitados" />
 
@@ -548,6 +541,41 @@ function Seccion({ label }) {
 }
 function CampoLabel({ label }) {
   return <Text style={s.label}>{label}</Text>;
+}
+function CampoFecha({ label, value, onChange }) {
+  const [show, setShow] = useState(false);
+  const parseDate = (str) => {
+    if (!str) return new Date();
+    const [y, m, d] = str.split('-').map(Number);
+    if (y && m && d) return new Date(y, m - 1, d);
+    return new Date();
+  };
+  const fmt = (date) =>
+    `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+  return (
+    <>
+      <CampoLabel label={label} />
+      <TouchableOpacity
+        style={[s.input, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
+        onPress={() => setShow(true)} activeOpacity={0.7}>
+        <Text style={{ fontSize: 14, color: value ? '#1E293B' : '#94A3B8' }}>
+          {value || 'Seleccionar fecha'}
+        </Text>
+        <Text style={{ fontSize: 16 }}>📅</Text>
+      </TouchableOpacity>
+      {show && (
+        <DateTimePicker
+          value={parseDate(value)}
+          mode="date"
+          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+          onChange={(_, date) => {
+            setShow(Platform.OS === 'ios');
+            if (date) onChange(fmt(date));
+          }}
+        />
+      )}
+    </>
+  );
 }
 function InfoFila({ label, valor }) {
   if (!valor) return null;

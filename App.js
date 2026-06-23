@@ -17,6 +17,7 @@ import IncidenciasScreen from './src/screens/IncidenciasScreen';
 import MantenimientosScreen from './src/screens/MantenimientosScreen';
 import RequerimientoScreen  from './src/screens/RequerimientoScreen';
 import ImpressorasScreen    from './src/screens/ImpressorasScreen';
+import UpsScreen            from './src/screens/UpsScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import CambiarPasswordScreen from './src/screens/CambiarPasswordScreen';
 import { supabase, obtenerPerfil, cierreSesionFueIntencional } from './src/services/SupabaseService';
@@ -66,6 +67,14 @@ export default function App() {
   const timerPrincipal = useRef(null);
   const timerAviso     = useRef(null);
   const timerCuenta    = useRef(null);
+
+  // Refs para que el BackHandler siempre lea el estado actual sin re-registrarse
+  const drawerOpenRef = useRef(false);
+  const showFormRef   = useRef(false);
+  const screenRef     = useRef('home');
+  useEffect(() => { drawerOpenRef.current = drawerOpen; }, [drawerOpen]);
+  useEffect(() => { showFormRef.current   = showForm;   }, [showForm]);
+  useEffect(() => { screenRef.current     = screen;     }, [screen]);
 
   const cerrarPorInactividad = useCallback(async () => {
     clearTimeout(timerPrincipal.current);
@@ -177,32 +186,30 @@ export default function App() {
   }, []);
 
   // ── Botón físico Atrás (Android) ──
+  // Se registra una sola vez; lee el estado actual por refs para evitar gaps
+  // entre re-registros que dejaban el drawer congelado al presionar 2 veces rápido.
   useEffect(() => {
     const onBackPress = () => {
-      // 1. Si el drawer está abierto → cerrarlo
-      if (drawerOpen) {
+      if (drawerOpenRef.current) {
         setDrawerOpen(false);
         return true;
       }
-      // 2. Si hay un formulario visible → volver al listado
-      if (showForm) {
+      if (showFormRef.current) {
         setShowForm(false);
         setRegistroEditar(null);
         setEntregaEditar(null);
         return true;
       }
-      // 3. Si no estamos en home → volver al home
-      if (screen !== 'home') {
+      if (screenRef.current !== 'home') {
         setScreen('home');
         return true;
       }
-      // 4. Ya en home → salir de la app (comportamiento por defecto)
       return false;
     };
 
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [drawerOpen, showForm, screen]);
+  }, []); // sin dependencias — se registra una sola vez
 
   const abrirMenu  = () => setDrawerOpen(true);
   const cerrarMenu = () => setDrawerOpen(false);
@@ -315,6 +322,7 @@ export default function App() {
 
     // ── Inventario: Impresoras ──
     if (screen === 'inventario_impresoras') return <ImpressorasScreen onMenuPress={abrirMenu} />;
+    if (screen === 'inventario_ups')        return <UpsScreen         onMenuPress={abrirMenu} />;
 
     // ── Entrega de Equipos ──
     if (screen === 'entrega_equipo') {

@@ -6,9 +6,10 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, FlatList,
-  StyleSheet, Modal, ScrollView, ActivityIndicator,
+  StyleSheet, Modal, ScrollView, ActivityIndicator, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { supabase } from '../services/SupabaseService';
 import KeyboardAwareSheet from '../components/KeyboardAwareSheet';
 
@@ -16,8 +17,14 @@ import KeyboardAwareSheet from '../components/KeyboardAwareSheet';
 const TIPOS_MANT = [
   { key: 'Computadoras', emoji: '💻', color: '#1D4ED8', bg: '#EFF6FF', borde: '#BFDBFE', desc: 'Laptops, desktops, monitores y periféricos' },
   { key: 'Aires',        emoji: '❄️',  color: '#0891B2', bg: '#ECFEFF', borde: '#A5F3FC', desc: 'Aire acondicionado y sistemas de climatización' },
-  { key: 'Ricoh',        emoji: '🖨️',  color: '#7C3AED', bg: '#F5F3FF', borde: '#DDD6FE', desc: 'Impresoras y equipos multifunción Ricoh' },
-  { key: 'Canella',      emoji: '🔧',  color: '#EA580C', bg: '#FFF7ED', borde: '#FED7AA', desc: 'Mantenimiento de Canella y sistemas eléctricos' },
+  { key: 'UPS',          emoji: '🔋', color: '#059669', bg: '#ECFDF5', borde: '#A7F3D0', desc: 'Sistemas de alimentación ininterrumpida' },
+  { key: 'Impresoras',   emoji: '🖨️', color: '#7C3AED', bg: '#F5F3FF', borde: '#DDD6FE', desc: 'Ricoh · Canella · Xerox', tieneSubtipos: true },
+];
+
+const SUB_IMPRESORAS = [
+  { key: 'Ricoh',  emoji: '🖨️', color: '#7C3AED', bg: '#F5F3FF', borde: '#DDD6FE', desc: 'Impresoras y equipos multifunción Ricoh' },
+  { key: 'Canella', emoji: '🖨️', color: '#EA580C', bg: '#FFF7ED', borde: '#FED7AA', desc: 'Impresoras y equipos Canella' },
+  { key: 'Xerox',   emoji: '🖨️', color: '#0369A1', bg: '#E0F2FE', borde: '#BAE6FD', desc: 'Impresoras y equipos Xerox' },
 ];
 
 const ESTADOS_MANT = ['Pendiente', 'En proceso', 'Completado'];
@@ -29,7 +36,9 @@ const COLOR_ESTADO = {
 };
 
 function tipoInfo(key) {
-  return TIPOS_MANT.find(t => t.key === key) || TIPOS_MANT[0];
+  return TIPOS_MANT.find(t => t.key === key)
+    || SUB_IMPRESORAS.find(t => t.key === key)
+    || TIPOS_MANT[0];
 }
 
 /* ── Helpers ─────────────────────────────────────────────────────────────────── */
@@ -47,6 +56,17 @@ function fmtFecha(str) {
 
 /* ── Modal: selector de tipo ─────────────────────────────────────────────────── */
 function ModalSelectorTipo({ visible, onClose, onSeleccionar }) {
+  const [enImpresoras, setEnImpresoras] = useState(false);
+
+  useEffect(() => { if (!visible) setEnImpresoras(false); }, [visible]);
+
+  const lista = enImpresoras ? SUB_IMPRESORAS : TIPOS_MANT;
+
+  function presionar(t) {
+    if (t.tieneSubtipos) { setEnImpresoras(true); return; }
+    onSeleccionar(t.key);
+  }
+
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAwareSheet onClose={onClose}>
@@ -55,9 +75,18 @@ function ModalSelectorTipo({ visible, onClose, onSeleccionar }) {
           <View style={st.sheetHeader}>
             <View style={st.dragArea}><View style={st.dragPill} /></View>
             <View style={st.titleRow}>
+              {enImpresoras && (
+                <TouchableOpacity onPress={() => setEnImpresoras(false)} style={[st.closeBtn, { marginRight: 10 }]}>
+                  <Text style={st.closeTxt}>‹</Text>
+                </TouchableOpacity>
+              )}
               <View style={{ flex: 1 }}>
-                <Text style={st.sheetTitulo}>Nuevo Mantenimiento</Text>
-                <Text style={st.sheetSub}>Selecciona el tipo de mantenimiento</Text>
+                <Text style={st.sheetTitulo}>
+                  {enImpresoras ? 'Impresoras' : 'Nuevo Mantenimiento'}
+                </Text>
+                <Text style={st.sheetSub}>
+                  {enImpresoras ? 'Selecciona la marca' : 'Selecciona el tipo de mantenimiento'}
+                </Text>
               </View>
               <TouchableOpacity onPress={onClose} style={st.closeBtn}>
                 <Text style={st.closeTxt}>✕</Text>
@@ -67,11 +96,11 @@ function ModalSelectorTipo({ visible, onClose, onSeleccionar }) {
 
           {/* Opciones */}
           <View style={{ padding: 16, gap: 10, paddingBottom: 24 }}>
-            {TIPOS_MANT.map(t => (
+            {lista.map(t => (
               <TouchableOpacity
                 key={t.key}
                 style={[st.tipoCard, { backgroundColor: t.bg, borderColor: t.borde }]}
-                onPress={() => onSeleccionar(t.key)}
+                onPress={() => presionar(t)}
                 activeOpacity={0.8}>
                 <View style={[st.tipoIcoWrap, { backgroundColor: t.borde }]}>
                   <Text style={st.tipoEmoji}>{t.emoji}</Text>
@@ -80,7 +109,7 @@ function ModalSelectorTipo({ visible, onClose, onSeleccionar }) {
                   <Text style={[st.tipoLabel, { color: t.color }]}>{t.key}</Text>
                   <Text style={st.tipoDesc}>{t.desc}</Text>
                 </View>
-                <Text style={st.tipoArrow}>›</Text>
+                <Text style={st.tipoArrow}>{t.tieneSubtipos ? '›' : '›'}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -92,46 +121,171 @@ function ModalSelectorTipo({ visible, onClose, onSeleccionar }) {
 
 /* ── Modal: formulario de mantenimiento ──────────────────────────────────────── */
 const VACIO_FORM = {
-  fecha: '', equipo: '', tecnico_asignado: '',
+  fecha: '', equipos: [], ups_sel: {}, tecnico_asignado: '',
   descripcion: '', estado: 'Pendiente', observaciones: '',
 };
 
+/* ups_sel = { [ups_id]: "observacion del UPS" | "" } */
+function MultiSelectorUps({ upsSel, listaUps, onToggle, onObs, color }) {
+  return (
+    <View style={fs.multiSelectWrap}>
+      {listaUps.length === 0 ? (
+        <Text style={fs.dropEmpty}>No hay UPS registrados en inventario</Text>
+      ) : listaUps.map(u => {
+        const sel = u.id in upsSel;
+        return (
+          <View key={u.id} style={[fs.multiUpsItem, sel && fs.multiSelectItemActive]}>
+            <TouchableOpacity style={fs.multiUpsRow} onPress={() => onToggle(u.id)} activeOpacity={0.7}>
+              <View style={[fs.multiCheckbox, sel && { backgroundColor: color, borderColor: color }]}>
+                {sel && <Text style={fs.multiCheckmark}>✓</Text>}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[fs.dropTxt, sel && { color }]}>🔋 {u.nombre}</Text>
+                {u.serie ? <Text style={fs.dropSub}>Serie: {u.serie}</Text> : null}
+              </View>
+            </TouchableOpacity>
+            {sel && (
+              <TextInput
+                value={upsSel[u.id]}
+                onChangeText={v => onObs(u.id, v)}
+                placeholder="Observación de este UPS (opcional)..."
+                placeholderTextColor="#94A3B8"
+                style={fs.upsObsInput}
+                multiline
+                textAlignVertical="top"
+              />
+            )}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function MultiEquipos({ equipos, onAdd, onRemove, color }) {
+  const [texto, setTexto] = useState('');
+  function agregar() {
+    const val = texto.trim().toUpperCase();
+    if (!val) return;
+    onAdd(val);
+    setTexto('');
+  }
+  return (
+    <View>
+      {equipos.length > 0 && (
+        <View style={fs.multiChipRow}>
+          {equipos.map((e, i) => (
+            <View key={i} style={[fs.multiChip, { borderColor: color }]}>
+              <Text style={[fs.multiChipTxt, { color }]}>{e}</Text>
+              <TouchableOpacity onPress={() => onRemove(i)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+                <Text style={[fs.multiChipX, { color }]}>×</Text>
+              </TouchableOpacity>
+            </View>
+          ))}
+        </View>
+      )}
+      <View style={fs.multiInputRow}>
+        <TextInput value={texto} onChangeText={setTexto}
+          placeholder="Agregar equipo..." placeholderTextColor="#94A3B8"
+          style={[fs.input, { flex: 1, marginBottom: 0 }]}
+          autoCapitalize="characters" returnKeyType="done"
+          onSubmitEditing={agregar} />
+        <TouchableOpacity style={[fs.multiAddBtn, { backgroundColor: color }]} onPress={agregar} activeOpacity={0.8}>
+          <Text style={fs.multiAddTxt}>+</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
 function ModalForm({ visible, onClose, tipoKey, registro, onGuardado }) {
-  const [form,     setForm]   = useState({ ...VACIO_FORM });
-  const [guardando, setG]     = useState(false);
-  const [error,    setError]  = useState('');
+  const [form,     setForm]    = useState({ ...VACIO_FORM });
+  const [guardando, setG]      = useState(false);
+  const [error,    setError]   = useState('');
+  const [listaUps, setListaUps] = useState([]);
 
   const esNuevo = !registro?.id;
   const tipo    = tipoInfo(tipoKey || registro?.tipo || 'Computadoras');
+  const esUps   = tipo.key === 'UPS';
 
   useEffect(() => {
     if (!visible) return;
-    if (registro) setForm({ ...VACIO_FORM, ...registro });
-    else          setForm({ ...VACIO_FORM, fecha: fechaHoy() });
+    if (registro) {
+      setForm({
+        ...VACIO_FORM, ...registro,
+        ups_sel: registro.ups_id ? { [registro.ups_id]: registro.observaciones || '' } : {},
+        equipos: registro.equipos || [],
+      });
+    } else {
+      setForm({ ...VACIO_FORM, fecha: fechaHoy() });
+    }
     setError('');
   }, [visible, registro]);
 
+  useEffect(() => {
+    if (!visible || !esUps) return;
+    supabase.from('ups').select('id, nombre, serie').order('nombre').then(({ data }) => {
+      setListaUps(data || []);
+    });
+  }, [visible, esUps]);
+
   const set = campo => val => setForm(f => ({ ...f, [campo]: val }));
 
+  function toggleUps(id) {
+    setForm(f => {
+      const sel = { ...f.ups_sel };
+      if (id in sel) delete sel[id];
+      else sel[id] = '';
+      return { ...f, ups_sel: sel };
+    });
+  }
+
+  function setUpsObs(id, obs) {
+    setForm(f => ({ ...f, ups_sel: { ...f.ups_sel, [id]: obs } }));
+  }
+
   async function guardar() {
-    if (!form.descripcion.trim()) { setError('La descripción es obligatoria.'); return; }
+    const upsEntries = Object.entries(form.ups_sel);
+    if (esUps && upsEntries.length === 0) { setError('Selecciona al menos un UPS.'); return; }
+    if (!esUps && !form.descripcion.trim()) { setError('La descripción es obligatoria.'); return; }
     setG(true); setError('');
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const fila = {
-        tecnico_id:       session?.user?.id ?? null,
-        fecha:            form.fecha            || null,
-        tipo:             tipo.key,
-        equipo:           form.equipo.trim()           || null,
-        descripcion:      form.descripcion.trim(),
-        tecnico_asignado: form.tecnico_asignado.trim() || null,
-        estado:           form.estado,
-        observaciones:    form.observaciones.trim()    || null,
-      };
-      const { error: err } = esNuevo
-        ? await supabase.from('mantenimientos').insert(fila)
-        : await supabase.from('mantenimientos').update(fila).eq('id', registro.id);
-      if (err) throw err;
+      if (esUps) {
+        /* Un registro por UPS seleccionado */
+        for (const [upsId, obs] of upsEntries) {
+          const ups = listaUps.find(u => u.id === upsId);
+          const fila = {
+            tecnico_id:       session?.user?.id ?? null,
+            fecha:            form.fecha            || null,
+            tipo:             'UPS',
+            ups_id:           upsId,
+            equipo:           ups?.nombre           || null,
+            descripcion:      null,
+            tecnico_asignado: form.tecnico_asignado.trim() || null,
+            estado:           form.estado,
+            observaciones:    obs.trim()            || null,
+          };
+          const { error: err } = await supabase.from('mantenimientos').insert(fila);
+          if (err) throw err;
+        }
+      } else {
+        const fila = {
+          tecnico_id:       session?.user?.id ?? null,
+          fecha:            form.fecha                            || null,
+          tipo:             tipo.key,
+          equipos:          form.equipos,
+          equipo:           form.equipos.join(' · ')             || null,
+          descripcion:      form.descripcion.trim()              || null,
+          tecnico_asignado: form.tecnico_asignado.trim()         || null,
+          estado:           form.estado,
+          observaciones:    form.observaciones.trim()            || null,
+        };
+        const { error: err } = esNuevo
+          ? await supabase.from('mantenimientos').insert(fila)
+          : await supabase.from('mantenimientos').update(fila).eq('id', registro.id);
+        if (err) throw err;
+      }
       onGuardado();
     } catch (e) { setError(e.message); }
     finally { setG(false); }
@@ -163,29 +317,46 @@ function ModalForm({ visible, onClose, tipoKey, registro, onGuardado }) {
             {/* INFORMACIÓN GENERAL */}
             <Seccion label="INFORMACIÓN GENERAL" />
 
-            <CampoLabel label="📅 Fecha" />
-            <TextInput value={form.fecha} onChangeText={set('fecha')}
-              placeholder="AAAA-MM-DD" placeholderTextColor="#94A3B8"
-              style={fs.input} keyboardType="numeric" />
+            <CampoFecha label="📅 Fecha" value={form.fecha} onChange={set('fecha')} />
 
-            <CampoLabel label="🔧 Equipo / Identificación" />
-            <TextInput value={form.equipo} onChangeText={set('equipo')}
-              placeholder="Ej: AC Sala Servidores, Laptop ACT-001..."
-              placeholderTextColor="#94A3B8" style={fs.input} />
+            {esUps ? (
+              <>
+                <CampoLabel label={`🔋 UPS${Object.keys(form.ups_sel).length > 0 ? ` (${Object.keys(form.ups_sel).length} seleccionados)` : ' *'}`} />
+                <MultiSelectorUps
+                  upsSel={form.ups_sel} listaUps={listaUps}
+                  onToggle={toggleUps} onObs={setUpsObs} color={tipo.color}
+                />
+              </>
+            ) : (
+              <>
+                <CampoLabel label="🔧 Equipos" />
+                <MultiEquipos
+                  equipos={form.equipos}
+                  onAdd={e => setForm(f => ({ ...f, equipos: [...f.equipos, e] }))}
+                  onRemove={i => setForm(f => ({ ...f, equipos: f.equipos.filter((_, j) => j !== i) }))}
+                  color={tipo.color}
+                />
 
-            <CampoLabel label="👤 Técnico responsable" />
-            <TextInput value={form.tecnico_asignado} onChangeText={set('tecnico_asignado')}
-              placeholder="Nombre del técnico" placeholderTextColor="#94A3B8" style={fs.input} />
+                <CampoLabel label="👤 Técnico responsable" />
+                <TextInput value={form.tecnico_asignado} onChangeText={set('tecnico_asignado')}
+                  placeholder="Nombre del técnico" placeholderTextColor="#94A3B8"
+                  style={fs.input} autoCapitalize="characters" />
+              </>
+            )}
 
             {/* DETALLE */}
             <Seccion label="DETALLE" />
 
-            <CampoLabel label="📝 Descripción del trabajo *" />
-            <TextInput value={form.descripcion} onChangeText={set('descripcion')}
-              placeholder="Describe el trabajo realizado o a realizar..."
-              placeholderTextColor="#94A3B8"
-              style={[fs.input, fs.textarea]}
-              multiline numberOfLines={3} textAlignVertical="top" />
+            {!esUps && (
+              <>
+                <CampoLabel label="📝 Descripción del trabajo *" />
+                <TextInput value={form.descripcion} onChangeText={set('descripcion')}
+                  placeholder="Describe el trabajo realizado o a realizar..."
+                  placeholderTextColor="#94A3B8"
+                  style={[fs.input, fs.textarea]}
+                  multiline numberOfLines={3} textAlignVertical="top" />
+              </>
+            )}
 
             <CampoLabel label="📊 Estado" />
             <View style={fs.chipRow}>
@@ -201,12 +372,16 @@ function ModalForm({ visible, onClose, tipoKey, registro, onGuardado }) {
               })}
             </View>
 
-            <CampoLabel label="📎 Observaciones" />
-            <TextInput value={form.observaciones} onChangeText={set('observaciones')}
-              placeholder="Repuestos, notas adicionales..."
-              placeholderTextColor="#94A3B8"
-              style={[fs.input, fs.textarea]}
-              multiline numberOfLines={2} textAlignVertical="top" />
+            {!esUps && (
+              <>
+                <CampoLabel label="📎 Observaciones" />
+                <TextInput value={form.observaciones} onChangeText={set('observaciones')}
+                  placeholder="Repuestos, notas adicionales..."
+                  placeholderTextColor="#94A3B8"
+                  style={[fs.input, fs.textarea]}
+                  multiline numberOfLines={3} textAlignVertical="top" />
+              </>
+            )}
 
           </ScrollView>
 
@@ -275,6 +450,42 @@ function Seccion({ label }) {
 }
 function CampoLabel({ label }) {
   return <Text style={fs.campoLabel}>{label}</Text>;
+}
+
+function CampoFecha({ label, value, onChange }) {
+  const [show, setShow] = useState(false);
+  const parseDate = (str) => {
+    if (!str) return new Date();
+    const [y, m, d] = str.split('-').map(Number);
+    if (y && m && d) return new Date(y, m - 1, d);
+    return new Date();
+  };
+  const fmt = (date) =>
+    `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+  return (
+    <>
+      <CampoLabel label={label} />
+      <TouchableOpacity
+        style={[fs.input, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
+        onPress={() => setShow(true)} activeOpacity={0.7}>
+        <Text style={{ fontSize: 14, color: value ? '#1E293B' : '#94A3B8' }}>
+          {value || 'Seleccionar fecha'}
+        </Text>
+        <Text style={{ fontSize: 16 }}>📅</Text>
+      </TouchableOpacity>
+      {show && (
+        <DateTimePicker
+          value={parseDate(value)}
+          mode="date"
+          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+          onChange={(_, date) => {
+            setShow(Platform.OS === 'ios');
+            if (date) onChange(fmt(date));
+          }}
+        />
+      )}
+    </>
+  );
 }
 
 /* ── PANTALLA PRINCIPAL ──────────────────────────────────────────────────────── */
@@ -509,4 +720,25 @@ const fs = StyleSheet.create({
   seccion:     { flexDirection: 'row', alignItems: 'center', marginTop: 20, marginBottom: 4 },
   seccionLinea:{ flex: 1, height: 1, backgroundColor: '#E2E8F0' },
   seccionLabel:{ fontSize: 10, fontWeight: '800', color: '#94A3B8', marginHorizontal: 10, letterSpacing: 1 },
+  dropdown:    { backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 12, marginTop: 4, overflow: 'hidden' },
+  dropItem:    { paddingHorizontal: 14, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
+  dropTxt:     { fontSize: 14, color: '#1E293B', fontWeight: '600' },
+  dropSub:     { fontSize: 11, color: '#94A3B8', marginTop: 2 },
+  dropEmpty:   { padding: 14, fontSize: 13, color: '#94A3B8', textAlign: 'center' },
+  multiSelectWrap:       { borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 12, overflow: 'hidden' },
+  multiSelectItem:       { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: '#F1F5F9', gap: 12 },
+  multiSelectItemActive: { backgroundColor: '#ECFDF5' },
+  multiUpsItem:          { paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
+  multiUpsRow:           { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  upsObsInput:           { marginTop: 8, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 13, color: '#1E293B', minHeight: 56 },
+  multiCheckbox:         { width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: '#CBD5E1', alignItems: 'center', justifyContent: 'center' },
+  multiCheckboxActive:   { backgroundColor: '#059669', borderColor: '#059669' },
+  multiCheckmark:        { color: '#fff', fontSize: 13, fontWeight: '800' },
+  multiChipRow:          { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 },
+  multiChip:             { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20, borderWidth: 1.5, backgroundColor: '#F8FAFC', gap: 4 },
+  multiChipTxt:          { fontSize: 13, fontWeight: '600' },
+  multiChipX:            { fontSize: 17, fontWeight: '700', lineHeight: 20 },
+  multiInputRow:         { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  multiAddBtn:           { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  multiAddTxt:           { color: '#fff', fontSize: 24, fontWeight: '700', lineHeight: 30 },
 });
