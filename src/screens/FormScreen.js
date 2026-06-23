@@ -11,6 +11,7 @@ import FotosTab from './FotosTab';
 import FirmaTab from './FirmaTab';
 import { generarPDF, compartirPDF } from '../services/PdfService';
 import { guardarRegistro, actualizarRegistro } from '../services/StorageService';
+import { supabase } from '../services/SupabaseService';
 import { C, T, R, SH, SHARED } from '../theme';
 
 const diagnosticoInicial = {
@@ -122,6 +123,29 @@ export default function FormScreen({ onVolver, onMenuPress, registroEditar }) {
 
   const handleGuardar = async () => {
     if (!validar()) return;
+
+    // Validar activo duplicado (solo en registros nuevos)
+    if (!modoEdicion && diagnostico.codigoActivo?.trim()) {
+      try {
+        const { data: dup } = await supabase
+          .from('registros')
+          .select('id')
+          .filter('diagnostico->>codigoActivo', 'eq', diagnostico.codigoActivo.trim())
+          .maybeSingle();
+        if (dup) {
+          Alert.alert(
+            'Activo duplicado',
+            `Ya existe una baja registrada para el activo "${diagnostico.codigoActivo.trim()}".\n\nVerifica el número antes de continuar.`,
+            [{ text: 'Entendido' }]
+          );
+          setTabActiva(0);
+          return;
+        }
+      } catch {
+        // Si falla la consulta por red, se permite continuar
+      }
+    }
+
     setGenerando(true);
     try {
       // 1. Generar PDF
