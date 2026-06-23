@@ -19,6 +19,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { buscarEquipoPorActivo }                                 from '../services/InventarioService';
 import { guardarEntrega, actualizarEntrega }                      from '../services/EntregaService';
+import { supabase }                                              from '../services/SupabaseService';
 import { generarEntregaPDF, compartirPDFEntrega }                from '../services/PdfEntregaService';
 import { obtenerPerfil }                                         from '../services/SupabaseService';
 import { WebView }                                              from 'react-native-webview';
@@ -733,6 +734,29 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress, entrega
 
   const handleGuardar = async () => {
     if (!validar()) return;
+
+    // Validar entrega duplicada para el mismo activo (solo en registros nuevos)
+    if (!modoEdicion && datos.no_activo?.trim()) {
+      try {
+        const { data: dup } = await supabase
+          .from('entregas')
+          .select('id')
+          .eq('no_activo', datos.no_activo.trim())
+          .maybeSingle();
+        if (dup) {
+          Alert.alert(
+            'Activo duplicado',
+            `Ya existe una entrega registrada para el activo "${datos.no_activo.trim()}".\n\nVerifica el número antes de continuar.`,
+            [{ text: 'Entendido' }]
+          );
+          setTabActiva(0);
+          return;
+        }
+      } catch {
+        // Si falla la consulta por red, se permite continuar
+      }
+    }
+
     setGenerando(true);
     try {
       const datosFinales = { ...datos };
