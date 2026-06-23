@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import {
   View, Text, Image, TouchableOpacity,
-  StyleSheet, ScrollView, StatusBar, ActivityIndicator,
+  StyleSheet, ScrollView, StatusBar,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { supabase } from '../services/SupabaseService';
 
 // ── Definición de secciones y sus accesos directos ────────────────────────────
 
@@ -106,29 +105,10 @@ function TarjetaSeccion({ seccion, onNavigate }) {
 
 // ── Pantalla principal ────────────────────────────────────────────────────────
 
-function fmtFechaCorta(str) {
-  if (!str) return '—';
-  const [y, mo, d] = str.split('-').map(Number);
-  if (isNaN(y) || isNaN(mo) || isNaN(d)) return str;
-  return new Date(y, mo - 1, d).toLocaleDateString('es-CR', {
-    day: 'numeric', month: 'short',
-  });
-}
-
 export default function HomeScreen({ onMenuPress, onNavigate, perfil }) {
   const hora    = new Date().getHours();
   const saludo  = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
   const nombre  = perfil?.nombre?.split(' ')[0] || '';
-
-  const [acAbiertos, setAcAbiertos] = useState([]);
-  const [cargandoAC, setCargandoAC] = useState(true);
-
-  useEffect(() => {
-    supabase.from('incidencias_ac').select('id, fecha, codigo_activo, ubicacion, area')
-      .eq('estado', 'abierto').order('fecha', { ascending: false })
-      .then(({ data }) => { setAcAbiertos(data || []); setCargandoAC(false); })
-      .catch(() => setCargandoAC(false));
-  }, []);
 
   return (
     <SafeAreaView style={s.container} edges={['top', 'bottom']}>
@@ -161,50 +141,6 @@ export default function HomeScreen({ onMenuPress, onNavigate, perfil }) {
         {SECCIONES.map(sec => (
           <TarjetaSeccion key={sec.key} seccion={sec} onNavigate={onNavigate} />
         ))}
-
-        {/* ── Widget: Incidencias A/C abiertas ── */}
-        <View style={s.widgetCard}>
-          <View style={s.widgetHeader}>
-            <View style={s.widgetIcoWrap}>
-              <Text style={s.widgetIco}>❄️</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={s.widgetTitulo}>Aires Acondicionados</Text>
-              <Text style={s.widgetSub}>Incidencias abiertas</Text>
-            </View>
-            <TouchableOpacity onPress={() => onNavigate('incidencias')} activeOpacity={0.7}>
-              <Text style={s.widgetVerTodo}>Ver todas →</Text>
-            </TouchableOpacity>
-          </View>
-
-          {cargandoAC ? (
-            <ActivityIndicator size="small" color="#0891B2" style={{ marginVertical: 14 }} />
-          ) : acAbiertos.length === 0 ? (
-            <View style={s.widgetEmpty}>
-              <Text style={s.widgetEmptyTxt}>✅ Sin incidencias abiertas</Text>
-            </View>
-          ) : (
-            acAbiertos.map(item => (
-              <TouchableOpacity
-                key={item.id}
-                style={s.widgetItem}
-                onPress={() => onNavigate('incidencias')}
-                activeOpacity={0.75}
-              >
-                <View style={s.widgetItemBarra} />
-                <View style={{ flex: 1, paddingLeft: 10 }}>
-                  <Text style={s.widgetItemActivo}>Activo: {item.codigo_activo}</Text>
-                  {(item.ubicacion || item.area) ? (
-                    <Text style={s.widgetItemSub} numberOfLines={1}>
-                      {[item.ubicacion, item.area].filter(Boolean).join(' · ')}
-                    </Text>
-                  ) : null}
-                </View>
-                <Text style={s.widgetItemFecha}>{fmtFechaCorta(item.fecha)}</Text>
-              </TouchableOpacity>
-            ))
-          )}
-        </View>
 
         <View style={{ height: 20 }} />
       </ScrollView>
@@ -299,56 +235,4 @@ const s = StyleSheet.create({
   itemEmoji: { fontSize: 16 },
   itemLabel: { flex: 1, fontSize: 12.5, fontWeight: '600', lineHeight: 17 },
 
-  // Widget incidencias A/C
-  widgetCard: {
-    backgroundColor: '#fff',
-    borderRadius: 18,
-    marginBottom: 14,
-    padding: 16,
-    borderLeftWidth: 4,
-    borderLeftColor: '#0891B2',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOpacity: 0.07,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 6,
-  },
-  widgetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 12,
-  },
-  widgetIcoWrap: {
-    width: 46, height: 46, borderRadius: 14,
-    backgroundColor: '#ECFEFF',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  widgetIco:    { fontSize: 22 },
-  widgetTitulo: { fontSize: 16, fontWeight: '800', color: '#0891B2', marginBottom: 2 },
-  widgetSub:    { fontSize: 12, color: '#8A9A8A' },
-  widgetVerTodo:{ fontSize: 12, fontWeight: '700', color: '#0891B2' },
-
-  widgetEmpty: {
-    paddingVertical: 12, alignItems: 'center',
-    backgroundColor: '#F0FDF4', borderRadius: 12,
-    borderWidth: 1, borderColor: '#BBF7D0',
-  },
-  widgetEmptyTxt: { fontSize: 13, color: '#16A34A', fontWeight: '600' },
-
-  widgetItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    padding: 10,
-    marginBottom: 6,
-    overflow: 'hidden',
-  },
-  widgetItemBarra:  { width: 3, height: '100%', backgroundColor: '#0891B2', borderRadius: 2, minHeight: 36 },
-  widgetItemActivo: { fontSize: 13, fontWeight: '700', color: '#1e293b' },
-  widgetItemSub:    { fontSize: 11, color: '#64748B', marginTop: 2 },
-  widgetItemFecha:  { fontSize: 10, color: '#94A3B8', fontWeight: '500', marginLeft: 8 },
 });
