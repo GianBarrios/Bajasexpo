@@ -5,7 +5,7 @@
  * - Formulario especializado por tipo
  * - Lista de incidencias con KPI arriba
  */
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, FlatList,
   StyleSheet, Modal, ScrollView, Alert, ActivityIndicator,
@@ -92,6 +92,15 @@ const TIPOS_INCIDENCIA = [
     color: '#6D28D9',
     bg:    '#F5F3FF',
     borde: '#DDD6FE',
+  },
+  {
+    key:   'ac',
+    label: 'Aire Acondicionado',
+    emoji: '❄️',
+    desc:  'Incidencias en equipos de A/C',
+    color: '#0891B2',
+    bg:    '#ECFEFF',
+    borde: '#A5F3FC',
   },
 ];
 
@@ -1227,6 +1236,417 @@ function TarjetaEquipo({ item, onEditar }) {
   );
 }
 
+/* ── Modal: nueva incidencia Aire Acondicionado ─────────────────────────────── */
+const VACIO_AC = { fecha: '', codigo_activo: '', ubicacion: '', area: '', capacidad: '', comentarios: '' };
+
+function ModalAC({ visible, onClose, onGuardado }) {
+  const [form,       setForm]       = useState(VACIO_AC);
+  const [guardando,  setGuardando]  = useState(false);
+  const [buscandoAc, setBuscandoAc] = useState(false);
+  const buscarTimer = useRef(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    setForm({ ...VACIO_AC, fecha: fechaHoy() });
+  }, [visible]);
+
+  const set = campo => val => setForm(f => ({ ...f, [campo]: val }));
+
+  async function buscarInfoActivo(codigo) {
+    if (!codigo?.trim()) {
+      setForm(f => ({ ...f, ubicacion: '', area: '', capacidad: '' }));
+      return;
+    }
+    setBuscandoAc(true);
+    try {
+      const { data } = await supabase
+        .from('inventario_ac')
+        .select('ubicacion, area, capacidad')
+        .eq('activo', codigo.trim())
+        .maybeSingle();
+      if (data) {
+        setForm(f => ({
+          ...f,
+          ubicacion: data.ubicacion || '',
+          area:      data.area      || '',
+          capacidad: data.capacidad || '',
+        }));
+      } else {
+        setForm(f => ({ ...f, ubicacion: '', area: '', capacidad: '' }));
+      }
+    } catch { /* ignorar */ }
+    finally { setBuscandoAc(false); }
+  }
+
+  function onChangeActivo(val) {
+    const codigo = val.replace(/[^0-9]/g, '');
+    setForm(f => ({ ...f, codigo_activo: codigo }));
+    clearTimeout(buscarTimer.current);
+    buscarTimer.current = setTimeout(() => buscarInfoActivo(codigo), 600);
+  }
+
+  async function guardar() {
+    if (!form.fecha)              { Alert.alert('Campo requerido', 'Selecciona la fecha.'); return; }
+    if (!form.codigo_activo.trim()) { Alert.alert('Campo requerido', 'Ingresa el código de activo.'); return; }
+    setGuardando(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      const { error } = await supabase.from('incidencias_ac').insert({
+        tecnico_id:    user?.id ?? null,
+        fecha:         form.fecha,
+        codigo_activo: form.codigo_activo.trim(),
+        ubicacion:     form.ubicacion  || null,
+        area:          form.area       || null,
+        capacidad:     form.capacidad  || null,
+        comentarios:   form.comentarios.trim() || null,
+        estado:        'abierto',
+      });
+      if (error) throw error;
+      onGuardado();
+    } catch (e) { Alert.alert('Error', e.message); }
+    finally { setGuardando(false); }
+  }
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAwareSheet onClose={onClose}>
+        <View style={sf.sheet}>
+          <View style={[sf.sheetHeader, { backgroundColor: '#0891B2' }]}>
+            <View style={sf.dragArea}><View style={sf.dragPill} /></View>
+            <View style={sf.titleRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={sf.sheetTitulo}>❄️ Aire Acondicionado</Text>
+                <Text style={sf.sheetSub}>Nueva incidencia</Text>
+              </View>
+              <TouchableOpacity onPress={onClose} style={sf.closeBtn}>
+                <Text style={sf.closeTxt}>✕</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <ScrollView style={sf.body} keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 12 }}>
+
+            <CampoFecha value={form.fecha} onChange={set('fecha')} />
+
+            <View style={sf.campo}>
+              <Text style={sf.campoLabel}>🏷 Código de Activo</Text>
+              <View>
+                <TextInput
+                  style={sf.input}
+                  value={form.codigo_activo}
+                  onChangeText={onChangeActivo}
+                  placeholder="Ej: 123456"
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="numeric"
+                />
+                {buscandoAc && (
+                  <ActivityIndicator size="small" color="#0891B2"
+                    style={{ position: 'absolute', right: 12, top: 12 }} />
+                )}
+              </View>
+            </View>
+
+            {(form.ubicacion || form.area || form.capacidad) ? (
+              <View style={sac.infoBox}>
+                <Text style={sac.infoTitle}>❄️ Información del equipo</Text>
+                {form.ubicacion ? (
+                  <View style={sac.infoFila}>
+                    <Text style={sac.infoLabel}>📍 Ubicación</Text>
+                    <Text style={sac.infoVal}>{form.ubicacion}</Text>
+                  </View>
+                ) : null}
+                {form.area ? (
+                  <View style={sac.infoFila}>
+                    <Text style={sac.infoLabel}>📂 Área</Text>
+                    <Text style={sac.infoVal}>{form.area}</Text>
+                  </View>
+                ) : null}
+                {form.capacidad ? (
+                  <View style={sac.infoFila}>
+                    <Text style={sac.infoLabel}>🌡 Capacidad</Text>
+                    <Text style={sac.infoVal}>{form.capacidad} BTU</Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+
+            <View style={sf.campo}>
+              <Text style={sf.campoLabel}>💬 Comentarios</Text>
+              <TextInput
+                style={[sf.input, se.textarea]}
+                value={form.comentarios}
+                onChangeText={v => set('comentarios')(v.toUpperCase())}
+                placeholder="Describe el problema o incidencia..."
+                placeholderTextColor="#94A3B8"
+                multiline numberOfLines={4} textAlignVertical="top"
+                autoCapitalize="characters"
+              />
+            </View>
+
+          </ScrollView>
+
+          <View style={sf.footer}>
+            <TouchableOpacity
+              style={[sf.btnGuardar, { backgroundColor: '#0891B2' }, guardando && sf.btnDisabled]}
+              onPress={guardar} disabled={guardando} activeOpacity={0.85}>
+              {guardando
+                ? <ActivityIndicator color="#fff" size="small" />
+                : <Text style={sf.btnGuardarTxt}>❄️ Registrar incidencia</Text>
+              }
+            </TouchableOpacity>
+          </View>
+        </View>
+      </KeyboardAwareSheet>
+    </Modal>
+  );
+}
+
+/* ── Modal: ver / comentar / cerrar AC ──────────────────────────────────────── */
+function ModalVerAC({ visible, onClose, registro, onGuardado }) {
+  const [comentarios,     setComentarios]     = useState([]);
+  const [nuevoComentario, setNuevoComentario] = useState('');
+  const [guardandoCom,    setGuardandoCom]    = useState(false);
+  const [modoFinalizar,   setModoFinalizar]   = useState(false);
+  const [formFin,         setFormFin]         = useState({ fecha_fin: '' });
+  const [guardandoFin,    setGuardandoFin]    = useState(false);
+
+  const abierto = registro?.estado === 'abierto';
+
+  async function cargarComentarios() {
+    if (!registro?.id) return;
+    const { data } = await supabase.from('comentarios_ac').select('*')
+      .eq('incidencia_id', registro.id).order('created_at', { ascending: true });
+    setComentarios(data || []);
+  }
+
+  useEffect(() => {
+    if (!visible || !registro) return;
+    setNuevoComentario('');
+    setModoFinalizar(false);
+    setFormFin({ fecha_fin: fechaHoy() });
+    cargarComentarios();
+  }, [visible, registro]);
+
+  async function agregarComentario() {
+    if (!nuevoComentario.trim()) return;
+    setGuardandoCom(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      const { error } = await supabase.from('comentarios_ac').insert({
+        incidencia_id: registro.id,
+        tecnico_id:    user?.id ?? null,
+        comentario:    nuevoComentario.trim().toUpperCase(),
+      });
+      if (error) throw error;
+      setNuevoComentario('');
+      cargarComentarios();
+    } catch (e) { Alert.alert('Error', e.message); }
+    finally { setGuardandoCom(false); }
+  }
+
+  async function finalizar() {
+    setGuardandoFin(true);
+    try {
+      const { error } = await supabase
+        .from('incidencias_ac')
+        .update({ estado: 'cerrado', fecha_fin: formFin.fecha_fin || null })
+        .eq('id', registro.id);
+      if (error) throw error;
+      onGuardado();
+    } catch (e) { Alert.alert('Error', e.message); }
+    finally { setGuardandoFin(false); }
+  }
+
+  if (!registro) return null;
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAwareSheet onClose={onClose}>
+        <View style={[sf.sheet, { maxHeight: '95%' }]}>
+          <View style={[sf.sheetHeader, { backgroundColor: abierto ? '#0891B2' : '#166534' }]}>
+            <View style={sf.dragArea}><View style={sf.dragPill} /></View>
+            <View style={sf.titleRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={sf.sheetTitulo}>❄️ Aire Acondicionado</Text>
+                <Text style={sf.sheetSub}>
+                  {abierto ? '🔴 Caso abierto' : '✅ Caso cerrado'} · Activo {registro.codigo_activo}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={onClose} style={sf.closeBtn}>
+                <Text style={sf.closeTxt}>✕</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <ScrollView style={sf.body} keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+
+            <View style={sr.infoBox}>
+              <View style={sr.infoFila}>
+                <Text style={sr.infoLabel}>🏷 Activo</Text>
+                <Text style={sr.infoVal}>{registro.codigo_activo}</Text>
+              </View>
+              <View style={sr.infoFila}>
+                <Text style={sr.infoLabel}>📅 Fecha</Text>
+                <Text style={sr.infoVal}>{fmtFecha(registro.fecha)}</Text>
+              </View>
+              {registro.ubicacion ? (
+                <View style={sr.infoFila}>
+                  <Text style={sr.infoLabel}>📍 Ubicación</Text>
+                  <Text style={sr.infoVal}>{registro.ubicacion}</Text>
+                </View>
+              ) : null}
+              {registro.area ? (
+                <View style={sr.infoFila}>
+                  <Text style={sr.infoLabel}>📂 Área</Text>
+                  <Text style={sr.infoVal}>{registro.area}</Text>
+                </View>
+              ) : null}
+              {registro.capacidad ? (
+                <View style={sr.infoFila}>
+                  <Text style={sr.infoLabel}>🌡 Capacidad</Text>
+                  <Text style={sr.infoVal}>{registro.capacidad} BTU</Text>
+                </View>
+              ) : null}
+              {registro.comentarios ? (
+                <View style={[sr.infoFila, { alignItems: 'flex-start' }]}>
+                  <Text style={[sr.infoLabel, { marginTop: 2 }]}>💬 Detalle</Text>
+                  <Text style={[sr.infoVal, { flex: 1 }]}>{registro.comentarios}</Text>
+                </View>
+              ) : null}
+            </View>
+
+            <View style={sf.seccionHeader}>
+              <View style={sf.seccionLinea} />
+              <Text style={sf.seccionLabel}>💬 AVANCES</Text>
+              <View style={sf.seccionLinea} />
+            </View>
+
+            {comentarios.length === 0 ? (
+              <View style={se.emptyComents}>
+                <Text style={se.emptyCommentsTxt}>Sin avances registrados aún</Text>
+              </View>
+            ) : (
+              comentarios.map((c, i) => (
+                <View key={c.id || i} style={se.comentarioCard}>
+                  <Text style={se.comentarioTxt}>{c.comentario}</Text>
+                  <Text style={se.comentarioFecha}>{fmtDateTime(c.created_at)}</Text>
+                </View>
+              ))
+            )}
+
+            {abierto && (
+              <View style={se.addCommentBox}>
+                <TextInput style={[sf.input, se.textarea]}
+                  value={nuevoComentario}
+                  onChangeText={v => setNuevoComentario(v.toUpperCase())}
+                  placeholder="Agregar avance o comentario..."
+                  placeholderTextColor="#94A3B8"
+                  multiline numberOfLines={3} textAlignVertical="top"
+                  autoCapitalize="characters"
+                />
+                <TouchableOpacity
+                  style={[se.addCommentBtn, { backgroundColor: '#0891B2' }, (!nuevoComentario.trim() || guardandoCom) && sf.btnDisabled]}
+                  onPress={agregarComentario}
+                  disabled={!nuevoComentario.trim() || guardandoCom} activeOpacity={0.8}>
+                  {guardandoCom
+                    ? <ActivityIndicator color="#fff" size="small" />
+                    : <Text style={se.addCommentBtnTxt}>➕ Agregar avance</Text>
+                  }
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {abierto && (
+              <>
+                <View style={sf.seccionHeader}>
+                  <View style={sf.seccionLinea} />
+                  <Text style={sf.seccionLabel}>✅ CERRAR CASO</Text>
+                  <View style={sf.seccionLinea} />
+                </View>
+                {!modoFinalizar ? (
+                  <TouchableOpacity style={se.btnFinalizarOutline}
+                    onPress={() => setModoFinalizar(true)} activeOpacity={0.8}>
+                    <Text style={se.btnFinalizarOutlineTxt}>✅ Finalizar caso</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <CampoFecha value={formFin.fecha_fin}
+                    onChange={v => setFormFin(f => ({ ...f, fecha_fin: v }))} />
+                )}
+              </>
+            )}
+
+            {!abierto && registro.fecha_fin && (
+              <>
+                <View style={sf.seccionHeader}>
+                  <View style={sf.seccionLinea} />
+                  <Text style={sf.seccionLabel}>✅ CIERRE DEL CASO</Text>
+                  <View style={sf.seccionLinea} />
+                </View>
+                <View style={[sr.infoBox, { backgroundColor: '#DCFCE7', borderColor: '#BBF7D0' }]}>
+                  <View style={sr.infoFila}>
+                    <Text style={[sr.infoLabel, { color: '#166534' }]}>📅 Fecha cierre</Text>
+                    <Text style={sr.infoVal}>{fmtFecha(registro.fecha_fin)}</Text>
+                  </View>
+                </View>
+              </>
+            )}
+
+          </ScrollView>
+
+          {abierto && modoFinalizar && (
+            <View style={sf.footer}>
+              <TouchableOpacity
+                style={[sf.btnGuardar, { backgroundColor: '#166534' }, guardandoFin && sf.btnDisabled]}
+                onPress={finalizar} disabled={guardandoFin} activeOpacity={0.85}>
+                {guardandoFin
+                  ? <ActivityIndicator color="#fff" size="small" />
+                  : <Text style={sf.btnGuardarTxt}>✅ Cerrar caso</Text>
+                }
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      </KeyboardAwareSheet>
+    </Modal>
+  );
+}
+
+/* ── Tarjeta: Aire Acondicionado ────────────────────────────────────────────── */
+function TarjetaAC({ item, onEditar }) {
+  const abierto = item.estado === 'abierto';
+  return (
+    <TouchableOpacity style={s.tarjeta} onPress={() => onEditar(item)} activeOpacity={0.75}>
+      <View style={[s.tarjetaBarra, { backgroundColor: abierto ? '#0891B2' : '#22C55E' }]} />
+      <View style={s.tarjetaCuerpo}>
+        <View style={s.tarjetaTop}>
+          <Text style={[s.tarjetaTipo, { color: '#0891B2' }]}>❄️ Aire Acondicionado</Text>
+          <View style={[s.badgeServidor, { backgroundColor: abierto ? '#ECFEFF' : '#DCFCE7' }]}>
+            <Text style={[s.badgeServidorTxt, { color: abierto ? '#0891B2' : '#16A34A' }]}>
+              {abierto ? '🔴 Abierto' : '✅ Cerrado'}
+            </Text>
+          </View>
+          <Text style={s.tarjetaFecha}>{fmtFecha(item.fecha)}</Text>
+        </View>
+        <Text style={s.tarjetaLocalidad} numberOfLines={1}>
+          Activo: {item.codigo_activo || '—'}
+        </Text>
+        {(item.ubicacion || item.area) ? (
+          <Text style={[s.tarjetaHorario, { marginBottom: 4 }]}>
+            {[item.ubicacion, item.area].filter(Boolean).join('  ·  ')}
+          </Text>
+        ) : null}
+        {item.comentarios ? (
+          <Text style={[s.tarjetaHorario, { fontStyle: 'italic' }]} numberOfLines={2}>
+            {item.comentarios}
+          </Text>
+        ) : null}
+      </View>
+    </TouchableOpacity>
+  );
+}
+
 /* ── Pantalla principal ─────────────────────────────────────────────────────── */
 export default function IncidenciasScreen({ onMenuPress }) {
   const insets = useSafeAreaInsets();
@@ -1242,20 +1662,25 @@ export default function IncidenciasScreen({ onMenuPress }) {
   const [modalEquipo,     setModalEquipo]     = useState(false);
   const [modalVerEquipo,  setModalVerEquipo]  = useState(false);
   const [seleccionEquipo, setSeleccionEquipo] = useState(null);
+  const [modalAC,         setModalAC]         = useState(false);
+  const [modalVerAC,      setModalVerAC]      = useState(false);
+  const [seleccionAC,     setSeleccionAC]     = useState(null);
 
   const cargar = useCallback(async () => {
     setCargando(true);
-    const [{ data: energData }, { data: redData }, { data: equipoData }] = await Promise.all([
+    const [{ data: energData }, { data: redData }, { data: equipoData }, { data: acData }] = await Promise.all([
       supabase.from('incidencias_energia').select('*').order('fecha',         { ascending: false }),
       supabase.from('incidencias_red').select('*').order('fecha_inicio',  { ascending: false }),
       supabase.from('incidencias_equipos').select('*').order('fecha',     { ascending: false }),
+      supabase.from('incidencias_ac').select('*').order('fecha',          { ascending: false }),
     ]);
     const energ  = (energData   || []).map(r => ({ ...r, _tipo: 'energia' }));
     const red    = (redData     || []).map(r => ({ ...r, _tipo: 'red' }));
     const equipo = (equipoData  || []).map(r => ({ ...r, _tipo: 'equipo' }));
+    const ac     = (acData      || []).map(r => ({ ...r, _tipo: 'ac' }));
     const getDate = r =>
       r._tipo === 'red' ? (r.fecha_inicio || '') : (r.fecha || '');
-    const todo = [...energ, ...red, ...equipo].sort((a, b) =>
+    const todo = [...energ, ...red, ...equipo, ...ac].sort((a, b) =>
       getDate(b).localeCompare(getDate(a))
     );
     setLista(todo);
@@ -1268,12 +1693,15 @@ export default function IncidenciasScreen({ onMenuPress }) {
   const energiaItems  = lista.filter(r => r._tipo === 'energia');
   const redItems      = lista.filter(r => r._tipo === 'red');
   const equipoItems   = lista.filter(r => r._tipo === 'equipo');
+  const acItems       = lista.filter(r => r._tipo === 'ac');
   const totalCortes   = energiaItems.length;
   const totalCaidasRed  = redItems.length;
   const totalEquipos    = equipoItems.length;
+  const totalAC         = acItems.length;
   const casosAbiertos   =
     redItems.filter(r => r.estado === 'abierto').length +
-    equipoItems.filter(r => r.estado === 'abierto').length;
+    equipoItems.filter(r => r.estado === 'abierto').length +
+    acItems.filter(r => r.estado === 'abierto').length;
 
   /* Filtro búsqueda */
   const filtrados = lista.filter(r => {
@@ -1282,6 +1710,7 @@ export default function IncidenciasScreen({ onMenuPress }) {
     if (r._tipo === 'energia') return [r.localidad, r.fecha].some(v => (v || '').toLowerCase().includes(q));
     if (r._tipo === 'red')     return [r.numero_ticket, r.tipo, r.fecha_inicio].some(v => (v || '').toLowerCase().includes(q));
     if (r._tipo === 'equipo')  return [r.equipo, r.numero_activo, r.detalle_falla, r.fecha].some(v => (v || '').toLowerCase().includes(q));
+    if (r._tipo === 'ac')      return [r.codigo_activo, r.ubicacion, r.area, r.fecha].some(v => (v || '').toLowerCase().includes(q));
     return true;
   });
 
@@ -1292,6 +1721,9 @@ export default function IncidenciasScreen({ onMenuPress }) {
     } else if (item._tipo === 'equipo') {
       setSeleccionEquipo(item);
       setModalVerEquipo(true);
+    } else if (item._tipo === 'ac') {
+      setSeleccionAC(item);
+      setModalVerAC(true);
     } else {
       setSeleccion(item);
       setModalEnerg(true);
@@ -1308,6 +1740,8 @@ export default function IncidenciasScreen({ onMenuPress }) {
       setModalRed(true);
     } else if (tipo === 'equipo') {
       setModalEquipo(true);
+    } else if (tipo === 'ac') {
+      setModalAC(true);
     }
   }
 
@@ -1342,6 +1776,11 @@ export default function IncidenciasScreen({ onMenuPress }) {
           <Text style={s.kpiEmoji}>🔧</Text>
           <Text style={[s.kpiVal, { color: '#6D28D9' }]}>{totalEquipos}</Text>
           <Text style={s.kpiLabel}>Equipos</Text>
+        </View>
+        <View style={[s.kpiCard, { backgroundColor: '#ECFEFF' }]}>
+          <Text style={s.kpiEmoji}>❄️</Text>
+          <Text style={[s.kpiVal, { color: '#0891B2' }]}>{totalAC}</Text>
+          <Text style={s.kpiLabel}>A/C</Text>
         </View>
         <View style={[s.kpiCard, { backgroundColor: '#FEF2F2' }]}>
           <Text style={s.kpiEmoji}>🔴</Text>
@@ -1381,6 +1820,7 @@ export default function IncidenciasScreen({ onMenuPress }) {
           renderItem={({ item }) =>
             item._tipo === 'red'    ? <TarjetaRed    item={item} onEditar={abrirEditar} /> :
             item._tipo === 'equipo' ? <TarjetaEquipo item={item} onEditar={abrirEditar} /> :
+            item._tipo === 'ac'     ? <TarjetaAC     item={item} onEditar={abrirEditar} /> :
                                       <TarjetaEnergia item={item} onEditar={abrirEditar} />
           }
           ListEmptyComponent={
@@ -1440,6 +1880,17 @@ export default function IncidenciasScreen({ onMenuPress }) {
         onClose={() => setModalVerEquipo(false)}
         registro={seleccionEquipo}
         onGuardado={() => { setModalVerEquipo(false); cargar(); }}
+      />
+      <ModalAC
+        visible={modalAC}
+        onClose={() => setModalAC(false)}
+        onGuardado={() => { setModalAC(false); cargar(); }}
+      />
+      <ModalVerAC
+        visible={modalVerAC}
+        onClose={() => setModalVerAC(false)}
+        registro={seleccionAC}
+        onGuardado={() => { setModalVerAC(false); cargar(); }}
       />
 
     </SafeAreaView>
@@ -1652,6 +2103,19 @@ const sr = StyleSheet.create({
     padding: 14, marginBottom: 14, gap: 8,
   },
   infoFila: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  infoLabel: { width: 90, fontSize: 11, fontWeight: '700', color: '#64748B', textTransform: 'uppercase' },
+  infoVal:   { flex: 1, fontSize: 14, fontWeight: '600', color: '#1e293b' },
+});
+
+/* ── Estilos módulo Aire Acondicionado ───────────────────────────────────────── */
+const sac = StyleSheet.create({
+  infoBox: {
+    backgroundColor: '#ECFEFF', borderRadius: 14,
+    borderWidth: 1, borderColor: '#A5F3FC',
+    padding: 14, marginBottom: 14, gap: 8,
+  },
+  infoTitle: { fontSize: 12, fontWeight: '700', color: '#0891B2', marginBottom: 4 },
+  infoFila:  { flexDirection: 'row', alignItems: 'center', gap: 8 },
   infoLabel: { width: 90, fontSize: 11, fontWeight: '700', color: '#64748B', textTransform: 'uppercase' },
   infoVal:   { flex: 1, fontSize: 14, fontWeight: '600', color: '#1e293b' },
 });
