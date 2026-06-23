@@ -57,6 +57,16 @@ const SECCIONES = [
       { key: 'mantenimientos', label: 'Mantenimientos', emoji: '🔧' },
     ],
   },
+  {
+    key: 'catalogos',
+    label: 'Catálogos',
+    emoji: '🗂️',
+    color: '#D97706',
+    bg: '#FEF3C7',
+    items: [
+      { key: 'articulos', label: 'Artículos', emoji: '📦' },
+    ],
+  },
 ];
 
 // ── Avatar con iniciales ───────────────────────────────────────────────────────

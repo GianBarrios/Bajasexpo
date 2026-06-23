@@ -18,6 +18,7 @@ import MantenimientosScreen from './src/screens/MantenimientosScreen';
 import RequerimientoScreen  from './src/screens/RequerimientoScreen';
 import ImpressorasScreen    from './src/screens/ImpressorasScreen';
 import UpsScreen            from './src/screens/UpsScreen';
+import ArticulosScreen      from './src/screens/ArticulosScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import CambiarPasswordScreen from './src/screens/CambiarPasswordScreen';
 import { supabase, obtenerPerfil, cierreSesionFueIntencional } from './src/services/SupabaseService';
@@ -367,6 +368,11 @@ export default function App() {
     // ── Requerimiento ──
     if (screen === 'requerimiento') {
       return <RequerimientoScreen onMenuPress={abrirMenu} />;
+    }
+
+    // ── Artículos ──
+    if (screen === 'articulos') {
+      return <ArticulosScreen onMenuPress={abrirMenu} />;
     }
 
     // ── Pantallas en desarrollo ──

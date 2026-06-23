@@ -65,6 +65,18 @@ const SECCIONES = [
       { key:'requerimiento',  label:'Requerimiento',  emoji:'📋' },
     ],
   },
+  {
+    key:   'catalogos',
+    titulo:'Catálogos',
+    desc:  'Artículos y referencias del sistema',
+    emoji: '🗂️',
+    color: '#D97706',
+    bg:    '#FEF3C7',
+    borde: '#FDE68A',
+    items: [
+      { key:'articulos', label:'Artículos', emoji:'📦' },
+    ],
+  },
 ];
 
 // ── Tarjeta de sección ────────────────────────────────────────────────────────
