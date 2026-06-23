@@ -1,12 +1,7 @@
-/**
- * RequerimientoScreen.js
- * Registro de requerimientos de equipos.
- * Flujo: formulario (múltiples equipos) → guardar → ingresar código(s) de activo fijo + número de requerimiento
- */
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, FlatList,
-  StyleSheet, Modal, ScrollView, ActivityIndicator, Platform,
+  StyleSheet, Modal, ScrollView, ActivityIndicator, Platform, Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -14,17 +9,6 @@ import { supabase } from '../services/SupabaseService';
 import KeyboardAwareSheet from '../components/KeyboardAwareSheet';
 
 const ACCENT = '#B45309';
-
-/* ── Tipos de requerimiento ──────────────────────────────────────────────────── */
-const TIPOS_REQ = [
-  'Laptop',
-  'Computadora de escritorio',
-  'Amplificador de señal',
-  'Tablet',
-  'Impresora',
-  'Meraki',
-  'Cámara',
-];
 
 /* ── Helpers ─────────────────────────────────────────────────────────────────── */
 function fechaHoy() {
@@ -42,494 +26,6 @@ function fmtFecha(str) {
 let _uid = 0;
 const mkId = () => String(++_uid);
 
-/* ── Buscador de tipo con autocompletar ──────────────────────────────────────── */
-function BuscadorTipo({ valor, onChange }) {
-  const [texto,   setTexto]   = useState(valor || '');
-  const [abierto, setAbierto] = useState(false);
-  const filtrados = TIPOS_REQ.filter(t => t.toLowerCase().includes(texto.toLowerCase()));
-
-  function seleccionar(tipo) {
-    setTexto(tipo);
-    onChange(tipo);
-    setAbierto(false);
-  }
-
-  function onChangeTexto(t) {
-    setTexto(t);
-    onChange(t);
-    setAbierto(t.length > 0);
-  }
-
-  return (
-    <View>
-      <TextInput
-        value={texto}
-        onChangeText={onChangeTexto}
-        onFocus={() => setAbierto(true)}
-        placeholder="Escribe para buscar tipo..."
-        placeholderTextColor="#94A3B8"
-        style={s.input}
-      />
-      {abierto && filtrados.length > 0 && (
-        <View style={s.dropdown}>
-          {filtrados.map(t => (
-            <TouchableOpacity key={t} onPress={() => seleccionar(t)} style={s.dropdownItem} activeOpacity={0.7}>
-              <Text style={s.dropdownTxt}>{t}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      )}
-    </View>
-  );
-}
-
-/* ── Modal: formulario nuevo requerimiento ───────────────────────────────────── */
-const VACIO = {
-  fecha: '',
-  items: [],                   // [{ id, tipo }]  – lista de equipos a solicitar
-  nombre_responsable: '', codigo_responsable: '', unidad_negocio: '',
-  nombre_autoriza: '',
-};
-
-function ModalNuevo({ visible, onClose, onGuardado }) {
-  const [form,         setForm]         = useState({ ...VACIO });
-  const [tipoNuevo,    setTipoNuevo]    = useState('');
-  const [buscadorKey,  setBuscadorKey]  = useState(0);   // cambia para resetear BuscadorTipo
-  const [guardando,    setGuardando]    = useState(false);
-  const [error,        setError]        = useState('');
-
-  useEffect(() => {
-    if (!visible) return;
-    setForm({ ...VACIO, fecha: fechaHoy(), items: [] });
-    setTipoNuevo('');
-    setBuscadorKey(k => k + 1);
-    setError('');
-  }, [visible]);
-
-  const set = campo => val => setForm(f => ({ ...f, [campo]: val }));
-
-  function agregarItem() {
-    const t = tipoNuevo.trim();
-    if (!t) return;
-    setForm(f => ({ ...f, items: [...f.items, { id: mkId(), tipo: t }] }));
-    setTipoNuevo('');
-    setBuscadorKey(k => k + 1);  // remonta el buscador limpio
-  }
-
-  function quitarItem(id) {
-    setForm(f => ({ ...f, items: f.items.filter(i => i.id !== id) }));
-  }
-
-  async function guardar() {
-    if (!form.fecha)                   { setError('Ingresa la fecha.'); return; }
-    if (form.items.length === 0)       { setError('Agrega al menos un equipo al requerimiento.'); return; }
-    if (!form.nombre_responsable.trim()) { setError('Ingresa el nombre del responsable.'); return; }
-    setGuardando(true); setError('');
-    try {
-      const { data: userData } = await supabase.auth.getUser();
-      const uid = userData?.user?.id ?? null;
-      const tiposStr = form.items.map(i => i.tipo).join(', ');
-      const { error: err } = await supabase.from('requerimientos').insert({
-        tecnico_id:         uid,
-        fecha:              form.fecha,
-        tipo:               tiposStr,
-        items:              form.items.map(i => ({ tipo: i.tipo })),
-        nombre_responsable: form.nombre_responsable.trim(),
-        codigo_responsable: form.codigo_responsable.trim() || null,
-        unidad_negocio:     form.unidad_negocio.trim()     || null,
-        nombre_autoriza:    form.nombre_autoriza.trim()    || null,
-        estado:             'pendiente',
-      });
-      if (err) throw err;
-      onGuardado();
-    } catch (e) { setError(e.message); }
-    finally { setGuardando(false); }
-  }
-
-  return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <KeyboardAwareSheet onClose={onClose}>
-        <View style={sh.sheet}>
-          <View style={[sh.header, { backgroundColor: ACCENT }]}>
-            <View style={sh.dragArea}><View style={sh.dragPill} /></View>
-            <View style={sh.titleRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={sh.titulo}>📋 Nuevo Requerimiento</Text>
-                <Text style={sh.sub}>Registro de solicitud de equipo</Text>
-              </View>
-              <TouchableOpacity onPress={onClose} style={sh.closeBtn}>
-                <Text style={sh.closeTxt}>✕</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          <ScrollView style={sh.body} keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
-
-            {/* ── SECCIÓN 1: Fecha + Equipos ── */}
-            <Seccion label="SOLICITUD" />
-
-            <CampoFecha label="📅 Fecha de solicitud" value={form.fecha} onChange={set('fecha')} />
-
-            <CampoLabel label="📦 Equipos solicitados" />
-
-            {/* Lista de equipos ya agregados */}
-            {form.items.map(item => (
-              <View key={item.id} style={s.itemChip}>
-                <Text style={s.itemChipTxt}>📦 {item.tipo}</Text>
-                <TouchableOpacity
-                  onPress={() => quitarItem(item.id)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                  <Text style={s.itemChipDel}>✕</Text>
-                </TouchableOpacity>
-              </View>
-            ))}
-
-            {/* Fila para agregar nuevo equipo */}
-            <View style={s.addItemRow}>
-              <View style={{ flex: 1 }}>
-                <BuscadorTipo key={buscadorKey} valor={tipoNuevo} onChange={setTipoNuevo} />
-              </View>
-              <TouchableOpacity
-                style={[s.addBtn, !tipoNuevo.trim() && s.addBtnDisabled]}
-                onPress={agregarItem}
-                activeOpacity={0.8}
-                disabled={!tipoNuevo.trim()}>
-                <Text style={s.addBtnTxt}>＋</Text>
-              </TouchableOpacity>
-            </View>
-            {form.items.length === 0 && (
-              <Text style={s.itemsHint}>Selecciona un tipo y toca ＋ para agregar</Text>
-            )}
-
-            {/* ── SECCIÓN 2: Responsable ── */}
-            <Seccion label="RESPONSABLE" />
-
-            <CampoLabel label="👤 Nombre del responsable" />
-            <TextInput
-              value={form.nombre_responsable}
-              onChangeText={set('nombre_responsable')}
-              placeholder="Nombre completo"
-              placeholderTextColor="#94A3B8"
-              style={s.input}
-            />
-
-            <CampoLabel label="🔢 Código" />
-            <TextInput
-              value={form.codigo_responsable}
-              onChangeText={set('codigo_responsable')}
-              placeholder="Código del empleado"
-              placeholderTextColor="#94A3B8"
-              style={s.input}
-              keyboardType="numeric"
-            />
-
-            <CampoLabel label="🏢 Unidad de negocio" />
-            <TextInput
-              value={form.unidad_negocio}
-              onChangeText={set('unidad_negocio')}
-              placeholder="Ej: Administración, Logística..."
-              placeholderTextColor="#94A3B8"
-              style={s.input}
-            />
-
-            {/* ── SECCIÓN 3: Autorización ── */}
-            <Seccion label="AUTORIZACIÓN" />
-
-            <CampoLabel label="✅ Nombre de quien autoriza" />
-            <TextInput
-              value={form.nombre_autoriza}
-              onChangeText={set('nombre_autoriza')}
-              placeholder="Nombre del autorizante"
-              placeholderTextColor="#94A3B8"
-              style={s.input}
-            />
-
-          </ScrollView>
-
-          <View style={sh.footer}>
-            {error ? <Text style={sh.errorTxt}>{error}</Text> : null}
-            <TouchableOpacity
-              style={[sh.btnGuardar, { backgroundColor: ACCENT }, guardando && sh.btnDisabled]}
-              onPress={guardar} disabled={guardando} activeOpacity={0.85}>
-              {guardando
-                ? <ActivityIndicator color="#fff" size="small" />
-                : <Text style={sh.btnGuardarTxt}>📋  Guardar requerimiento</Text>
-              }
-            </TouchableOpacity>
-          </View>
-        </View>
-      </KeyboardAwareSheet>
-    </Modal>
-  );
-}
-
-/* ── Modal: ingresar activos fijos (uno por equipo) ─────────────────────────── */
-function ModalActivos({ visible, onClose, registro, onGuardado }) {
-  const [itemsActivos, setItemsActivos] = useState([]);
-  const [numReq,       setNumReq]       = useState('');
-  const [guardando,    setGuardando]    = useState(false);
-  const [error,        setError]        = useState('');
-
-  useEffect(() => {
-    if (!visible || !registro) return;
-    // Nuevo formato (items JSONB) o fallback al tipo legacy
-    const fuente = registro.items?.length
-      ? registro.items
-      : [{ tipo: registro.tipo || 'Equipo' }];
-    setItemsActivos(fuente.map(i => ({ tipo: i.tipo || '', principal: '', secundario: '' })));
-    setNumReq('');
-    setError('');
-  }, [visible, registro]);
-
-  function setItemField(idx, campo, val) {
-    setItemsActivos(arr => arr.map((item, i) => i === idx ? { ...item, [campo]: val } : item));
-  }
-
-  async function guardar() {
-    setGuardando(true); setError('');
-    try {
-      const itemsSaved = itemsActivos.map(i => ({
-        tipo:              i.tipo,
-        codigo_principal:  i.principal.trim()  || null,
-        codigo_secundario: i.secundario.trim() || null,
-      }));
-      // Mantener campos legacy con datos del primer equipo
-      const primero = itemsSaved[0] || {};
-      const { error: err } = await supabase.from('requerimientos').update({
-        items:                    itemsSaved,
-        codigo_activo_principal:  primero.codigo_principal  || null,
-        codigo_activo_secundario: primero.codigo_secundario || null,
-        numero_requerimiento:     numReq.trim() || null,
-        estado:                   'completado',
-      }).eq('id', registro.id);
-      if (err) throw err;
-      onGuardado();
-    } catch (e) { setError(e.message); }
-    finally { setGuardando(false); }
-  }
-
-  if (!registro) return null;
-
-  return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <KeyboardAwareSheet onClose={onClose}>
-        <View style={sh.sheet}>
-          <View style={[sh.header, { backgroundColor: '#166534' }]}>
-            <View style={sh.dragArea}><View style={sh.dragPill} /></View>
-            <View style={sh.titleRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={sh.titulo}>🏷 Activos Fijos</Text>
-                <Text style={sh.sub}>
-                  {registro.nombre_responsable} · {itemsActivos.length} equipo{itemsActivos.length !== 1 ? 's' : ''}
-                </Text>
-              </View>
-              <TouchableOpacity onPress={onClose} style={sh.closeBtn}>
-                <Text style={sh.closeTxt}>✕</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          <ScrollView style={sh.body} keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
-
-            {/* Resumen del requerimiento */}
-            <Seccion label="INFORMACIÓN DEL REQUERIMIENTO" />
-            <InfoFila label="📅 Fecha"          valor={fmtFecha(registro.fecha)} />
-            <InfoFila label="👤 Responsable"    valor={registro.nombre_responsable} />
-            {registro.codigo_responsable ? <InfoFila label="🔢 Código"        valor={registro.codigo_responsable} /> : null}
-            {registro.unidad_negocio     ? <InfoFila label="🏢 Unidad"        valor={registro.unidad_negocio} /> : null}
-            {registro.nombre_autoriza    ? <InfoFila label="✅ Autoriza"       valor={registro.nombre_autoriza} /> : null}
-
-            {/* Un bloque por cada equipo */}
-            <Seccion label="ACTIVOS FIJOS" />
-            {itemsActivos.map((item, idx) => {
-              const tipo        = item.tipo.toLowerCase();
-              const esLaptop    = tipo.includes('laptop');
-              const esEscrit    = tipo.includes('escritorio');
-              const labelPrinc  = esLaptop  ? '💻 Código activo — Laptop'
-                                : esEscrit  ? '🖥 Código activo — Computadora'
-                                : '🏷 Código de activo fijo';
-              const labelSecund = esLaptop  ? '🎒 Código activo — Mochila'
-                                : esEscrit  ? '🖥 Código activo — Monitor'
-                                : null;
-              return (
-                <View key={idx}>
-                  <Seccion label={
-                    itemsActivos.length > 1
-                      ? `EQUIPO ${idx + 1}: ${item.tipo.toUpperCase()}`
-                      : item.tipo.toUpperCase()
-                  } />
-                  <CampoLabel label={labelPrinc} />
-                  <TextInput
-                    value={item.principal}
-                    onChangeText={v => setItemField(idx, 'principal', v)}
-                    placeholder="Ej: ACT-0012345"
-                    placeholderTextColor="#94A3B8"
-                    style={s.input}
-                  />
-                  {labelSecund && (
-                    <>
-                      <CampoLabel label={labelSecund} />
-                      <TextInput
-                        value={item.secundario}
-                        onChangeText={v => setItemField(idx, 'secundario', v)}
-                        placeholder="Ej: ACT-0067890"
-                        placeholderTextColor="#94A3B8"
-                        style={s.input}
-                      />
-                    </>
-                  )}
-                </View>
-              );
-            })}
-
-            <Seccion label="NÚMERO DE REQUERIMIENTO" />
-            <CampoLabel label="📝 Número de requerimiento" />
-            <TextInput
-              value={numReq}
-              onChangeText={setNumReq}
-              placeholder="Ej: REQ-2026-0042"
-              placeholderTextColor="#94A3B8"
-              style={s.input}
-            />
-
-          </ScrollView>
-
-          <View style={sh.footer}>
-            {error ? <Text style={sh.errorTxt}>{error}</Text> : null}
-            <TouchableOpacity
-              style={[sh.btnGuardar, { backgroundColor: '#166534' }, guardando && sh.btnDisabled]}
-              onPress={guardar} disabled={guardando} activeOpacity={0.85}>
-              {guardando
-                ? <ActivityIndicator color="#fff" size="small" />
-                : <Text style={sh.btnGuardarTxt}>✅  Completar requerimiento</Text>
-              }
-            </TouchableOpacity>
-          </View>
-        </View>
-      </KeyboardAwareSheet>
-    </Modal>
-  );
-}
-
-/* ── Modal: ver detalle de un requerimiento ─────────────────────────────────── */
-function ModalVer({ visible, onClose, registro }) {
-  if (!registro) return null;
-  const completado = registro.estado === 'completado';
-  // Soporte para items (nuevo) y tipo legacy (registros anteriores)
-  const items = registro.items?.length
-    ? registro.items
-    : registro.tipo ? [{ tipo: registro.tipo }] : [];
-  const tituloResumen = items.map(i => i.tipo).join(', ') || '—';
-
-  return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <KeyboardAwareSheet onClose={onClose}>
-        <View style={sh.sheet}>
-          <View style={[sh.header, { backgroundColor: completado ? '#166534' : ACCENT }]}>
-            <View style={sh.dragArea}><View style={sh.dragPill} /></View>
-            <View style={sh.titleRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={sh.titulo} numberOfLines={2}>📋 {tituloResumen}</Text>
-                <Text style={sh.sub}>{completado ? '✅ Completado' : '🕐 Pendiente'}</Text>
-              </View>
-              <TouchableOpacity onPress={onClose} style={sh.closeBtn}>
-                <Text style={sh.closeTxt}>✕</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          <ScrollView style={sh.body} showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: 24 }}>
-
-            <Seccion label="SOLICITUD" />
-            <InfoFila label="📅 Fecha"    valor={fmtFecha(registro.fecha)} />
-            <InfoFila label="📦 Equipos"  valor={
-              items.length > 1 ? `${items.length} equipos` : items[0]?.tipo
-            } />
-
-            <Seccion label="RESPONSABLE" />
-            <InfoFila label="👤 Nombre"         valor={registro.nombre_responsable} />
-            <InfoFila label="🔢 Código"         valor={registro.codigo_responsable} />
-            <InfoFila label="🏢 Unidad negocio" valor={registro.unidad_negocio} />
-
-            <Seccion label="AUTORIZACIÓN" />
-            <InfoFila label="✅ Autoriza" valor={registro.nombre_autoriza} />
-
-            {completado && (
-              <>
-                {items.map((item, idx) => (
-                  <View key={idx}>
-                    <Seccion label={
-                      items.length > 1
-                        ? `EQUIPO ${idx + 1}: ${item.tipo?.toUpperCase()}`
-                        : 'ACTIVOS FIJOS'
-                    } />
-                    {/* Activos del ítem (nuevo formato) */}
-                    {item.codigo_principal  && <InfoFila label="🏷 Activo principal"  valor={item.codigo_principal} />}
-                    {item.codigo_secundario && <InfoFila label="🏷 Activo secundario" valor={item.codigo_secundario} />}
-                    {/* Fallback campos legacy para registros anteriores */}
-                    {idx === 0 && !item.codigo_principal  && registro.codigo_activo_principal  &&
-                      <InfoFila label="🏷 Activo principal"  valor={registro.codigo_activo_principal} />}
-                    {idx === 0 && !item.codigo_secundario && registro.codigo_activo_secundario &&
-                      <InfoFila label="🏷 Activo secundario" valor={registro.codigo_activo_secundario} />}
-                  </View>
-                ))}
-                <InfoFila label="📝 N.º requerimiento" valor={registro.numero_requerimiento} />
-              </>
-            )}
-
-          </ScrollView>
-        </View>
-      </KeyboardAwareSheet>
-    </Modal>
-  );
-}
-
-/* ── Tarjeta de requerimiento ────────────────────────────────────────────────── */
-function TarjetaReq({ item, onPress }) {
-  const completado = item.estado === 'completado';
-  const items = item.items?.length ? item.items : null;
-
-  // Texto principal: si hay múltiples, el primero + "y X más"; si hay uno o tipo legacy, ese
-  const tipoDisplay = items
-    ? items.length === 1
-      ? items[0].tipo
-      : `${items[0].tipo} y ${items.length - 1} más`
-    : (item.tipo || '—');
-
-  return (
-    <TouchableOpacity style={s.tarjeta} onPress={() => onPress(item)} activeOpacity={0.75}>
-      <View style={[s.barra, { backgroundColor: completado ? '#22C55E' : '#F59E0B' }]} />
-      <View style={s.cuerpo}>
-        <View style={s.top}>
-          <Text style={[s.tipoTag, { color: ACCENT }]}>
-            📋 {items && items.length > 1 ? `${items.length} equipos` : 'Requerimiento'}
-          </Text>
-          <View style={[s.badge, { backgroundColor: completado ? '#DCFCE7' : '#FEF3C7' }]}>
-            <Text style={[s.badgeTxt, { color: completado ? '#166534' : '#92400E' }]}>
-              {completado ? '✅ Completado' : '🕐 Pendiente'}
-            </Text>
-          </View>
-        </View>
-        <Text style={s.nombreTxt}>{tipoDisplay}</Text>
-        {items && items.length > 1 && (
-          <Text style={s.itemsList}>{items.map(i => i.tipo).join(' · ')}</Text>
-        )}
-        <Text style={s.meta}>
-          {item.nombre_responsable}{item.unidad_negocio ? ` · ${item.unidad_negocio}` : ''}
-        </Text>
-        <Text style={s.fecha}>{fmtFecha(item.fecha)}</Text>
-        {item.numero_requerimiento ? (
-          <Text style={s.numReq}>Req: {item.numero_requerimiento}</Text>
-        ) : null}
-      </View>
-    </TouchableOpacity>
-  );
-}
-
-/* ── Componentes de apoyo ────────────────────────────────────────────────────── */
 function Seccion({ label }) {
   return (
     <View style={s.seccion}>
@@ -539,16 +35,19 @@ function Seccion({ label }) {
     </View>
   );
 }
-function CampoLabel({ label }) {
-  return <Text style={s.label}>{label}</Text>;
+function CampoLabel({ label, opcional }) {
+  return (
+    <Text style={s.label}>
+      {label}{opcional ? <Text style={s.labelOpc}> (opcional)</Text> : null}
+    </Text>
+  );
 }
 function CampoFecha({ label, value, onChange }) {
   const [show, setShow] = useState(false);
   const parseDate = (str) => {
     if (!str) return new Date();
     const [y, m, d] = str.split('-').map(Number);
-    if (y && m && d) return new Date(y, m - 1, d);
-    return new Date();
+    return (y && m && d) ? new Date(y, m - 1, d) : new Date();
   };
   const fmt = (date) =>
     `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
@@ -587,6 +86,488 @@ function InfoFila({ label, valor }) {
   );
 }
 
+/* ── Selector de artículo del catálogo ───────────────────────────────────────── */
+function ArticuloPicker({ articulos, value, onChange }) {
+  const [texto,   setTexto]   = useState('');
+  const [abierto, setAbierto] = useState(false);
+
+  useEffect(() => {
+    setTexto(value ? `${value.codigo} — ${value.nombre}` : '');
+  }, [value]);
+
+  const filtrados = texto.length > 0 && !value
+    ? articulos.filter(a =>
+        a.nombre.toLowerCase().includes(texto.toLowerCase()) ||
+        a.codigo.toLowerCase().includes(texto.toLowerCase())
+      ).slice(0, 6)
+    : [];
+
+  function seleccionar(art) {
+    onChange(art);
+    setTexto(`${art.codigo} — ${art.nombre}`);
+    setAbierto(false);
+  }
+
+  function onChangeTexto(t) {
+    setTexto(t);
+    if (value) onChange(null);
+    setAbierto(true);
+  }
+
+  return (
+    <View style={{ zIndex: 10 }}>
+      <TextInput
+        style={[s.input, value && { borderColor: ACCENT }]}
+        value={texto}
+        onChangeText={onChangeTexto}
+        onFocus={() => setAbierto(true)}
+        placeholder="Buscar artículo por nombre o código..."
+        placeholderTextColor="#94A3B8"
+      />
+      {abierto && filtrados.length > 0 && (
+        <View style={s.dropdown}>
+          {filtrados.map(a => (
+            <TouchableOpacity key={a.id} onPress={() => seleccionar(a)}
+              style={s.dropdownItem} activeOpacity={0.7}>
+              <Text style={s.dropdownCodigo}>#{a.codigo}</Text>
+              <Text style={s.dropdownNombre}>{a.nombre}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+/* ── Fila de ítem dentro del formulario ──────────────────────────────────────── */
+function ItemRow({ item, index, articulos, onChange, onRemove }) {
+  return (
+    <View style={s.itemBox}>
+      {/* Cabecera ítem */}
+      <View style={s.itemBoxHeader}>
+        <View style={s.itemBoxNum}>
+          <Text style={s.itemBoxNumTxt}>{index + 1}</Text>
+        </View>
+        <Text style={s.itemBoxTitulo}>Artículo {index + 1}</Text>
+        <TouchableOpacity onPress={onRemove} hitSlop={{ top:8, bottom:8, left:8, right:8 }}>
+          <Text style={s.itemBoxDel}>✕</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Artículo */}
+      <CampoLabel label="📦 Artículo" />
+      <ArticuloPicker
+        articulos={articulos}
+        value={item.articulo}
+        onChange={art => onChange({ ...item, articulo: art })}
+      />
+
+      {/* Responsable */}
+      <CampoLabel label="👤 Nombre del responsable" />
+      <TextInput
+        style={s.input}
+        value={item.nombre_responsable}
+        onChangeText={v => onChange({ ...item, nombre_responsable: v.toUpperCase() })}
+        placeholder="Nombre completo"
+        placeholderTextColor="#94A3B8"
+        autoCapitalize="characters"
+      />
+
+      <CampoLabel label="🔢 Código del responsable" opcional />
+      <TextInput
+        style={s.input}
+        value={item.codigo_responsable}
+        onChangeText={v => onChange({ ...item, codigo_responsable: v })}
+        placeholder="Código del empleado"
+        placeholderTextColor="#94A3B8"
+        keyboardType="numeric"
+      />
+    </View>
+  );
+}
+
+/* ── Modal: nuevo requerimiento ──────────────────────────────────────────────── */
+const ITEM_VACIO = () => ({
+  id: mkId(),
+  articulo: null,
+  nombre_responsable: '',
+  codigo_responsable: '',
+});
+
+function ModalNuevo({ visible, onClose, onGuardado }) {
+  const [fecha,         setFecha]         = useState('');
+  const [nombreAutoriza, setNombreAutoriza] = useState('');
+  const [items,         setItems]         = useState([ITEM_VACIO()]);
+  const [articulos,     setArticulos]     = useState([]);
+  const [guardando,     setGuardando]     = useState(false);
+  const [error,         setError]         = useState('');
+
+  useEffect(() => {
+    if (!visible) return;
+    setFecha(fechaHoy());
+    setNombreAutoriza('');
+    setItems([ITEM_VACIO()]);
+    setError('');
+    // Cargar artículos activos del catálogo
+    supabase.from('articulos').select('*').eq('estado', 'Activo')
+      .order('nombre').then(({ data }) => setArticulos(data || []));
+  }, [visible]);
+
+  function agregarItem() {
+    setItems(prev => [...prev, ITEM_VACIO()]);
+  }
+
+  function quitarItem(id) {
+    if (items.length === 1) return;
+    setItems(prev => prev.filter(i => i.id !== id));
+  }
+
+  function actualizarItem(id, nuevo) {
+    setItems(prev => prev.map(i => i.id === id ? { ...i, ...nuevo } : i));
+  }
+
+  async function guardar() {
+    if (!fecha) { setError('Selecciona la fecha.'); return; }
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (!it.articulo) { setError(`Selecciona el artículo ${i + 1}.`); return; }
+      if (!it.nombre_responsable.trim()) { setError(`Ingresa el responsable del artículo ${i + 1}.`); return; }
+    }
+    setGuardando(true); setError('');
+    try {
+      const { data: userData } = await supabase.auth.getUser();
+      const uid = userData?.user?.id ?? null;
+      const itemsGuardar = items.map(it => ({
+        articulo_id:        it.articulo.id,
+        codigo_articulo:    it.articulo.codigo,
+        tipo:               it.articulo.nombre,
+        nombre_responsable: it.nombre_responsable.trim(),
+        codigo_responsable: it.codigo_responsable.trim() || null,
+        codigo_principal:   null,
+        codigo_secundario:  null,
+      }));
+      const { error: err } = await supabase.from('requerimientos').insert({
+        tecnico_id:         uid,
+        fecha,
+        tipo:               itemsGuardar.map(i => i.tipo).join(', '),
+        items:              itemsGuardar,
+        nombre_responsable: itemsGuardar[0].nombre_responsable,
+        codigo_responsable: itemsGuardar[0].codigo_responsable || null,
+        nombre_autoriza:    nombreAutoriza.trim() || null,
+        estado:             'pendiente',
+      });
+      if (err) throw err;
+      onGuardado();
+    } catch (e) { setError(e.message); }
+    finally { setGuardando(false); }
+  }
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAwareSheet onClose={onClose}>
+        <View style={sh.sheet}>
+          <View style={[sh.header, { backgroundColor: ACCENT }]}>
+            <View style={sh.dragArea}><View style={sh.dragPill} /></View>
+            <View style={sh.titleRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={sh.titulo}>📋 Nuevo Requerimiento</Text>
+                <Text style={sh.sub}>Solicitud de artículos</Text>
+              </View>
+              <TouchableOpacity onPress={onClose} style={sh.closeBtn}>
+                <Text style={sh.closeTxt}>✕</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <ScrollView style={sh.body} keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+
+            <Seccion label="SOLICITUD" />
+            <CampoFecha label="📅 Fecha de solicitud" value={fecha} onChange={setFecha} />
+
+            <CampoLabel label="✅ Nombre de quien autoriza" opcional />
+            <TextInput
+              style={s.input}
+              value={nombreAutoriza}
+              onChangeText={v => setNombreAutoriza(v.toUpperCase())}
+              placeholder="Nombre del autorizante"
+              placeholderTextColor="#94A3B8"
+              autoCapitalize="characters"
+            />
+
+            <Seccion label={`ARTÍCULOS (${items.length})`} />
+
+            {items.map((item, index) => (
+              <ItemRow
+                key={item.id}
+                item={item}
+                index={index}
+                articulos={articulos}
+                onChange={nuevo => actualizarItem(item.id, nuevo)}
+                onRemove={() => quitarItem(item.id)}
+              />
+            ))}
+
+            <TouchableOpacity style={s.addItemBtn} onPress={agregarItem} activeOpacity={0.8}>
+              <Text style={s.addItemBtnTxt}>＋ Agregar otro artículo</Text>
+            </TouchableOpacity>
+
+          </ScrollView>
+
+          <View style={sh.footer}>
+            {error ? <Text style={sh.errorTxt}>{error}</Text> : null}
+            <TouchableOpacity
+              style={[sh.btnGuardar, { backgroundColor: ACCENT }, guardando && sh.btnDisabled]}
+              onPress={guardar} disabled={guardando} activeOpacity={0.85}>
+              {guardando
+                ? <ActivityIndicator color="#fff" size="small" />
+                : <Text style={sh.btnGuardarTxt}>📋  Guardar requerimiento</Text>
+              }
+            </TouchableOpacity>
+          </View>
+        </View>
+      </KeyboardAwareSheet>
+    </Modal>
+  );
+}
+
+/* ── Modal: ingresar activos fijos por ítem ──────────────────────────────────── */
+function ModalActivos({ visible, onClose, registro, onGuardado }) {
+  const [itemsActivos, setItemsActivos] = useState([]);
+  const [numReq,       setNumReq]       = useState('');
+  const [guardando,    setGuardando]    = useState(false);
+  const [error,        setError]        = useState('');
+
+  useEffect(() => {
+    if (!visible || !registro) return;
+    const fuente = registro.items?.length
+      ? registro.items
+      : [{ tipo: registro.tipo || 'Equipo' }];
+    setItemsActivos(fuente.map(i => ({
+      tipo:               i.tipo || i.nombre || '',
+      nombre_responsable: i.nombre_responsable || '',
+      principal:          '',
+      secundario:         '',
+    })));
+    setNumReq('');
+    setError('');
+  }, [visible, registro]);
+
+  function setItemField(idx, campo, val) {
+    setItemsActivos(arr => arr.map((item, i) => i === idx ? { ...item, [campo]: val } : item));
+  }
+
+  async function guardar() {
+    setGuardando(true); setError('');
+    try {
+      const orig = registro.items?.length
+        ? registro.items
+        : [{ tipo: registro.tipo || 'Equipo' }];
+      const itemsSaved = orig.map((orig_item, idx) => ({
+        ...orig_item,
+        codigo_principal:  itemsActivos[idx]?.principal.trim()  || null,
+        codigo_secundario: itemsActivos[idx]?.secundario.trim() || null,
+      }));
+      const primero = itemsSaved[0] || {};
+      const { error: err } = await supabase.from('requerimientos').update({
+        items:                    itemsSaved,
+        codigo_activo_principal:  primero.codigo_principal  || null,
+        codigo_activo_secundario: primero.codigo_secundario || null,
+        numero_requerimiento:     numReq.trim() || null,
+        estado:                   'completado',
+      }).eq('id', registro.id);
+      if (err) throw err;
+      onGuardado();
+    } catch (e) { setError(e.message); }
+    finally { setGuardando(false); }
+  }
+
+  if (!registro) return null;
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAwareSheet onClose={onClose}>
+        <View style={sh.sheet}>
+          <View style={[sh.header, { backgroundColor: '#166534' }]}>
+            <View style={sh.dragArea}><View style={sh.dragPill} /></View>
+            <View style={sh.titleRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={sh.titulo}>🏷 Activos Fijos</Text>
+                <Text style={sh.sub}>{itemsActivos.length} artículo{itemsActivos.length !== 1 ? 's' : ''}</Text>
+              </View>
+              <TouchableOpacity onPress={onClose} style={sh.closeBtn}>
+                <Text style={sh.closeTxt}>✕</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <ScrollView style={sh.body} keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+
+            {itemsActivos.map((item, idx) => (
+              <View key={idx}>
+                <Seccion label={`ARTÍCULO ${idx + 1}: ${item.tipo.toUpperCase()}`} />
+                {item.nombre_responsable ? (
+                  <View style={s.responsableBadge}>
+                    <Text style={s.responsableBadgeTxt}>👤 {item.nombre_responsable}</Text>
+                  </View>
+                ) : null}
+                <CampoLabel label="🏷 Código de activo fijo" opcional />
+                <TextInput
+                  value={item.principal}
+                  onChangeText={v => setItemField(idx, 'principal', v)}
+                  placeholder="Ej: ACT-0012345"
+                  placeholderTextColor="#94A3B8"
+                  style={s.input}
+                />
+                <CampoLabel label="🏷 Código secundario" opcional />
+                <TextInput
+                  value={item.secundario}
+                  onChangeText={v => setItemField(idx, 'secundario', v)}
+                  placeholder="Ej: ACT-0067890"
+                  placeholderTextColor="#94A3B8"
+                  style={s.input}
+                />
+              </View>
+            ))}
+
+            <Seccion label="NÚMERO DE REQUERIMIENTO" />
+            <CampoLabel label="📝 Número de requerimiento" opcional />
+            <TextInput
+              value={numReq}
+              onChangeText={setNumReq}
+              placeholder="Ej: REQ-2026-0042"
+              placeholderTextColor="#94A3B8"
+              style={s.input}
+            />
+
+          </ScrollView>
+
+          <View style={sh.footer}>
+            {error ? <Text style={sh.errorTxt}>{error}</Text> : null}
+            <TouchableOpacity
+              style={[sh.btnGuardar, { backgroundColor: '#166534' }, guardando && sh.btnDisabled]}
+              onPress={guardar} disabled={guardando} activeOpacity={0.85}>
+              {guardando
+                ? <ActivityIndicator color="#fff" size="small" />
+                : <Text style={sh.btnGuardarTxt}>✅  Completar requerimiento</Text>
+              }
+            </TouchableOpacity>
+          </View>
+        </View>
+      </KeyboardAwareSheet>
+    </Modal>
+  );
+}
+
+/* ── Modal: ver detalle ──────────────────────────────────────────────────────── */
+function ModalVer({ visible, onClose, registro }) {
+  if (!registro) return null;
+  const completado = registro.estado === 'completado';
+  const items = registro.items?.length
+    ? registro.items
+    : registro.tipo ? [{ tipo: registro.tipo }] : [];
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAwareSheet onClose={onClose}>
+        <View style={sh.sheet}>
+          <View style={[sh.header, { backgroundColor: completado ? '#166534' : ACCENT }]}>
+            <View style={sh.dragArea}><View style={sh.dragPill} /></View>
+            <View style={sh.titleRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={sh.titulo}>📋 Requerimiento</Text>
+                <Text style={sh.sub}>{completado ? '✅ Completado' : '🕐 Pendiente'} · {items.length} artículo{items.length !== 1 ? 's' : ''}</Text>
+              </View>
+              <TouchableOpacity onPress={onClose} style={sh.closeBtn}>
+                <Text style={sh.closeTxt}>✕</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <ScrollView style={sh.body} showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 24 }}>
+
+            <Seccion label="SOLICITUD" />
+            <InfoFila label="📅 Fecha"       valor={fmtFecha(registro.fecha)} />
+            <InfoFila label="✅ Autoriza"    valor={registro.nombre_autoriza} />
+            {registro.numero_requerimiento && (
+              <InfoFila label="📝 N.º req."  valor={registro.numero_requerimiento} />
+            )}
+
+            <Seccion label={`ARTÍCULOS (${items.length})`} />
+            {items.map((item, idx) => (
+              <View key={idx} style={s.itemDetalle}>
+                <View style={s.itemDetalleHeader}>
+                  <View style={s.itemDetalleNum}>
+                    <Text style={s.itemDetalleNumTxt}>{idx + 1}</Text>
+                  </View>
+                  <Text style={s.itemDetalleTipo}>{item.tipo || item.nombre || '—'}</Text>
+                </View>
+                {item.nombre_responsable && (
+                  <InfoFila label="👤 Responsable"  valor={item.nombre_responsable} />
+                )}
+                {item.codigo_responsable && (
+                  <InfoFila label="🔢 Código"        valor={item.codigo_responsable} />
+                )}
+                {completado && item.codigo_principal && (
+                  <InfoFila label="🏷 Activo princ." valor={item.codigo_principal} />
+                )}
+                {completado && item.codigo_secundario && (
+                  <InfoFila label="🏷 Activo secund." valor={item.codigo_secundario} />
+                )}
+              </View>
+            ))}
+
+          </ScrollView>
+        </View>
+      </KeyboardAwareSheet>
+    </Modal>
+  );
+}
+
+/* ── Tarjeta ─────────────────────────────────────────────────────────────────── */
+function TarjetaReq({ item, onPress }) {
+  const completado = item.estado === 'completado';
+  const items = item.items?.length ? item.items : null;
+  const count = items ? items.length : 1;
+  const primerTipo = items ? (items[0]?.tipo || items[0]?.nombre || '—') : (item.tipo || '—');
+
+  return (
+    <TouchableOpacity style={s.tarjeta} onPress={() => onPress(item)} activeOpacity={0.75}>
+      <View style={[s.barra, { backgroundColor: completado ? '#22C55E' : '#F59E0B' }]} />
+      <View style={s.cuerpo}>
+        <View style={s.top}>
+          <Text style={[s.tipoTag, { color: ACCENT }]}>
+            📋 {count} artículo{count !== 1 ? 's' : ''}
+          </Text>
+          <View style={[s.badge, { backgroundColor: completado ? '#DCFCE7' : '#FEF3C7' }]}>
+            <Text style={[s.badgeTxt, { color: completado ? '#166534' : '#92400E' }]}>
+              {completado ? '✅ Completado' : '🕐 Pendiente'}
+            </Text>
+          </View>
+        </View>
+
+        <Text style={s.nombreTxt}>
+          {count > 1 ? `${primerTipo} y ${count - 1} más` : primerTipo}
+        </Text>
+
+        {/* Responsables únicos */}
+        {items && (
+          <Text style={s.responsablesTxt} numberOfLines={2}>
+            👤 {[...new Set(items.map(i => i.nombre_responsable).filter(Boolean))].join(' · ') || '—'}
+          </Text>
+        )}
+
+        <Text style={s.fecha}>{fmtFecha(item.fecha)}</Text>
+        {item.numero_requerimiento ? (
+          <Text style={s.numReq}>Req: {item.numero_requerimiento}</Text>
+        ) : null}
+      </View>
+    </TouchableOpacity>
+  );
+}
+
 /* ── PANTALLA PRINCIPAL ──────────────────────────────────────────────────────── */
 export default function RequerimientoScreen({ onMenuPress }) {
   const [lista,        setLista]        = useState([]);
@@ -611,31 +592,21 @@ export default function RequerimientoScreen({ onMenuPress }) {
   const filtrados = lista.filter(r => {
     const q = busqueda.toLowerCase();
     if (!q) return true;
-    return [r.tipo, r.nombre_responsable, r.unidad_negocio, r.numero_requerimiento, r.fecha]
+    const textoItems = (r.items || []).map(i =>
+      [i.tipo, i.nombre, i.nombre_responsable].filter(Boolean).join(' ')
+    ).join(' ');
+    return [r.tipo, r.nombre_responsable, r.numero_requerimiento, r.fecha, textoItems]
       .some(v => (v || '').toLowerCase().includes(q));
   });
 
   const pendientes  = lista.filter(r => r.estado === 'pendiente').length;
   const completados = lista.filter(r => r.estado === 'completado').length;
 
-  function onGuardadoNuevo() {
-    setModalNuevo(false);
-    cargar();
-  }
-
-  function onGuardadoActivos() {
-    setModalActivos(false);
-    setReqPendiente(null);
-    cargar();
-  }
-
   function abrirTarjeta(item) {
     if (item.estado === 'pendiente') {
-      // Pendiente → abrir modal para completar activos y número de requerimiento
       setReqPendiente(item);
       setModalActivos(true);
     } else {
-      // Completado → solo ver detalle
       setSeleccion(item);
       setModalVer(true);
     }
@@ -676,7 +647,7 @@ export default function RequerimientoScreen({ onMenuPress }) {
         <TextInput
           value={busqueda}
           onChangeText={setBusqueda}
-          placeholder="Buscar por tipo, responsable, fecha..."
+          placeholder="Buscar por artículo, responsable, fecha..."
           placeholderTextColor="#94A3B8"
           style={s.searchInput}
         />
@@ -714,13 +685,13 @@ export default function RequerimientoScreen({ onMenuPress }) {
       <ModalNuevo
         visible={modalNuevo}
         onClose={() => setModalNuevo(false)}
-        onGuardado={onGuardadoNuevo}
+        onGuardado={() => { setModalNuevo(false); cargar(); }}
       />
       <ModalActivos
         visible={modalActivos}
         onClose={() => { setModalActivos(false); setReqPendiente(null); cargar(); }}
         registro={reqPendiente}
-        onGuardado={onGuardadoActivos}
+        onGuardado={() => { setModalActivos(false); setReqPendiente(null); cargar(); }}
       />
       <ModalVer
         visible={modalVer}
@@ -760,27 +731,34 @@ const s = StyleSheet.create({
   badge:         { borderRadius: 20, paddingHorizontal: 8, paddingVertical: 3 },
   badgeTxt:      { fontSize: 10, fontWeight: '700' },
   nombreTxt:     { fontSize: 15, fontWeight: '800', color: '#1E293B', marginBottom: 2 },
-  itemsList:     { fontSize: 11, color: '#64748B', marginBottom: 2, fontStyle: 'italic' },
-  meta:          { fontSize: 12, color: '#64748B', marginBottom: 2 },
+  responsablesTxt:{ fontSize: 12, color: '#64748B', marginBottom: 2 },
   fecha:         { fontSize: 11, color: '#94A3B8' },
   numReq:        { fontSize: 11, color: ACCENT, fontWeight: '600', marginTop: 4 },
 
   // Form
   label:         { fontSize: 12, fontWeight: '700', color: '#475569', marginTop: 14, marginBottom: 6 },
+  labelOpc:      { fontWeight: '400', color: '#94A3B8' },
   input:         { backgroundColor: '#F8FAFC', borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: '#1E293B' },
-  dropdown:      { backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 12, marginTop: 4, overflow: 'hidden', zIndex: 100 },
-  dropdownItem:  { paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
-  dropdownTxt:   { fontSize: 14, color: '#334155', fontWeight: '500' },
 
-  // Multi-item
-  itemChip:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#FEF3C7', borderRadius: 10, borderWidth: 1.5, borderColor: '#FDE68A', paddingHorizontal: 12, paddingVertical: 10, marginBottom: 6 },
-  itemChipTxt:   { fontSize: 14, color: '#92400E', fontWeight: '600', flex: 1 },
-  itemChipDel:   { fontSize: 15, color: '#EF4444', fontWeight: '700', paddingLeft: 8 },
-  addItemRow:    { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 6 },
-  addBtn:        { width: 48, height: 48, borderRadius: 12, backgroundColor: ACCENT, alignItems: 'center', justifyContent: 'center' },
-  addBtnDisabled:{ backgroundColor: '#CBD5E1' },
-  addBtnTxt:     { color: '#fff', fontSize: 22, fontWeight: '800', lineHeight: 26 },
-  itemsHint:     { fontSize: 11, color: '#94A3B8', marginTop: 6, textAlign: 'center' },
+  dropdown:      { backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 12, marginTop: 4, overflow: 'hidden', zIndex: 100, elevation: 8, shadowColor: '#000', shadowOpacity: 0.1, shadowOffset: { width: 0, height: 2 }, shadowRadius: 4 },
+  dropdownItem:  { paddingHorizontal: 14, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: '#F1F5F9', flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dropdownCodigo:{ fontSize: 11, fontWeight: '700', color: ACCENT, minWidth: 36 },
+  dropdownNombre:{ fontSize: 13, color: '#334155', fontWeight: '500', flex: 1 },
+
+  // Bloque de ítem en el formulario
+  itemBox:       { backgroundColor: '#FAFBFF', borderRadius: 14, borderWidth: 1.5, borderColor: '#E2E8F0', padding: 14, marginBottom: 12 },
+  itemBoxHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 8 },
+  itemBoxNum:    { width: 24, height: 24, borderRadius: 12, backgroundColor: ACCENT, alignItems: 'center', justifyContent: 'center' },
+  itemBoxNumTxt: { color: '#fff', fontSize: 12, fontWeight: '800' },
+  itemBoxTitulo: { flex: 1, fontSize: 13, fontWeight: '700', color: '#334155' },
+  itemBoxDel:    { fontSize: 16, color: '#EF4444', fontWeight: '700' },
+
+  addItemBtn:    { borderRadius: 12, borderWidth: 1.5, borderColor: ACCENT, borderStyle: 'dashed', paddingVertical: 14, alignItems: 'center', marginTop: 4 },
+  addItemBtnTxt: { color: ACCENT, fontSize: 14, fontWeight: '700' },
+
+  // Badge responsable en ModalActivos
+  responsableBadge:    { backgroundColor: '#FEF3C7', borderRadius: 10, borderWidth: 1, borderColor: '#FDE68A', paddingHorizontal: 12, paddingVertical: 8, marginBottom: 4 },
+  responsableBadgeTxt: { fontSize: 13, color: '#92400E', fontWeight: '600' },
 
   seccion:       { flexDirection: 'row', alignItems: 'center', marginTop: 20, marginBottom: 4 },
   seccionLinea:  { flex: 1, height: 1, backgroundColor: '#E2E8F0' },
@@ -789,22 +767,29 @@ const s = StyleSheet.create({
   infoFila:      { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
   infoLabel:     { width: 130, fontSize: 12, fontWeight: '700', color: '#64748B' },
   infoVal:       { flex: 1, fontSize: 13, color: '#1E293B', fontWeight: '500' },
+
+  // Detalle ítem en ModalVer
+  itemDetalle:       { backgroundColor: '#F8FAFC', borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0', padding: 12, marginBottom: 8 },
+  itemDetalleHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
+  itemDetalleNum:    { width: 22, height: 22, borderRadius: 11, backgroundColor: ACCENT, alignItems: 'center', justifyContent: 'center' },
+  itemDetalleNumTxt: { color: '#fff', fontSize: 11, fontWeight: '800' },
+  itemDetalleTipo:   { flex: 1, fontSize: 13, fontWeight: '700', color: '#1E293B' },
 });
 
 const sh = StyleSheet.create({
-  sheet:      { height: '85%', backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
-  header:     { paddingTop: 4, paddingBottom: 16, paddingHorizontal: 16 },
-  dragArea:   { alignItems: 'center', paddingTop: 8, paddingBottom: 10 },
-  dragPill:   { width: 36, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)' },
-  titleRow:   { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  titulo:     { color: '#fff', fontSize: 17, fontWeight: '800' },
-  sub:        { color: 'rgba(255,255,255,0.75)', fontSize: 12, marginTop: 2 },
-  closeBtn:   { width: 32, height: 32, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
-  closeTxt:   { color: '#fff', fontSize: 16, fontWeight: '700' },
-  body:       { flex: 1, paddingHorizontal: 16 },
-  footer:     { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, borderTopWidth: 1, borderTopColor: '#F1F5F9' },
-  btnGuardar: { borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
-  btnDisabled:{ opacity: 0.5 },
+  sheet:         { height: '85%', backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
+  header:        { paddingTop: 4, paddingBottom: 16, paddingHorizontal: 16 },
+  dragArea:      { alignItems: 'center', paddingTop: 8, paddingBottom: 10 },
+  dragPill:      { width: 36, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)' },
+  titleRow:      { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  titulo:        { color: '#fff', fontSize: 17, fontWeight: '800' },
+  sub:           { color: 'rgba(255,255,255,0.75)', fontSize: 12, marginTop: 2 },
+  closeBtn:      { width: 32, height: 32, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  closeTxt:      { color: '#fff', fontSize: 16, fontWeight: '700' },
+  body:          { flex: 1, paddingHorizontal: 16 },
+  footer:        { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, borderTopWidth: 1, borderTopColor: '#F1F5F9' },
+  btnGuardar:    { borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
+  btnDisabled:   { opacity: 0.5 },
   btnGuardarTxt: { color: '#fff', fontSize: 15, fontWeight: '800' },
-  errorTxt:   { color: '#DC2626', fontSize: 12, marginBottom: 8, textAlign: 'center' },
+  errorTxt:      { color: '#DC2626', fontSize: 12, marginBottom: 8, textAlign: 'center' },
 });
