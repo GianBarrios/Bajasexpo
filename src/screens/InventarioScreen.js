@@ -18,7 +18,7 @@ import { C, T, R, SH, SHARED } from '../theme';
 
 const VACIO = {
   activo: '', localidad: '', fecha: '', tecnico: '', ubicacion: '',
-  responsableActivo: '', empresa: '', ordenC: '', estado: '', garantia: '',
+  responsableActivo: '', empresa: '', ordenC: '', estado: 'Activo', garantia: '',
   tipo: '', marca: '', modelo: '', serie: '', host: '', mac: '', ip: '',
   almacenamiento: '', ram: '', arq: '', familia: '',
   generacionSKU: '', frec: '', otros: '',
@@ -58,6 +58,83 @@ function CampoFecha({ label, value, onChangeText }) {
           }}
         />
       )}
+    </View>
+  );
+}
+
+// ─── Estados de inventario ───────────────────────────────────────────────────
+
+const ESTADOS_INV = [
+  { label: 'Nuevo',           color: '#2563EB', bg: '#EFF6FF', border: '#BFDBFE' },
+  { label: 'Activo',          color: '#166534', bg: '#DCFCE7', border: '#BBF7D0' },
+  { label: 'Reparación',      color: '#92400E', bg: '#FEF3C7', border: '#FDE68A' },
+  { label: 'Proceso de baja', color: '#C2410C', bg: '#FEF0E7', border: '#FDBA74' },
+  { label: 'Baja',            color: '#991B1B', bg: '#FEE2E2', border: '#FECACA' },
+];
+
+function SelectorEstado({ value, onChange }) {
+  return (
+    <View style={{ marginBottom: 12 }}>
+      <Text style={{ fontSize: 12, color: '#64748b', marginBottom: 8, fontWeight: '500' }}>Estado</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {ESTADOS_INV.map(e => {
+          const sel = value === e.label;
+          return (
+            <TouchableOpacity
+              key={e.label}
+              onPress={() => onChange(e.label)}
+              activeOpacity={0.75}
+              style={{
+                paddingHorizontal: 14, paddingVertical: 9,
+                borderRadius: 10, borderWidth: 1.5,
+                borderColor: sel ? e.color : '#E2E8F0',
+                backgroundColor: sel ? e.bg : '#F8FAFC',
+              }}>
+              <Text style={{
+                fontSize: 12, fontWeight: sel ? '800' : '500',
+                color: sel ? e.color : '#64748B',
+              }}>
+                {e.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+// ─── Selector de estado para filtros (incluye opción "Todos") ─────────────────
+
+function SelectorEstadoFiltro({ value, onChange }) {
+  const opciones = [{ label: 'Todos', color: '#475569', bg: '#F1F5F9', border: '#CBD5E1' }, ...ESTADOS_INV];
+  return (
+    <View style={{ marginBottom: 12 }}>
+      <Text style={{ fontSize: 12, color: '#64748b', marginBottom: 8, fontWeight: '500' }}>Estado</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {opciones.map(e => {
+          const sel = (value === e.label) || (e.label === 'Todos' && !value);
+          return (
+            <TouchableOpacity
+              key={e.label}
+              onPress={() => onChange(e.label === 'Todos' ? '' : e.label)}
+              activeOpacity={0.75}
+              style={{
+                paddingHorizontal: 12, paddingVertical: 8,
+                borderRadius: 10, borderWidth: 1.5,
+                borderColor: sel ? e.color : '#E2E8F0',
+                backgroundColor: sel ? e.bg : '#F8FAFC',
+              }}>
+              <Text style={{
+                fontSize: 12, fontWeight: sel ? '800' : '500',
+                color: sel ? e.color : '#64748B',
+              }}>
+                {e.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -186,7 +263,7 @@ function FormularioEquipo({ visible, inicial, nombreTecnico, onGuardar, onCerrar
 
           {/* ── ESTADO ── */}
           <SeccionHeader titulo="ESTADO" icono="📋" />
-          <CampoForm label="Estado"    value={datos.estado}   onChangeText={set('estado')}   placeholder="ej: Activo, En reparación, Baja" />
+          <SelectorEstado value={datos.estado} onChange={v => set('estado')(v)} />
           <CampoForm label="Garantía"  value={datos.garantia} onChangeText={set('garantia')} placeholder="ej: Hasta 2026-12-01" />
 
           {/* ── EQUIPO ── */}
@@ -307,7 +384,7 @@ function ModalReporte({ visible, onCerrar }) {
           <CampoForm label="Responsable Activo" value={filtros.responsable} onChangeText={set('responsable')} placeholder="Nombre del responsable" />
           <CampoForm label="Tipo de Equipo"    value={filtros.tipo}        onChangeText={set('tipo')}        placeholder="ej: Laptop, Desktop" />
           <CampoForm label="Marca"             value={filtros.marca}       onChangeText={set('marca')}       placeholder="ej: HP, Dell, Lenovo" />
-          <CampoForm label="Estado"            value={filtros.estado}      onChangeText={set('estado')}      placeholder="ej: Activo, Baja" />
+          <SelectorEstadoFiltro value={filtros.estado} onChange={v => set('estado')(v)} />
 
           {/* ── Nota ── */}
           {!tieneFiltros && (
