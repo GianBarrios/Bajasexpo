@@ -195,17 +195,19 @@ const ITEM_VACIO = () => ({
 });
 
 function ModalNuevo({ visible, onClose, onGuardado }) {
-  const [fecha,         setFecha]         = useState('');
+  const [fecha,          setFecha]          = useState('');
   const [nombreAutoriza, setNombreAutoriza] = useState('');
-  const [items,         setItems]         = useState([ITEM_VACIO()]);
-  const [articulos,     setArticulos]     = useState([]);
-  const [guardando,     setGuardando]     = useState(false);
-  const [error,         setError]         = useState('');
+  const [unidadNegocio,  setUnidadNegocio]  = useState('');
+  const [items,          setItems]          = useState([ITEM_VACIO()]);
+  const [articulos,      setArticulos]      = useState([]);
+  const [guardando,      setGuardando]      = useState(false);
+  const [error,          setError]          = useState('');
 
   useEffect(() => {
     if (!visible) return;
     setFecha(fechaHoy());
     setNombreAutoriza('');
+    setUnidadNegocio('');
     setItems([ITEM_VACIO()]);
     setError('');
     // Cargar artículos activos del catálogo
@@ -254,6 +256,7 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
         nombre_responsable: itemsGuardar[0].nombre_responsable,
         codigo_responsable: itemsGuardar[0].codigo_responsable || null,
         nombre_autoriza:    nombreAutoriza.trim() || null,
+        unidad_negocio:     unidadNegocio.trim().toUpperCase() || null,
         estado:             'pendiente',
       });
       if (err) throw err;
@@ -284,6 +287,16 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
 
             <Seccion label="SOLICITUD" />
             <CampoFecha label="📅 Fecha de solicitud" value={fecha} onChange={setFecha} />
+
+            <CampoLabel label="🏢 Unidad de negocio" opcional />
+            <TextInput
+              style={s.input}
+              value={unidadNegocio}
+              onChangeText={v => setUnidadNegocio(v.toUpperCase())}
+              placeholder="Ej: TECNOLOGÍA, CONTABILIDAD..."
+              placeholderTextColor="#94A3B8"
+              autoCapitalize="characters"
+            />
 
             <CampoLabel label="✅ Nombre de quien autoriza" opcional />
             <TextInput
@@ -490,6 +503,7 @@ function ModalVer({ visible, onClose, registro }) {
 
             <Seccion label="SOLICITUD" />
             <InfoFila label="📅 Fecha"       valor={fmtFecha(registro.fecha)} />
+            <InfoFila label="🏢 Unidad"      valor={registro.unidad_negocio} />
             <InfoFila label="✅ Autoriza"    valor={registro.nombre_autoriza} />
             {registro.numero_requerimiento && (
               <InfoFila label="📝 N.º req."  valor={registro.numero_requerimiento} />
@@ -558,6 +572,9 @@ function TarjetaReq({ item, onPress }) {
             👤 {[...new Set(items.map(i => i.nombre_responsable).filter(Boolean))].join(' · ') || '—'}
           </Text>
         )}
+        {item.unidad_negocio ? (
+          <Text style={[s.responsablesTxt, { color: ACCENT }]}>🏢 {item.unidad_negocio}</Text>
+        ) : null}
 
         <Text style={s.fecha}>{fmtFecha(item.fecha)}</Text>
         {item.numero_requerimiento ? (
