@@ -163,7 +163,23 @@ export async function guardarEquipo(equipo) {
   }
 }
 
+function fechaHace30dias() {
+  const d = new Date();
+  d.setDate(d.getDate() - 30);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+async function promoverNuevosAActivos() {
+  try {
+    await supabase.from('inventario')
+      .update({ estado: 'Activo' })
+      .eq('estado', 'Nuevo')
+      .lte('fecha', fechaHace30dias());
+  } catch (_) {}
+}
+
 export async function obtenerEquipos() {
+  promoverNuevosAActivos(); // fire-and-forget
   try {
     const { data, error } = await conTimeout(
       supabase.from('inventario').select('*').order('created_at', { ascending: false })
