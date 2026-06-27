@@ -168,7 +168,7 @@ function FormularioEquipo({ visible, inicial, nombreTecnico, onGuardar, onCerrar
         >
           {/* ── IDENTIFICACIÓN ── */}
           <SeccionHeader titulo="IDENTIFICACIÓN" icono="🏷️" />
-          <CampoForm label="Activo *"            value={datos.activo}            onChangeText={set('activo')} />
+          <CampoForm label="Activo *"            value={datos.activo}            onChangeText={set('activo')} numeric />
           <CampoForm label="Localidad"           value={datos.localidad}         onChangeText={set('localidad')} />
           <CampoFecha label="Fecha"              value={datos.fecha}             onChangeText={set('fecha')} />
           {/* Técnico se asigna automáticamente desde el perfil del usuario logueado */}
