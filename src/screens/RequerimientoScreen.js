@@ -182,6 +182,16 @@ function ItemRow({ item, index, articulos, onChange, onRemove }) {
         placeholderTextColor="#94A3B8"
         keyboardType="numeric"
       />
+
+      <CampoLabel label="🏢 Unidad de negocio" opcional />
+      <TextInput
+        style={s.input}
+        value={item.unidad_negocio}
+        onChangeText={v => onChange({ ...item, unidad_negocio: v.toUpperCase() })}
+        placeholder="Ej: TECNOLOGÍA, CONTABILIDAD..."
+        placeholderTextColor="#94A3B8"
+        autoCapitalize="characters"
+      />
     </View>
   );
 }
@@ -192,12 +202,12 @@ const ITEM_VACIO = () => ({
   articulo: null,
   nombre_responsable: '',
   codigo_responsable: '',
+  unidad_negocio: '',
 });
 
 function ModalNuevo({ visible, onClose, onGuardado }) {
   const [fecha,          setFecha]          = useState('');
   const [nombreAutoriza, setNombreAutoriza] = useState('');
-  const [unidadNegocio,  setUnidadNegocio]  = useState('');
   const [items,          setItems]          = useState([ITEM_VACIO()]);
   const [articulos,      setArticulos]      = useState([]);
   const [guardando,      setGuardando]      = useState(false);
@@ -207,7 +217,6 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
     if (!visible) return;
     setFecha(fechaHoy());
     setNombreAutoriza('');
-    setUnidadNegocio('');
     setItems([ITEM_VACIO()]);
     setError('');
     // Cargar artículos activos del catálogo
@@ -245,6 +254,7 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
         tipo:               it.articulo.nombre,
         nombre_responsable: it.nombre_responsable.trim(),
         codigo_responsable: it.codigo_responsable.trim() || null,
+        unidad_negocio:     it.unidad_negocio.trim().toUpperCase() || null,
         codigo_principal:   null,
         codigo_secundario:  null,
       }));
@@ -255,8 +265,8 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
         items:              itemsGuardar,
         nombre_responsable: itemsGuardar[0].nombre_responsable,
         codigo_responsable: itemsGuardar[0].codigo_responsable || null,
+        unidad_negocio:     itemsGuardar[0].unidad_negocio || null,
         nombre_autoriza:    nombreAutoriza.trim() || null,
-        unidad_negocio:     unidadNegocio.trim().toUpperCase() || null,
         estado:             'pendiente',
       });
       if (err) throw err;
@@ -287,16 +297,6 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
 
             <Seccion label="SOLICITUD" />
             <CampoFecha label="📅 Fecha de solicitud" value={fecha} onChange={setFecha} />
-
-            <CampoLabel label="🏢 Unidad de negocio" opcional />
-            <TextInput
-              style={s.input}
-              value={unidadNegocio}
-              onChangeText={v => setUnidadNegocio(v.toUpperCase())}
-              placeholder="Ej: TECNOLOGÍA, CONTABILIDAD..."
-              placeholderTextColor="#94A3B8"
-              autoCapitalize="characters"
-            />
 
             <CampoLabel label="✅ Nombre de quien autoriza" opcional />
             <TextInput
@@ -423,6 +423,11 @@ function ModalActivos({ visible, onClose, registro, onGuardado }) {
                 {item.nombre_responsable ? (
                   <View style={s.responsableBadge}>
                     <Text style={s.responsableBadgeTxt}>👤 {item.nombre_responsable}</Text>
+                    {item.unidad_negocio ? (
+                      <Text style={[s.responsableBadgeTxt, { marginTop: 2, fontSize: 11 }]}>
+                        🏢 {item.unidad_negocio}
+                      </Text>
+                    ) : null}
                   </View>
                 ) : null}
                 <CampoLabel label="🏷 Código de activo fijo" opcional />
@@ -524,6 +529,9 @@ function ModalVer({ visible, onClose, registro }) {
                 {item.codigo_responsable && (
                   <InfoFila label="🔢 Código"        valor={item.codigo_responsable} />
                 )}
+                {item.unidad_negocio && (
+                  <InfoFila label="🏢 Unidad"        valor={item.unidad_negocio} />
+                )}
                 {completado && item.codigo_principal && (
                   <InfoFila label="🏷 Activo princ." valor={item.codigo_principal} />
                 )}
@@ -572,9 +580,6 @@ function TarjetaReq({ item, onPress }) {
             👤 {[...new Set(items.map(i => i.nombre_responsable).filter(Boolean))].join(' · ') || '—'}
           </Text>
         )}
-        {item.unidad_negocio ? (
-          <Text style={[s.responsablesTxt, { color: ACCENT }]}>🏢 {item.unidad_negocio}</Text>
-        ) : null}
 
         <Text style={s.fecha}>{fmtFecha(item.fecha)}</Text>
         {item.numero_requerimiento ? (
