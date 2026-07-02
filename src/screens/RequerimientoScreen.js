@@ -640,6 +640,7 @@ function ModalVer({ visible, onClose, registro }) {
 /* ── Modal: nuevo toner ──────────────────────────────────────────────────────── */
 function ModalNuevoToner({ visible, onClose, onGuardado }) {
   const [fecha,      setFecha]      = useState('');
+  const [numeroCaso, setNumeroCaso] = useState('');
   const [items,      setItems]      = useState([TONER_ITEM_VACIO()]);
   const [impresoras, setImpresoras] = useState([]);
   const [guardando,  setGuardando]  = useState(false);
@@ -648,6 +649,7 @@ function ModalNuevoToner({ visible, onClose, onGuardado }) {
   useEffect(() => {
     if (!visible) return;
     setFecha(fechaHoy());
+    setNumeroCaso('');
     setItems([TONER_ITEM_VACIO()]);
     setError('');
     supabase.from('impresoras').select('*').eq('estado', 'Activo')
@@ -674,10 +676,11 @@ function ModalNuevoToner({ visible, onClose, onGuardado }) {
         fecha_recepcion: null,
       }));
       const { error: err } = await supabase.from('requerimientos_toner').insert({
-        tecnico_id: uid,
+        tecnico_id:  uid,
         fecha,
-        items:      itemsGuardar,
-        estado:     'pendiente de recibir',
+        numero_caso: numeroCaso.trim() || null,
+        items:       itemsGuardar,
+        estado:      'pendiente de recibir',
       });
       if (err) throw err;
       onGuardado();
@@ -706,6 +709,16 @@ function ModalNuevoToner({ visible, onClose, onGuardado }) {
             showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
             <Seccion label="SOLICITUD" />
             <CampoFecha label="📅 Fecha de solicitud" value={fecha} onChange={setFecha} />
+
+            <CampoLabel label="🎫 Número de caso" opcional />
+            <TextInput
+              style={s.input}
+              value={numeroCaso}
+              onChangeText={v => setNumeroCaso(v.toUpperCase())}
+              placeholder="Ej: CASO-2026-0042"
+              placeholderTextColor="#94A3B8"
+              autoCapitalize="characters"
+            />
 
             <Seccion label={`TONERS (${items.length})`} />
             {items.map((item, index) => (
@@ -870,7 +883,8 @@ function ModalVerToner({ visible, onClose, registro }) {
           <ScrollView style={sh.body} showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingBottom: 24 }}>
             <Seccion label="SOLICITUD" />
-            <InfoFila label="📅 Fecha" valor={fmtFecha(registro.fecha)} />
+            <InfoFila label="📅 Fecha"       valor={fmtFecha(registro.fecha)} />
+            <InfoFila label="🎫 N.º de caso" valor={registro.numero_caso} />
 
             <Seccion label={`TONERS (${items.length})`} />
             {items.map((item, idx) => (
@@ -960,6 +974,9 @@ function TarjetaToner({ item, onPress }) {
           {count > 1 ? `${primerModelo} y ${count - 1} más` : primerModelo}
         </Text>
         <Text style={s.fecha}>{fmtFecha(item.fecha)}</Text>
+        {item.numero_caso ? (
+          <Text style={[s.numReq, { color: TONER_ACCENT }]}>Caso: {item.numero_caso}</Text>
+        ) : null}
       </View>
     </TouchableOpacity>
   );
