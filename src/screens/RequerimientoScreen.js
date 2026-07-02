@@ -152,7 +152,6 @@ function ImpressoraPicker({ impresoras, value, onChange }) {
   const filtrados = texto.length > 0 && !value
     ? impresoras.filter(a =>
         (a.modelo || '').toLowerCase().includes(texto.toLowerCase()) ||
-        (a.empresa || '').toLowerCase().includes(texto.toLowerCase()) ||
         String(a.activo || '').toLowerCase().includes(texto.toLowerCase())
       ).slice(0, 6)
     : [];
@@ -176,7 +175,7 @@ function ImpressoraPicker({ impresoras, value, onChange }) {
         value={texto}
         onChangeText={onChangeTexto}
         onFocus={() => setAbierto(true)}
-        placeholder="Buscar por modelo, empresa o activo..."
+        placeholder="Buscar por modelo o código de activo..."
         placeholderTextColor="#94A3B8"
         autoCapitalize="characters"
       />
