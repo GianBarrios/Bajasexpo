@@ -8,7 +8,8 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { supabase } from '../services/SupabaseService';
 import KeyboardAwareSheet from '../components/KeyboardAwareSheet';
 
-const ACCENT = '#B45309';
+const ACCENT       = '#B45309';
+const TONER_ACCENT = '#7C3AED';
 
 /* ── Helpers ─────────────────────────────────────────────────────────────────── */
 function fechaHoy() {
@@ -139,11 +140,68 @@ function ArticuloPicker({ articulos, value, onChange }) {
   );
 }
 
-/* ── Fila de ítem dentro del formulario ──────────────────────────────────────── */
+/* ── Selector de impresora ───────────────────────────────────────────────────── */
+function ImpressoraPicker({ impresoras, value, onChange }) {
+  const [texto,   setTexto]   = useState('');
+  const [abierto, setAbierto] = useState(false);
+
+  useEffect(() => {
+    setTexto(value ? `${value.modelo || 'Sin modelo'} — ${value.empresa || ''}` : '');
+  }, [value]);
+
+  const filtrados = texto.length > 0 && !value
+    ? impresoras.filter(a =>
+        (a.modelo || '').toLowerCase().includes(texto.toLowerCase()) ||
+        (a.empresa || '').toLowerCase().includes(texto.toLowerCase()) ||
+        String(a.activo || '').toLowerCase().includes(texto.toLowerCase())
+      ).slice(0, 6)
+    : [];
+
+  function seleccionar(imp) {
+    onChange(imp);
+    setTexto(`${imp.modelo || 'Sin modelo'} — ${imp.empresa || ''}`);
+    setAbierto(false);
+  }
+
+  function onChangeTexto(t) {
+    setTexto(t);
+    if (value) onChange(null);
+    setAbierto(true);
+  }
+
+  return (
+    <View style={{ zIndex: 10 }}>
+      <TextInput
+        style={[s.input, value && { borderColor: TONER_ACCENT }]}
+        value={texto}
+        onChangeText={onChangeTexto}
+        onFocus={() => setAbierto(true)}
+        placeholder="Buscar por modelo, empresa o activo..."
+        placeholderTextColor="#94A3B8"
+        autoCapitalize="characters"
+      />
+      {abierto && filtrados.length > 0 && (
+        <View style={s.dropdown}>
+          {filtrados.map(a => (
+            <TouchableOpacity key={a.id} onPress={() => seleccionar(a)}
+              style={s.dropdownItem} activeOpacity={0.7}>
+              <Text style={[s.dropdownCodigo, { color: TONER_ACCENT }]}>#{a.activo || '—'}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={s.dropdownNombre}>{a.modelo || 'Sin modelo'}</Text>
+                {a.empresa ? <Text style={{ fontSize: 11, color: '#94A3B8' }}>{a.empresa}</Text> : null}
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+/* ── Fila de ítem dentro del formulario (equipo) ─────────────────────────────── */
 function ItemRow({ item, index, articulos, onChange, onRemove }) {
   return (
     <View style={s.itemBox}>
-      {/* Cabecera ítem */}
       <View style={s.itemBoxHeader}>
         <View style={s.itemBoxNum}>
           <Text style={s.itemBoxNumTxt}>{index + 1}</Text>
@@ -154,7 +212,6 @@ function ItemRow({ item, index, articulos, onChange, onRemove }) {
         </TouchableOpacity>
       </View>
 
-      {/* Artículo */}
       <CampoLabel label="📦 Artículo" />
       <ArticuloPicker
         articulos={articulos}
@@ -162,7 +219,6 @@ function ItemRow({ item, index, articulos, onChange, onRemove }) {
         onChange={art => onChange({ ...item, articulo: art })}
       />
 
-      {/* Responsable */}
       <CampoLabel label="👤 Nombre del responsable" />
       <TextInput
         style={s.input}
@@ -196,7 +252,41 @@ function ItemRow({ item, index, articulos, onChange, onRemove }) {
   );
 }
 
-/* ── Modal: nuevo requerimiento ──────────────────────────────────────────────── */
+/* ── Fila de ítem de toner en formulario ─────────────────────────────────────── */
+const TONER_ITEM_VACIO = () => ({ id: mkId(), impresora: null, cantidad: '' });
+
+function TonerItemRow({ item, index, impresoras, onChange, onRemove }) {
+  return (
+    <View style={[s.itemBox, { borderColor: '#EDE9FE' }]}>
+      <View style={s.itemBoxHeader}>
+        <View style={[s.itemBoxNum, { backgroundColor: TONER_ACCENT }]}>
+          <Text style={s.itemBoxNumTxt}>{index + 1}</Text>
+        </View>
+        <Text style={s.itemBoxTitulo}>Toner {index + 1}</Text>
+        <TouchableOpacity onPress={onRemove} hitSlop={{ top:8, bottom:8, left:8, right:8 }}>
+          <Text style={s.itemBoxDel}>✕</Text>
+        </TouchableOpacity>
+      </View>
+      <CampoLabel label="🖨 Modelo de impresora" />
+      <ImpressoraPicker
+        impresoras={impresoras}
+        value={item.impresora}
+        onChange={imp => onChange({ ...item, impresora: imp })}
+      />
+      <CampoLabel label="🔢 Cantidad solicitada" />
+      <TextInput
+        style={s.input}
+        value={item.cantidad}
+        onChangeText={v => onChange({ ...item, cantidad: v })}
+        placeholder="Ej: 2"
+        placeholderTextColor="#94A3B8"
+        keyboardType="numeric"
+      />
+    </View>
+  );
+}
+
+/* ── Modal: nuevo requerimiento (equipo) ─────────────────────────────────────── */
 const ITEM_VACIO = () => ({
   id: mkId(),
   articulo: null,
@@ -219,7 +309,6 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
     setNombreAutoriza('');
     setItems([ITEM_VACIO()]);
     setError('');
-    // Cargar artículos activos del catálogo
     supabase.from('articulos').select('*').eq('estado', 'Activo')
       .order('nombre').then(({ data }) => setArticulos(data || []));
   }, [visible]);
@@ -478,7 +567,7 @@ function ModalActivos({ visible, onClose, registro, onGuardado }) {
   );
 }
 
-/* ── Modal: ver detalle ──────────────────────────────────────────────────────── */
+/* ── Modal: ver detalle (equipo) ─────────────────────────────────────────────── */
 function ModalVer({ visible, onClose, registro }) {
   if (!registro) return null;
   const completado = registro.estado === 'completado';
@@ -548,7 +637,264 @@ function ModalVer({ visible, onClose, registro }) {
   );
 }
 
-/* ── Tarjeta ─────────────────────────────────────────────────────────────────── */
+/* ── Modal: nuevo toner ──────────────────────────────────────────────────────── */
+function ModalNuevoToner({ visible, onClose, onGuardado }) {
+  const [fecha,      setFecha]      = useState('');
+  const [items,      setItems]      = useState([TONER_ITEM_VACIO()]);
+  const [impresoras, setImpresoras] = useState([]);
+  const [guardando,  setGuardando]  = useState(false);
+  const [error,      setError]      = useState('');
+
+  useEffect(() => {
+    if (!visible) return;
+    setFecha(fechaHoy());
+    setItems([TONER_ITEM_VACIO()]);
+    setError('');
+    supabase.from('impresoras').select('*').eq('estado', 'Activo')
+      .order('modelo').then(({ data }) => setImpresoras(data || []));
+  }, [visible]);
+
+  async function guardar() {
+    if (!fecha) { setError('Selecciona la fecha.'); return; }
+    for (let i = 0; i < items.length; i++) {
+      if (!items[i].impresora) { setError(`Selecciona la impresora del toner ${i + 1}.`); return; }
+      if (!items[i].cantidad.trim()) { setError(`Ingresa la cantidad del toner ${i + 1}.`); return; }
+    }
+    setGuardando(true); setError('');
+    try {
+      const { data: userData } = await supabase.auth.getUser();
+      const uid = userData?.user?.id ?? null;
+      const itemsGuardar = items.map(it => ({
+        impresora_id:    it.impresora.id,
+        modelo:          it.impresora.modelo || null,
+        empresa:         it.impresora.empresa || null,
+        activo:          it.impresora.activo || null,
+        modelo_toner:    it.impresora.modelo_toner || null,
+        cantidad:        parseInt(it.cantidad) || 1,
+        fecha_recepcion: null,
+      }));
+      const { error: err } = await supabase.from('requerimientos_toner').insert({
+        tecnico_id: uid,
+        fecha,
+        items:      itemsGuardar,
+        estado:     'pendiente de recibir',
+      });
+      if (err) throw err;
+      onGuardado();
+    } catch (e) { setError(e.message); }
+    finally { setGuardando(false); }
+  }
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAwareSheet onClose={onClose}>
+        <View style={sh.sheet}>
+          <View style={[sh.header, { backgroundColor: TONER_ACCENT }]}>
+            <View style={sh.dragArea}><View style={sh.dragPill} /></View>
+            <View style={sh.titleRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={sh.titulo}>🖨 Toner de Impresora</Text>
+                <Text style={sh.sub}>Nueva solicitud de toner</Text>
+              </View>
+              <TouchableOpacity onPress={onClose} style={sh.closeBtn}>
+                <Text style={sh.closeTxt}>✕</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <ScrollView style={sh.body} keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+            <Seccion label="SOLICITUD" />
+            <CampoFecha label="📅 Fecha de solicitud" value={fecha} onChange={setFecha} />
+
+            <Seccion label={`TONERS (${items.length})`} />
+            {items.map((item, index) => (
+              <TonerItemRow
+                key={item.id}
+                item={item}
+                index={index}
+                impresoras={impresoras}
+                onChange={nuevo => setItems(prev => prev.map(i => i.id === item.id ? { ...i, ...nuevo } : i))}
+                onRemove={() => { if (items.length > 1) setItems(prev => prev.filter(i => i.id !== item.id)); }}
+              />
+            ))}
+            <TouchableOpacity
+              style={[s.addItemBtn, { borderColor: TONER_ACCENT }]}
+              onPress={() => setItems(prev => [...prev, TONER_ITEM_VACIO()])}
+              activeOpacity={0.8}>
+              <Text style={[s.addItemBtnTxt, { color: TONER_ACCENT }]}>＋ Agregar otro toner</Text>
+            </TouchableOpacity>
+          </ScrollView>
+
+          <View style={sh.footer}>
+            {error ? <Text style={sh.errorTxt}>{error}</Text> : null}
+            <TouchableOpacity
+              style={[sh.btnGuardar, { backgroundColor: TONER_ACCENT }, guardando && sh.btnDisabled]}
+              onPress={guardar} disabled={guardando} activeOpacity={0.85}>
+              {guardando
+                ? <ActivityIndicator color="#fff" size="small" />
+                : <Text style={sh.btnGuardarTxt}>🖨  Guardar solicitud de toner</Text>
+              }
+            </TouchableOpacity>
+          </View>
+        </View>
+      </KeyboardAwareSheet>
+    </Modal>
+  );
+}
+
+/* ── Modal: recepción de toner ───────────────────────────────────────────────── */
+function ModalRecepcionToner({ visible, onClose, registro, onGuardado }) {
+  const [itemsLocal, setItemsLocal] = useState([]);
+  const [guardando,  setGuardando]  = useState(false);
+  const [error,      setError]      = useState('');
+
+  useEffect(() => {
+    if (!visible || !registro) return;
+    setItemsLocal((registro.items || []).map(i => ({ ...i })));
+    setError('');
+  }, [visible, registro]);
+
+  function setItemFecha(idx, fecha) {
+    setItemsLocal(arr => arr.map((item, i) => i === idx ? { ...item, fecha_recepcion: fecha } : item));
+  }
+
+  async function guardar() {
+    setGuardando(true); setError('');
+    try {
+      const todosRecibidos = itemsLocal.every(i => i.fecha_recepcion);
+      const { error: err } = await supabase.from('requerimientos_toner').update({
+        items:  itemsLocal,
+        estado: todosRecibidos ? 'completado' : 'pendiente de recibir',
+      }).eq('id', registro.id);
+      if (err) throw err;
+      onGuardado();
+    } catch (e) { setError(e.message); }
+    finally { setGuardando(false); }
+  }
+
+  if (!registro) return null;
+  const recibidos = itemsLocal.filter(i => i.fecha_recepcion).length;
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAwareSheet onClose={onClose}>
+        <View style={sh.sheet}>
+          <View style={[sh.header, { backgroundColor: '#166534' }]}>
+            <View style={sh.dragArea}><View style={sh.dragPill} /></View>
+            <View style={sh.titleRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={sh.titulo}>📦 Recepción de Toner</Text>
+                <Text style={sh.sub}>{recibidos}/{itemsLocal.length} recibido{recibidos !== 1 ? 's' : ''}</Text>
+              </View>
+              <TouchableOpacity onPress={onClose} style={sh.closeBtn}>
+                <Text style={sh.closeTxt}>✕</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <ScrollView style={sh.body} keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+            {itemsLocal.map((item, idx) => (
+              <View key={idx}>
+                <Seccion label={`TONER ${idx + 1}${item.fecha_recepcion ? ' ✅' : ''}`} />
+                <View style={[s.responsableBadge, { backgroundColor: '#F5F3FF', borderColor: '#EDE9FE' }]}>
+                  <Text style={[s.responsableBadgeTxt, { color: TONER_ACCENT }]}>
+                    🖨 {item.modelo || 'Sin modelo'}
+                  </Text>
+                  {item.empresa ? (
+                    <Text style={[s.responsableBadgeTxt, { marginTop: 2, fontSize: 11, color: '#6B21A8' }]}>
+                      🏢 {item.empresa}
+                    </Text>
+                  ) : null}
+                  {item.modelo_toner ? (
+                    <Text style={[s.responsableBadgeTxt, { marginTop: 2, fontSize: 11, color: '#6B21A8' }]}>
+                      🔖 Toner: {item.modelo_toner}
+                    </Text>
+                  ) : null}
+                  <Text style={[s.responsableBadgeTxt, { marginTop: 2, fontSize: 11, color: '#6B21A8' }]}>
+                    🔢 Cantidad solicitada: {item.cantidad}
+                  </Text>
+                </View>
+                <CampoFecha
+                  label="📅 Fecha de recepción"
+                  value={item.fecha_recepcion || ''}
+                  onChange={fecha => setItemFecha(idx, fecha)}
+                />
+              </View>
+            ))}
+          </ScrollView>
+
+          <View style={sh.footer}>
+            {error ? <Text style={sh.errorTxt}>{error}</Text> : null}
+            <TouchableOpacity
+              style={[sh.btnGuardar, { backgroundColor: '#166534' }, guardando && sh.btnDisabled]}
+              onPress={guardar} disabled={guardando} activeOpacity={0.85}>
+              {guardando
+                ? <ActivityIndicator color="#fff" size="small" />
+                : <Text style={sh.btnGuardarTxt}>✅  Guardar recepción</Text>
+              }
+            </TouchableOpacity>
+          </View>
+        </View>
+      </KeyboardAwareSheet>
+    </Modal>
+  );
+}
+
+/* ── Modal: ver toner ────────────────────────────────────────────────────────── */
+function ModalVerToner({ visible, onClose, registro }) {
+  if (!registro) return null;
+  const completado = registro.estado === 'completado';
+  const items = registro.items || [];
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAwareSheet onClose={onClose}>
+        <View style={sh.sheet}>
+          <View style={[sh.header, { backgroundColor: completado ? '#166534' : TONER_ACCENT }]}>
+            <View style={sh.dragArea}><View style={sh.dragPill} /></View>
+            <View style={sh.titleRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={sh.titulo}>🖨 Toner de Impresora</Text>
+                <Text style={sh.sub}>
+                  {completado ? '✅ Completado' : '🕐 Pendiente de recibir'} · {items.length} toner{items.length !== 1 ? 's' : ''}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={onClose} style={sh.closeBtn}>
+                <Text style={sh.closeTxt}>✕</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <ScrollView style={sh.body} showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 24 }}>
+            <Seccion label="SOLICITUD" />
+            <InfoFila label="📅 Fecha" valor={fmtFecha(registro.fecha)} />
+
+            <Seccion label={`TONERS (${items.length})`} />
+            {items.map((item, idx) => (
+              <View key={idx} style={s.itemDetalle}>
+                <View style={s.itemDetalleHeader}>
+                  <View style={[s.itemDetalleNum, { backgroundColor: item.fecha_recepcion ? '#166534' : TONER_ACCENT }]}>
+                    <Text style={s.itemDetalleNumTxt}>{idx + 1}</Text>
+                  </View>
+                  <Text style={s.itemDetalleTipo}>{item.modelo || 'Sin modelo'}</Text>
+                </View>
+                {item.empresa      && <InfoFila label="🏢 Empresa"     valor={item.empresa} />}
+                {item.modelo_toner && <InfoFila label="🔖 Toner"       valor={item.modelo_toner} />}
+                <InfoFila label="🔢 Cantidad"  valor={String(item.cantidad)} />
+                <InfoFila label="📅 Recepción" valor={item.fecha_recepcion ? fmtFecha(item.fecha_recepcion) : '—'} />
+              </View>
+            ))}
+          </ScrollView>
+        </View>
+      </KeyboardAwareSheet>
+    </Modal>
+  );
+}
+
+/* ── Tarjeta equipo ──────────────────────────────────────────────────────────── */
 function TarjetaReq({ item, onPress }) {
   const completado = item.estado === 'completado';
   const items = item.items?.length ? item.items : null;
@@ -574,7 +920,6 @@ function TarjetaReq({ item, onPress }) {
           {count > 1 ? `${primerTipo} y ${count - 1} más` : primerTipo}
         </Text>
 
-        {/* Responsables únicos */}
         {items && (
           <Text style={s.responsablesTxt} numberOfLines={2}>
             👤 {[...new Set(items.map(i => i.nombre_responsable).filter(Boolean))].join(' · ') || '—'}
@@ -590,16 +935,59 @@ function TarjetaReq({ item, onPress }) {
   );
 }
 
+/* ── Tarjeta toner ───────────────────────────────────────────────────────────── */
+function TarjetaToner({ item, onPress }) {
+  const completado = item.estado === 'completado';
+  const items = item.items || [];
+  const count = items.length;
+  const primerModelo = count > 0 ? (items[0]?.modelo || '—') : '—';
+
+  return (
+    <TouchableOpacity style={s.tarjeta} onPress={() => onPress(item)} activeOpacity={0.75}>
+      <View style={[s.barra, { backgroundColor: completado ? '#22C55E' : '#A855F7' }]} />
+      <View style={s.cuerpo}>
+        <View style={s.top}>
+          <Text style={[s.tipoTag, { color: TONER_ACCENT }]}>
+            🖨 {count} toner{count !== 1 ? 's' : ''}
+          </Text>
+          <View style={[s.badge, { backgroundColor: completado ? '#DCFCE7' : '#F3E8FF' }]}>
+            <Text style={[s.badgeTxt, { color: completado ? '#166534' : '#6B21A8' }]}>
+              {completado ? '✅ Completado' : '🕐 Pendiente de recibir'}
+            </Text>
+          </View>
+        </View>
+        <Text style={s.nombreTxt}>
+          {count > 1 ? `${primerModelo} y ${count - 1} más` : primerModelo}
+        </Text>
+        <Text style={s.fecha}>{fmtFecha(item.fecha)}</Text>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
 /* ── PANTALLA PRINCIPAL ──────────────────────────────────────────────────────── */
 export default function RequerimientoScreen({ onMenuPress }) {
-  const [lista,        setLista]        = useState([]);
-  const [cargando,     setCargando]     = useState(true);
-  const [busqueda,     setBusqueda]     = useState('');
-  const [modalNuevo,   setModalNuevo]   = useState(false);
-  const [modalActivos, setModalActivos] = useState(false);
-  const [modalVer,     setModalVer]     = useState(false);
-  const [seleccion,    setSeleccion]    = useState(null);
-  const [reqPendiente, setReqPendiente] = useState(null);
+  const [tipoVista,       setTipoVista]       = useState('equipo');
+
+  // Estado equipo
+  const [lista,           setLista]           = useState([]);
+  const [cargando,        setCargando]        = useState(true);
+  const [busqueda,        setBusqueda]        = useState('');
+  const [modalNuevo,      setModalNuevo]      = useState(false);
+  const [modalActivos,    setModalActivos]    = useState(false);
+  const [modalVer,        setModalVer]        = useState(false);
+  const [seleccion,       setSeleccion]       = useState(null);
+  const [reqPendiente,    setReqPendiente]    = useState(null);
+
+  // Estado toner
+  const [listaToner,      setListaToner]      = useState([]);
+  const [cargandoToner,   setCargandoToner]   = useState(true);
+  const [busquedaToner,   setBusquedaToner]   = useState('');
+  const [modalNuevoToner, setModalNuevoToner] = useState(false);
+  const [modalRecepcion,  setModalRecepcion]  = useState(false);
+  const [modalVerToner,   setModalVerToner]   = useState(false);
+  const [seleccionToner,  setSeleccionToner]  = useState(null);
+  const [tonerPendiente,  setTonerPendiente]  = useState(null);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -609,7 +997,15 @@ export default function RequerimientoScreen({ onMenuPress }) {
     setCargando(false);
   }, []);
 
-  useEffect(() => { cargar(); }, [cargar]);
+  const cargarToner = useCallback(async () => {
+    setCargandoToner(true);
+    const { data } = await supabase.from('requerimientos_toner')
+      .select('*').order('fecha', { ascending: false });
+    setListaToner(data || []);
+    setCargandoToner(false);
+  }, []);
+
+  useEffect(() => { cargar(); cargarToner(); }, [cargar, cargarToner]);
 
   const filtrados = lista.filter(r => {
     const q = busqueda.toLowerCase();
@@ -621,8 +1017,19 @@ export default function RequerimientoScreen({ onMenuPress }) {
       .some(v => (v || '').toLowerCase().includes(q));
   });
 
-  const pendientes  = lista.filter(r => r.estado === 'pendiente').length;
-  const completados = lista.filter(r => r.estado === 'completado').length;
+  const filtradosToner = listaToner.filter(r => {
+    const q = busquedaToner.toLowerCase();
+    if (!q) return true;
+    const textoItems = (r.items || []).map(i =>
+      [i.modelo, i.empresa, i.modelo_toner].filter(Boolean).join(' ')
+    ).join(' ');
+    return [r.fecha, textoItems].some(v => (v || '').toLowerCase().includes(q));
+  });
+
+  const pendientes       = lista.filter(r => r.estado === 'pendiente').length;
+  const completados      = lista.filter(r => r.estado === 'completado').length;
+  const pendientesToner  = listaToner.filter(r => r.estado === 'pendiente de recibir').length;
+  const completadosToner = listaToner.filter(r => r.estado === 'completado').length;
 
   function abrirTarjeta(item) {
     if (item.estado === 'pendiente') {
@@ -634,6 +1041,25 @@ export default function RequerimientoScreen({ onMenuPress }) {
     }
   }
 
+  function abrirTarjetaToner(item) {
+    if (item.estado === 'pendiente de recibir') {
+      setTonerPendiente(item);
+      setModalRecepcion(true);
+    } else {
+      setSeleccionToner(item);
+      setModalVerToner(true);
+    }
+  }
+
+  function onPressMas() {
+    if (tipoVista === 'equipo') setModalNuevo(true);
+    else setModalNuevoToner(true);
+  }
+
+  const esEquipo = tipoVista === 'equipo';
+  const cargandoActual = esEquipo ? cargando : cargandoToner;
+  const listaActual = esEquipo ? filtrados : filtradosToner;
+
   return (
     <SafeAreaView style={s.screen} edges={['top','bottom']}>
       {/* Header */}
@@ -642,68 +1068,112 @@ export default function RequerimientoScreen({ onMenuPress }) {
           <Text style={{ color: '#fff', fontSize: 18 }}>☰</Text>
         </TouchableOpacity>
         <Text style={s.headerTitulo}>Requerimientos</Text>
-        <TouchableOpacity onPress={() => setModalNuevo(true)} style={s.fabBtn} activeOpacity={0.85}>
+        <TouchableOpacity
+          onPress={onPressMas}
+          style={[s.fabBtn, { backgroundColor: esEquipo ? ACCENT : TONER_ACCENT }]}
+          activeOpacity={0.85}>
           <Text style={{ color: '#fff', fontSize: 20, fontWeight: '700' }}>＋</Text>
         </TouchableOpacity>
       </View>
 
-      {/* KPIs */}
-      <View style={s.kpiRow}>
-        <View style={[s.kpi, { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}>
-          <Text style={[s.kpiNum, { color: ACCENT }]}>{lista.length}</Text>
-          <Text style={s.kpiLabel}>Total</Text>
-        </View>
-        <View style={[s.kpi, { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}>
-          <Text style={[s.kpiNum, { color: '#D97706' }]}>{pendientes}</Text>
-          <Text style={s.kpiLabel}>Pendientes</Text>
-        </View>
-        <View style={[s.kpi, { backgroundColor: '#DCFCE7', borderColor: '#BBF7D0' }]}>
-          <Text style={[s.kpiNum, { color: '#166534' }]}>{completados}</Text>
-          <Text style={s.kpiLabel}>Completados</Text>
-        </View>
+      {/* Tabs tipo */}
+      <View style={s.tabsRow}>
+        <TouchableOpacity
+          style={[s.tab, esEquipo && s.tabActivo]}
+          onPress={() => setTipoVista('equipo')}
+          activeOpacity={0.75}>
+          <Text style={[s.tabTxt, esEquipo && s.tabTxtActivo]}>💻 Equipo de Computación</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[s.tab, !esEquipo && { ...s.tabActivo, borderColor: TONER_ACCENT, backgroundColor: '#F5F3FF' }]}
+          onPress={() => setTipoVista('toner')}
+          activeOpacity={0.75}>
+          <Text style={[s.tabTxt, !esEquipo && { ...s.tabTxtActivo, color: TONER_ACCENT }]}>🖨 Toner de Impresora</Text>
+        </TouchableOpacity>
       </View>
+
+      {/* KPIs */}
+      {esEquipo ? (
+        <View style={s.kpiRow}>
+          <View style={[s.kpi, { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}>
+            <Text style={[s.kpiNum, { color: ACCENT }]}>{lista.length}</Text>
+            <Text style={s.kpiLabel}>Total</Text>
+          </View>
+          <View style={[s.kpi, { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}>
+            <Text style={[s.kpiNum, { color: '#D97706' }]}>{pendientes}</Text>
+            <Text style={s.kpiLabel}>Pendientes</Text>
+          </View>
+          <View style={[s.kpi, { backgroundColor: '#DCFCE7', borderColor: '#BBF7D0' }]}>
+            <Text style={[s.kpiNum, { color: '#166534' }]}>{completados}</Text>
+            <Text style={s.kpiLabel}>Completados</Text>
+          </View>
+        </View>
+      ) : (
+        <View style={s.kpiRow}>
+          <View style={[s.kpi, { backgroundColor: '#F5F3FF', borderColor: '#EDE9FE' }]}>
+            <Text style={[s.kpiNum, { color: TONER_ACCENT }]}>{listaToner.length}</Text>
+            <Text style={s.kpiLabel}>Total</Text>
+          </View>
+          <View style={[s.kpi, { backgroundColor: '#F5F3FF', borderColor: '#EDE9FE' }]}>
+            <Text style={[s.kpiNum, { color: '#6B21A8' }]}>{pendientesToner}</Text>
+            <Text style={s.kpiLabel}>Pendientes</Text>
+          </View>
+          <View style={[s.kpi, { backgroundColor: '#DCFCE7', borderColor: '#BBF7D0' }]}>
+            <Text style={[s.kpiNum, { color: '#166534' }]}>{completadosToner}</Text>
+            <Text style={s.kpiLabel}>Completados</Text>
+          </View>
+        </View>
+      )}
 
       {/* Buscador */}
       <View style={s.searchWrap}>
         <Text style={s.searchIco}>🔍</Text>
         <TextInput
-          value={busqueda}
-          onChangeText={setBusqueda}
-          placeholder="Buscar por artículo, responsable, fecha..."
+          value={esEquipo ? busqueda : busquedaToner}
+          onChangeText={esEquipo ? setBusqueda : setBusquedaToner}
+          placeholder={esEquipo ? 'Buscar por artículo, responsable, fecha...' : 'Buscar por modelo, empresa...'}
           placeholderTextColor="#94A3B8"
           style={s.searchInput}
         />
-        {busqueda ? (
-          <TouchableOpacity onPress={() => setBusqueda('')}>
+        {(esEquipo ? busqueda : busquedaToner) ? (
+          <TouchableOpacity onPress={() => esEquipo ? setBusqueda('') : setBusquedaToner('')}>
             <Text style={{ color: '#94A3B8', fontSize: 16 }}>✕</Text>
           </TouchableOpacity>
         ) : null}
       </View>
 
       {/* Lista */}
-      {cargando ? (
+      {cargandoActual ? (
         <View style={s.centrado}>
-          <ActivityIndicator size="large" color={ACCENT} />
+          <ActivityIndicator size="large" color={esEquipo ? ACCENT : TONER_ACCENT} />
         </View>
-      ) : filtrados.length === 0 ? (
+      ) : listaActual.length === 0 ? (
         <View style={s.centrado}>
-          <Text style={{ fontSize: 40, marginBottom: 12 }}>📋</Text>
+          <Text style={{ fontSize: 40, marginBottom: 12 }}>{esEquipo ? '📋' : '🖨'}</Text>
           <Text style={s.emptyTxt}>Sin requerimientos</Text>
           <Text style={s.emptySub}>
-            {busqueda ? 'Prueba con otros términos' : 'Toca ＋ para registrar uno'}
+            {(esEquipo ? busqueda : busquedaToner) ? 'Prueba con otros términos' : 'Toca ＋ para registrar uno'}
           </Text>
         </View>
-      ) : (
+      ) : esEquipo ? (
         <FlatList
-          data={filtrados}
+          data={listaActual}
           keyExtractor={item => item.id}
           renderItem={({ item }) => <TarjetaReq item={item} onPress={abrirTarjeta} />}
           contentContainerStyle={{ padding: 14, paddingBottom: 100 }}
           showsVerticalScrollIndicator={false}
         />
+      ) : (
+        <FlatList
+          data={listaActual}
+          keyExtractor={item => item.id}
+          renderItem={({ item }) => <TarjetaToner item={item} onPress={abrirTarjetaToner} />}
+          contentContainerStyle={{ padding: 14, paddingBottom: 100 }}
+          showsVerticalScrollIndicator={false}
+        />
       )}
 
-      {/* Modales */}
+      {/* Modales equipo */}
       <ModalNuevo
         visible={modalNuevo}
         onClose={() => setModalNuevo(false)}
@@ -720,6 +1190,24 @@ export default function RequerimientoScreen({ onMenuPress }) {
         onClose={() => { setModalVer(false); setSeleccion(null); }}
         registro={seleccion}
       />
+
+      {/* Modales toner */}
+      <ModalNuevoToner
+        visible={modalNuevoToner}
+        onClose={() => setModalNuevoToner(false)}
+        onGuardado={() => { setModalNuevoToner(false); cargarToner(); }}
+      />
+      <ModalRecepcionToner
+        visible={modalRecepcion}
+        onClose={() => { setModalRecepcion(false); setTonerPendiente(null); cargarToner(); }}
+        registro={tonerPendiente}
+        onGuardado={() => { setModalRecepcion(false); setTonerPendiente(null); cargarToner(); }}
+      />
+      <ModalVerToner
+        visible={modalVerToner}
+        onClose={() => { setModalVerToner(false); setSeleccionToner(null); }}
+        registro={seleccionToner}
+      />
     </SafeAreaView>
   );
 }
@@ -730,9 +1218,15 @@ const s = StyleSheet.create({
   header:        { backgroundColor: '#0d2818', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 },
   menuBtn:       { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   headerTitulo:  { flex: 1, color: '#fff', fontSize: 17, fontWeight: '800', textAlign: 'center', marginHorizontal: 8 },
-  fabBtn:        { width: 36, height: 36, borderRadius: 10, backgroundColor: ACCENT, alignItems: 'center', justifyContent: 'center' },
+  fabBtn:        { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 
-  kpiRow:        { flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
+  tabsRow:       { flexDirection: 'row', marginHorizontal: 14, marginTop: 10, marginBottom: 2, gap: 8 },
+  tab:           { flex: 1, paddingVertical: 9, paddingHorizontal: 6, borderRadius: 12, borderWidth: 1.5, borderColor: '#E2E8F0', backgroundColor: '#fff', alignItems: 'center' },
+  tabActivo:     { borderColor: ACCENT, backgroundColor: '#FFFBEB' },
+  tabTxt:        { fontSize: 11, fontWeight: '700', color: '#94A3B8' },
+  tabTxtActivo:  { color: ACCENT },
+
+  kpiRow:        { flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingVertical: 10 },
   kpi:           { flex: 1, borderRadius: 14, borderWidth: 1.5, paddingVertical: 10, alignItems: 'center' },
   kpiNum:        { fontSize: 22, fontWeight: '900' },
   kpiLabel:      { fontSize: 10, color: '#64748B', marginTop: 2, fontWeight: '600' },
@@ -778,7 +1272,7 @@ const s = StyleSheet.create({
   addItemBtn:    { borderRadius: 12, borderWidth: 1.5, borderColor: ACCENT, borderStyle: 'dashed', paddingVertical: 14, alignItems: 'center', marginTop: 4 },
   addItemBtnTxt: { color: ACCENT, fontSize: 14, fontWeight: '700' },
 
-  // Badge responsable en ModalActivos
+  // Badge responsable
   responsableBadge:    { backgroundColor: '#FEF3C7', borderRadius: 10, borderWidth: 1, borderColor: '#FDE68A', paddingHorizontal: 12, paddingVertical: 8, marginBottom: 4 },
   responsableBadgeTxt: { fontSize: 13, color: '#92400E', fontWeight: '600' },
 
