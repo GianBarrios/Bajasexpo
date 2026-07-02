@@ -252,7 +252,7 @@ function ItemRow({ item, index, articulos, onChange, onRemove }) {
 }
 
 /* ── Fila de ítem de toner en formulario ─────────────────────────────────────── */
-const TONER_ITEM_VACIO = () => ({ id: mkId(), impresora: null, cantidad: '' });
+const TONER_ITEM_VACIO = () => ({ id: mkId(), impresora: null, cantidad: '', numero_caso: '' });
 
 function TonerItemRow({ item, index, impresoras, onChange, onRemove }) {
   return (
@@ -280,6 +280,15 @@ function TonerItemRow({ item, index, impresoras, onChange, onRemove }) {
         placeholder="Ej: 2"
         placeholderTextColor="#94A3B8"
         keyboardType="numeric"
+      />
+      <CampoLabel label="🎫 Número de caso" opcional />
+      <TextInput
+        style={s.input}
+        value={item.numero_caso}
+        onChangeText={v => onChange({ ...item, numero_caso: v.toUpperCase() })}
+        placeholder="Ej: CASO-2026-0042"
+        placeholderTextColor="#94A3B8"
+        autoCapitalize="characters"
       />
     </View>
   );
@@ -639,7 +648,6 @@ function ModalVer({ visible, onClose, registro }) {
 /* ── Modal: nuevo toner ──────────────────────────────────────────────────────── */
 function ModalNuevoToner({ visible, onClose, onGuardado }) {
   const [fecha,      setFecha]      = useState('');
-  const [numeroCaso, setNumeroCaso] = useState('');
   const [items,      setItems]      = useState([TONER_ITEM_VACIO()]);
   const [impresoras, setImpresoras] = useState([]);
   const [guardando,  setGuardando]  = useState(false);
@@ -648,7 +656,6 @@ function ModalNuevoToner({ visible, onClose, onGuardado }) {
   useEffect(() => {
     if (!visible) return;
     setFecha(fechaHoy());
-    setNumeroCaso('');
     setItems([TONER_ITEM_VACIO()]);
     setError('');
     supabase.from('impresoras').select('*').eq('estado', 'Activo')
@@ -672,14 +679,14 @@ function ModalNuevoToner({ visible, onClose, onGuardado }) {
         activo:          it.impresora.activo || null,
         modelo_toner:    it.impresora.modelo_toner || null,
         cantidad:        parseInt(it.cantidad) || 1,
+        numero_caso:     it.numero_caso.trim() || null,
         fecha_recepcion: null,
       }));
       const { error: err } = await supabase.from('requerimientos_toner').insert({
-        tecnico_id:  uid,
+        tecnico_id: uid,
         fecha,
-        numero_caso: numeroCaso.trim() || null,
-        items:       itemsGuardar,
-        estado:      'pendiente de recibir',
+        items:      itemsGuardar,
+        estado:     'pendiente de recibir',
       });
       if (err) throw err;
       onGuardado();
@@ -708,16 +715,6 @@ function ModalNuevoToner({ visible, onClose, onGuardado }) {
             showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
             <Seccion label="SOLICITUD" />
             <CampoFecha label="📅 Fecha de solicitud" value={fecha} onChange={setFecha} />
-
-            <CampoLabel label="🎫 Número de caso" opcional />
-            <TextInput
-              style={s.input}
-              value={numeroCaso}
-              onChangeText={v => setNumeroCaso(v.toUpperCase())}
-              placeholder="Ej: CASO-2026-0042"
-              placeholderTextColor="#94A3B8"
-              autoCapitalize="characters"
-            />
 
             <Seccion label={`TONERS (${items.length})`} />
             {items.map((item, index) => (
@@ -827,6 +824,11 @@ function ModalRecepcionToner({ visible, onClose, registro, onGuardado }) {
                   <Text style={[s.responsableBadgeTxt, { marginTop: 2, fontSize: 11, color: '#6B21A8' }]}>
                     🔢 Cantidad solicitada: {item.cantidad}
                   </Text>
+                  {item.numero_caso ? (
+                    <Text style={[s.responsableBadgeTxt, { marginTop: 2, fontSize: 11, color: '#6B21A8' }]}>
+                      🎫 Caso: {item.numero_caso}
+                    </Text>
+                  ) : null}
                 </View>
                 <CampoFecha
                   label="📅 Fecha de recepción"
@@ -882,8 +884,7 @@ function ModalVerToner({ visible, onClose, registro }) {
           <ScrollView style={sh.body} showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingBottom: 24 }}>
             <Seccion label="SOLICITUD" />
-            <InfoFila label="📅 Fecha"       valor={fmtFecha(registro.fecha)} />
-            <InfoFila label="🎫 N.º de caso" valor={registro.numero_caso} />
+            <InfoFila label="📅 Fecha" valor={fmtFecha(registro.fecha)} />
 
             <Seccion label={`TONERS (${items.length})`} />
             {items.map((item, idx) => (
@@ -894,10 +895,11 @@ function ModalVerToner({ visible, onClose, registro }) {
                   </View>
                   <Text style={s.itemDetalleTipo}>{item.modelo || 'Sin modelo'}</Text>
                 </View>
-                {item.empresa      && <InfoFila label="🏢 Empresa"     valor={item.empresa} />}
-                {item.modelo_toner && <InfoFila label="🔖 Toner"       valor={item.modelo_toner} />}
-                <InfoFila label="🔢 Cantidad"  valor={String(item.cantidad)} />
-                <InfoFila label="📅 Recepción" valor={item.fecha_recepcion ? fmtFecha(item.fecha_recepcion) : '—'} />
+                {item.empresa      && <InfoFila label="🏢 Empresa"      valor={item.empresa} />}
+                {item.modelo_toner && <InfoFila label="🔖 Toner"        valor={item.modelo_toner} />}
+                <InfoFila label="🔢 Cantidad"   valor={String(item.cantidad)} />
+                {item.numero_caso  && <InfoFila label="🎫 N.º de caso"  valor={item.numero_caso} />}
+                <InfoFila label="📅 Recepción"  valor={item.fecha_recepcion ? fmtFecha(item.fecha_recepcion) : '—'} />
               </View>
             ))}
           </ScrollView>
@@ -973,9 +975,6 @@ function TarjetaToner({ item, onPress }) {
           {count > 1 ? `${primerModelo} y ${count - 1} más` : primerModelo}
         </Text>
         <Text style={s.fecha}>{fmtFecha(item.fecha)}</Text>
-        {item.numero_caso ? (
-          <Text style={[s.numReq, { color: TONER_ACCENT }]}>Caso: {item.numero_caso}</Text>
-        ) : null}
       </View>
     </TouchableOpacity>
   );
