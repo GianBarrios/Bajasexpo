@@ -246,8 +246,12 @@ function FormularioEquipo({ visible, inicial, nombreTecnico, onGuardar, onCerrar
           {/* ── IDENTIFICACIÓN ── */}
           <SeccionHeader titulo="IDENTIFICACIÓN" icono="🏷️" />
           <CampoForm label="Activo *"            value={datos.activo}            onChangeText={set('activo')} numeric />
-          <CampoForm label="Localidad"           value={datos.localidad}         onChangeText={set('localidad')} />
+          <CampoForm label="Orden C"             value={datos.ordenC}            onChangeText={set('ordenC')} />
           <CampoFecha label="Fecha"              value={datos.fecha}             onChangeText={set('fecha')} />
+          <SelectorEstado value={datos.estado} onChange={v => set('estado')(v)} />
+          <CampoForm label="Garantía"            value={datos.garantia}          onChangeText={set('garantia')} placeholder="ej: Hasta 2026-12-01" />
+          <CampoForm label="Empresa"             value={datos.empresa}           onChangeText={set('empresa')} />
+          <CampoForm label="Localidad"           value={datos.localidad}         onChangeText={set('localidad')} />
           {/* Técnico se asigna automáticamente desde el perfil del usuario logueado */}
           <View style={{ marginBottom: 12 }}>
             <Text style={{ fontSize: 12, color: '#64748b', marginBottom: 4, fontWeight: '500' }}>Técnico</Text>
@@ -258,13 +262,6 @@ function FormularioEquipo({ visible, inicial, nombreTecnico, onGuardar, onCerrar
           </View>
           <CampoForm label="Ubicación"           value={datos.ubicacion}         onChangeText={set('ubicacion')} />
           <CampoForm label="Responsable Activo"  value={datos.responsableActivo} onChangeText={set('responsableActivo')} />
-          <CampoForm label="Empresa"             value={datos.empresa}           onChangeText={set('empresa')} />
-          <CampoForm label="Orden C"             value={datos.ordenC}            onChangeText={set('ordenC')} />
-
-          {/* ── ESTADO ── */}
-          <SeccionHeader titulo="ESTADO" icono="📋" />
-          <SelectorEstado value={datos.estado} onChange={v => set('estado')(v)} />
-          <CampoForm label="Garantía"  value={datos.garantia} onChangeText={set('garantia')} placeholder="ej: Hasta 2026-12-01" />
 
           {/* ── EQUIPO ── */}
           <SeccionHeader titulo="EQUIPO" icono="🖥️" />
