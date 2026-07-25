@@ -63,9 +63,11 @@ export async function guardarEntrega(datos, archivos) {
       nombre_tecnico:          d.nombre_tecnico          || '',
       firma_tecnico:           datos.firma_tecnico        || null, // sin sanitizar: es base64 data URL
       archivos: {
-        xlsx:     archivos?.xlsx     || null,
-        pdf:      archivos?.pdf      || null,
-        foto_key: archivos?.foto_key || null,
+        xlsx:        archivos?.xlsx        || null,
+        pdf:         archivos?.pdf         || null,
+        foto_key:    archivos?.foto_key    || null,
+        foto_imagen: archivos?.foto_imagen || null,
+        foto_label:  archivos?.foto_label  || null,
       },
     })
     .select()
@@ -129,9 +131,13 @@ export async function actualizarEntrega(id, datos, foto_key) {
     estado_fisico_entrega:   d.estado_fisico_entrega   || '',
     nombre_tecnico:          d.nombre_tecnico          || '',
     firma_tecnico:           datos.firma_tecnico        || null,
-    // Actualizar foto_key en el objeto archivos cuando se proporciona
+    // Actualizar foto en el objeto archivos cuando se proporciona
     ...(foto_key !== undefined && {
-      archivos: { foto_key: foto_key || null },
+      archivos: {
+        foto_key:    foto_key             || null,
+        foto_imagen: datos.foto_imagen    || null,
+        foto_label:  datos.foto_label     || null,
+      },
     }),
   };
 

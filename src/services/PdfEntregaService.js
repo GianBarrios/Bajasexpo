@@ -66,6 +66,11 @@ async function loadAssetBytes(moduleId) {
 // ─── Cargar asset de imagen como base64 (para embedPng) ─────────────────────
 async function assetToBase64(src) {
   try {
+    // Modelo personalizado: src = { uri: 'data:image/png;base64,...' }
+    if (src && typeof src === 'object' && typeof src.uri === 'string' && src.uri.startsWith('data:')) {
+      const [, b64] = src.uri.split('base64,');
+      return b64 || null;
+    }
     const asset = Asset.fromModule(src);
     await asset.downloadAsync();
     const uri = asset.localUri || asset.uri;

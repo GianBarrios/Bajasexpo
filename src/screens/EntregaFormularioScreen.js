@@ -500,16 +500,24 @@ function TabSoftware({ datos, onChange }) {
 
 const ESTADOS_FISICOS = ['EQUIPO NUEVO', 'EQUIPO SEMINUEVO', 'EQUIPO REACONDICIONADO', 'EQUIPO USADO'];
 
-function TabEntrega({ datos, onChange, fotoEquipo, onFotoChange }) {
+function TabEntrega({ datos, onChange, fotoEquipo, onFotoChange, modelosCustom = [] }) {
   const set = (k) => (v) => onChange({ ...datos, [k]: v });
   const wvRef = useRef(null);
   const [modalFirma, setModalFirma] = useState(false);
-  // Pre-llenar la etiqueta del buscador si ya hay una foto seleccionada (modo edición)
-  const [busqFoto, setBusqFoto] = useState(() => {
-    if (!fotoEquipo?.key) return '';
-    return FOTOS_EQUIPO.find(f => f.key === fotoEquipo.key)?.label || '';
-  });
+  const [busqFoto, setBusqFoto] = useState(() => fotoEquipo?.label || (fotoEquipo?.key ? FOTOS_EQUIPO.find(f => f.key === fotoEquipo.key)?.label : '') || '');
   const [listaAbierta, setListaAbierta] = useState(false);
+
+  // Lista combinada: personalizados primero, luego predefinidos
+  const todosModelos = [
+    ...modelosCustom.map(m => ({
+      key:      'custom_' + m.id,
+      label:    m.label,
+      src:      { uri: m.imagen },
+      imagen:   m.imagen,
+      esCustom: true,
+    })),
+    ...FOTOS_EQUIPO,
+  ];
 
   const inject = (cmd) =>
     wvRef.current?.injectJavaScript(`document.dispatchEvent(new MessageEvent('message',{data:'${cmd}'}));true;`);
@@ -521,12 +529,12 @@ function TabEntrega({ datos, onChange, fotoEquipo, onFotoChange }) {
     } catch {}
   }, [datos, onChange]);
 
-  const fotosFiltradas = FOTOS_EQUIPO.filter(f =>
+  const fotosFiltradas = todosModelos.filter(f =>
     f.label.toLowerCase().includes(busqFoto.toLowerCase())
   );
 
   const seleccionar = (item) => {
-    onFotoChange?.({ key: item.key, src: item.src });
+    onFotoChange?.(item);
     setBusqFoto(item.label);
     setListaAbierta(false);
   };
@@ -681,15 +689,30 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress, entrega
   const [generando,      setGenerando]      = useState(false);
   const [modalVisible,   setModal]          = useState(false);
   const [archivos,       setArchivos]       = useState({ pdf: null });
-  const [activoValidado, setActivoValidado] = useState(modoEdicion); // en edición, activo ya fue validado
+  const [activoValidado, setActivoValidado] = useState(modoEdicion);
+  const [modelosCustom,  setModelosCustom]  = useState([]);
 
-  // Pre-llenar foto desde el foto_key guardado en la entrega (modo edición)
+  // Cargar modelos personalizados del catálogo web
+  useEffect(() => {
+    supabase.from('modelos_equipo').select('id, label, imagen')
+      .order('created_at', { ascending: false })
+      .then(({ data }) => { if (data) setModelosCustom(data); })
+      .catch(() => {});
+  }, []);
+
+  // Pre-llenar foto desde archivos guardados en la entrega (modo edición)
   const [fotoEquipo, setFotoEquipo] = useState(() => {
     if (!modoEdicion) return null;
+    const imagen = entregaEditar?.archivos?.foto_imagen;
+    if (imagen && imagen.includes('base64,')) {
+      const label = entregaEditar?.archivos?.foto_label || '';
+      return { key: 'custom_loaded', src: { uri: imagen }, imagen, label, esCustom: true };
+    }
     const key = entregaEditar?.archivos?.foto_key;
     if (!key) return null;
     const src = getSrcByKey(key);
-    return src ? { key, src } : null;
+    const label = FOTOS_EQUIPO.find(f => f.key === key)?.label || '';
+    return src ? { key, src, label } : null;
   });
 
   // Auto-llenar nombre del técnico desde el perfil al abrir el formulario (solo modo nuevo)
@@ -765,16 +788,20 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress, entrega
       // Pasar el src de la foto del equipo para que el servicio lo convierta a base64.
       const datosParaArchivos = {
         ...datosFinales,
-        firma_tecnico: null,
+        firma_tecnico:   null,
         foto_equipo_src: fotoEquipo?.src ?? null,
       };
 
       const pdfPath = await generarEntregaPDF(datosParaArchivos);
 
+      const fotoKey    = fotoEquipo?.esCustom ? null : (fotoEquipo?.key || null);
+      const fotoImagen = fotoEquipo?.esCustom ? (fotoEquipo?.imagen || null) : null;
+      const fotoLabel  = fotoEquipo?.label || null;
+
       if (modoEdicion) {
-        await actualizarEntrega(entregaEditar.id, datosFinales, fotoEquipo?.key ?? null);
+        await actualizarEntrega(entregaEditar.id, { ...datosFinales, foto_imagen: fotoImagen, foto_label: fotoLabel }, fotoKey);
       } else {
-        await guardarEntrega(datosFinales, { pdf: pdfPath, foto_key: fotoEquipo?.key || null });
+        await guardarEntrega(datosFinales, { pdf: pdfPath, foto_key: fotoKey, foto_imagen: fotoImagen, foto_label: fotoLabel });
       }
       setArchivos({ pdf: pdfPath });
       setModal(true);
@@ -827,7 +854,7 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress, entrega
             <TabSoftware datos={datos} onChange={setDatos} />
           </View>
           <View style={[{ flex: 1 }, tabActiva !== 3 && { display: 'none' }]}>
-            <TabEntrega  datos={datos} onChange={setDatos} fotoEquipo={fotoEquipo} onFotoChange={setFotoEquipo} />
+            <TabEntrega  datos={datos} onChange={setDatos} fotoEquipo={fotoEquipo} onFotoChange={setFotoEquipo} modelosCustom={modelosCustom} />
           </View>
         </View>
 
