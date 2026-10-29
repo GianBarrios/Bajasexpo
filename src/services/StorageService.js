@@ -99,6 +99,30 @@ function esErrorDeRed(e) {
   );
 }
 
+/**
+ * Detecta si un error es por sesión vencida/no autenticada (token expirado,
+ * no se pudo refrescar, etc.). Es recuperable: una vez el usuario vuelve a
+ * iniciar sesión, el registro debe poder sincronizarse — por eso NO se debe
+ * descartar de la cola offline como si fuera un error de datos.
+ */
+function esErrorDeAuth(e) {
+  const msg  = (e?.message || e?.error?.message || '').toLowerCase();
+  const code = e?.code || e?.error?.code || e?.status || '';
+  return (
+    msg.includes('jwt') ||
+    msg.includes('no autenticado') ||
+    msg.includes('not authenticated') ||
+    msg.includes('invalid token') ||
+    msg.includes('invalid claim') ||
+    msg.includes('token is expired') ||
+    msg.includes('refresh_token') ||
+    msg.includes('refresh token') ||
+    msg.includes('401') ||
+    code === 'PGRST301' ||
+    code === 401
+  );
+}
+
 // ─── Guardado online (interno) ────────────────────────────────────────────────
 
 /**
@@ -197,9 +221,12 @@ export async function guardarRegistro(diagnostico, bajas, fotos, archivos, firma
       user, localId,
     });
   } catch (e) {
-    if (esErrorDeRed(e)) {
-      // 3. Sin conexión → guardar en cola local
-      console.log('[StorageService] Sin conexión, guardando en cola offline...');
+    if (esErrorDeRed(e) || esErrorDeAuth(e)) {
+      // 3. Sin conexión, o la sesión venció justo al guardar → guardar en
+      // cola local. No se pierde el registro aunque haya que reautenticarse;
+      // sincronizarPendientes() lo reintentará cuando la sesión vuelva a
+      // ser válida.
+      console.log('[StorageService] No se pudo guardar online (red/sesión), guardando en cola offline...');
       await agregarAColaOffline({
         diagnostico,
         bajas,
@@ -211,7 +238,7 @@ export async function guardarRegistro(diagnostico, bajas, fotos, archivos, firma
       });
       return { offline: true };
     }
-    // Error que no es de red (datos inválidos, etc.) → re-lanzar
+    // Error que no es de red ni de sesión (datos inválidos, etc.) → re-lanzar
     throw e;
   }
 }
@@ -247,12 +274,16 @@ export async function sincronizarPendientes(onProgreso) {
       await eliminarDeColaOffline(item.localId);
       sincronizados++;
     } catch (e) {
-      if (esErrorDeRed(e)) {
-        // Sigue sin conexión, dejar en cola
+      if (esErrorDeRed(e) || esErrorDeAuth(e)) {
+        // Sigue sin conexión, o la sesión venció: se reintentará luego sin
+        // perder el registro (antes esto se descartaba por error, causando
+        // pérdida de datos cuando la sesión expiraba estando offline).
+        console.warn('[sync] Reintentable (red/sesión), se mantiene en cola:', item.localId, e.message);
         errores++;
       } else {
-        // Error de datos / auth: descartar para no quedar en loop infinito
-        console.warn('[sync] Error no-red, descartando item:', item.localId, e.message);
+        // Error de datos real (payload inválido, etc.): descartar para no
+        // quedar en loop infinito con un registro que nunca va a pasar.
+        console.warn('[sync] Error de datos, descartando item:', item.localId, e.message);
         await eliminarDeColaOffline(item.localId);
         errores++;
       }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, ActivityIndicator, PanResponder, Text, TouchableOpacity, StyleSheet, BackHandler } from 'react-native';
+import { View, ActivityIndicator, PanResponder, Text, TouchableOpacity, StyleSheet, BackHandler, AppState } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import DrawerMenu from './src/components/DrawerMenu';
@@ -50,8 +50,20 @@ function PantallaProxima({ onMenuPress, titulo, emoji, color }) {
   );
 }
 
-const INACTIVIDAD_MS = 5 * 60 * 1000; // 5 minutos
-const ADVERTENCIA_MS = 30 * 1000;     // avisar 30 s antes
+const INACTIVIDAD_MS = 10 * 60 * 1000; // 10 minutos (igual que la versión web)
+const ADVERTENCIA_MS = 30 * 1000;      // avisar 30 s antes
+
+/** Detecta si un error de auth parece ser por falta de red (no debe sacar al usuario) */
+function pareceErrorDeRed(e) {
+  const msg = (e?.message || '').toLowerCase();
+  return (
+    msg.includes('network') ||
+    msg.includes('fetch') ||
+    msg.includes('timeout') ||
+    msg.includes('connection') ||
+    msg.includes('offline')
+  );
+}
 
 export default function App() {
   const [session,        setSession]        = useState(null);
@@ -65,9 +77,8 @@ export default function App() {
   const [registroEditar, setRegistroEditar] = useState(null); // baja a editar
   const [entregaEditar,  setEntregaEditar]  = useState(null); // entrega a editar
 
-  const timerPrincipal = useRef(null);
-  const timerAviso     = useRef(null);
-  const timerCuenta    = useRef(null);
+  const timerCuenta     = useRef(null);
+  const ultimaActividad = useRef(Date.now());
 
   // Refs para que el BackHandler siempre lea el estado actual sin re-registrarse
   const drawerOpenRef = useRef(false);
@@ -78,51 +89,52 @@ export default function App() {
   useEffect(() => { screenRef.current     = screen;     }, [screen]);
 
   const cerrarPorInactividad = useCallback(async () => {
-    clearTimeout(timerPrincipal.current);
-    clearTimeout(timerAviso.current);
     clearInterval(timerCuenta.current);
     setAdvertencia(false);
     await supabase.auth.signOut();
   }, []);
 
-  const reiniciarTimer = useCallback(() => {
-    if (!session) return; // solo cuando hay sesión activa
-    clearTimeout(timerPrincipal.current);
-    clearTimeout(timerAviso.current);
-    clearInterval(timerCuenta.current);
-    setAdvertencia(false);
-    setSegundos(30);
+  const marcarActividad = useCallback(() => {
+    ultimaActividad.current = Date.now();
+  }, []);
 
-    timerAviso.current = setTimeout(() => {
+  const verificarInactividad = useCallback(() => {
+    const restante = INACTIVIDAD_MS - (Date.now() - ultimaActividad.current);
+    if (restante <= 0) { cerrarPorInactividad(); return; }
+    if (restante <= ADVERTENCIA_MS) {
       setAdvertencia(true);
-      setSegundos(30);
-      let s = 30;
-      timerCuenta.current = setInterval(() => {
-        s -= 1;
-        setSegundos(s);
-        if (s <= 0) clearInterval(timerCuenta.current);
-      }, 1000);
-    }, INACTIVIDAD_MS - ADVERTENCIA_MS);
-
-    timerPrincipal.current = setTimeout(cerrarPorInactividad, INACTIVIDAD_MS);
-  }, [session, cerrarPorInactividad]);
-
-  // Iniciar/detener timer cuando cambia la sesión
-  useEffect(() => {
-    if (session) {
-      reiniciarTimer();
+      setSegundos(Math.max(1, Math.ceil(restante / 1000)));
     } else {
-      clearTimeout(timerPrincipal.current);
-      clearTimeout(timerAviso.current);
-      clearInterval(timerCuenta.current);
       setAdvertencia(false);
     }
-    return () => {
-      clearTimeout(timerPrincipal.current);
-      clearTimeout(timerAviso.current);
+  }, [cerrarPorInactividad]);
+
+  // Iniciar/detener el chequeo de inactividad cuando cambia la sesión.
+  // Se mide con marcas de tiempo (Date.now) en vez de un solo setTimeout
+  // largo: el sistema operativo pausa los timers de JS cuando la app pasa a
+  // segundo plano (pantalla bloqueada, se cambia a otra app), así que ese
+  // setTimeout podía no disparar nunca al volver. Un intervalo corto que
+  // recalcula el tiempo transcurrido real se autocorrige apenas la app
+  // vuelve a primer plano (ver listener de AppState más abajo).
+  useEffect(() => {
+    if (!session) {
       clearInterval(timerCuenta.current);
+      setAdvertencia(false);
+      return;
+    }
+    marcarActividad();
+    verificarInactividad();
+    timerCuenta.current = setInterval(verificarInactividad, 1000);
+
+    const sub = AppState.addEventListener('change', nextState => {
+      if (nextState === 'active') verificarInactividad();
+    });
+
+    return () => {
+      clearInterval(timerCuenta.current);
+      sub.remove();
     };
-  }, [session]); // eslint-disable-line
+  }, [session, marcarActividad, verificarInactividad]);
 
   // PanResponder: detecta cualquier toque y reinicia el timer (sin consumir el toque)
   const panResponder = useRef(
@@ -162,10 +174,30 @@ export default function App() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         if (event === 'SIGNED_OUT' && !cierreSesionFueIntencional()) {
-          // Supabase disparó SIGNED_OUT automáticamente (token venció sin red).
-          // NO sacar al usuario — él no tocó "Cerrar sesión".
-          console.log('[App] SIGNED_OUT automático ignorado (sin conexión)');
-          return;
+          // Supabase disparó SIGNED_OUT automáticamente sin que el usuario
+          // tocara "Cerrar sesión". Puede ser por falta de red (no debe
+          // sacarlo) o porque el token realmente venció y ya no se pudo
+          // refrescar (si hay red, sí hay que reflejarlo — si no, el
+          // usuario sigue "adentro" con una sesión muerta sin poder
+          // guardar nada, y sin enterarse).
+          try {
+            const { data, error } = await supabase.auth.refreshSession();
+            if (data?.session) {
+              setSession(data.session);
+              return;
+            }
+            if (error && pareceErrorDeRed(error)) {
+              console.log('[App] SIGNED_OUT automático ignorado (sin conexión)');
+              return;
+            }
+          } catch (e) {
+            if (pareceErrorDeRed(e)) {
+              console.log('[App] SIGNED_OUT automático ignorado (sin conexión)');
+              return;
+            }
+          }
+          // Sesión realmente vencida (con red, no se pudo refrescar):
+          // se refleja más abajo (session llega null) para pedir reautenticación.
         }
 
         setSession(session);
@@ -390,11 +422,11 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      {/* View exterior detecta toques y reinicia el timer sin consumirlos */}
+      {/* View exterior detecta toques y marca actividad sin consumirlos */}
       <View
         style={{ flex: 1 }}
-        onTouchStart={reiniciarTimer}
-        onTouchMove={reiniciarTimer}
+        onTouchStart={marcarActividad}
+        onTouchMove={marcarActividad}
       >
         {renderScreen()}
         <DrawerMenu
@@ -412,7 +444,7 @@ export default function App() {
               <Text style={estilos.bannerTxt}>
                 ⚠ Sesión cerrará en <Text style={estilos.bannerSeg}>{segundos}s</Text> por inactividad
               </Text>
-              <TouchableOpacity style={estilos.bannerBtn} onPress={reiniciarTimer}>
+              <TouchableOpacity style={estilos.bannerBtn} onPress={() => { marcarActividad(); setAdvertencia(false); }}>
                 <Text style={estilos.bannerBtnTxt}>Seguir conectado</Text>
               </TouchableOpacity>
             </View>
