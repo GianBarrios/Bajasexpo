@@ -12,10 +12,19 @@
  *   E13       → Remitente · Dirección    (fijo)
  *   F14       → Remitente · Nombre       (fijo)
  *   R11..R14  → Destinatario: Empresa, Dirección, Nombre, Recibido por
- *   C18       → Motivo del envío
+ *   C18       → Motivo del envío (texto de respaldo; algunos visores no
+ *               renderizan los checkboxes reales de la plantilla)
  *   C21       → Observaciones
  *   filas 24-38 → tabla de equipos: C=Cantidad, E=U/M, F=No. Serie, J=Código, L=Descripción
  *   C40 / K40 → Autorizado por / Preparado por (fijos)
+ *
+ * "Motivo del envío" también tiene 12 checkboxes reales (controles de
+ * formulario) superpuestos sobre la fila 18: Compra, Préstamo, Traslado,
+ * Reclamo de Garantía, Cotización de Reparación, Reparación, Devolución,
+ * Cambio, Inservible desechos informáticos, Inventario, Comisión y Otros.
+ * Cada uno es un shape VML (_x0000_s5121..5132, en xl/drawings/vmlDrawing1.vml)
+ * respaldado por un xl/ctrlProps/ctrlPropN.xml (N = shapeId - 5120). Para
+ * marcarlos como tildados hay que tocar ambos archivos.
  */
 import JSZip from 'jszip';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -25,6 +34,8 @@ import {
   RECICLAJE_REMITENTE,
   RECICLAJE_AUTORIZADO_POR,
   RECICLAJE_PREPARADO_POR,
+  MOTIVOS_RECICLAJE,
+  shapeIdDeMotivo,
 } from '../constants/reciclajeConstantes';
 
 const HOJA = 'FSG-03 AUTORIZACION ACTIVOS';
@@ -86,6 +97,66 @@ async function archivoDeHoja(zip) {
   return target.startsWith('worksheets/') ? `xl/${target}` : `xl/worksheets/${target}`;
 }
 
+// ─── Checkboxes reales de "Motivo del envío" ────────────────────────────────
+
+/** Ruta del .vml asociado a la hoja (control de formulario legacy) */
+async function archivoVmlDeHoja(zip, hojaFile) {
+  const nombreHoja = hojaFile.split('/').pop(); // p. ej. "sheet1.xml"
+  const relsPath = hojaFile.replace(nombreHoja, `_rels/${nombreHoja}.rels`);
+  const relsXml = await zip.file(relsPath)?.async('string');
+  if (!relsXml) return null;
+  const m = relsXml.match(/Type="[^"]*\/vmlDrawing"[^>]*Target="([^"]+)"/);
+  if (!m) return null;
+  const target = m[1].replace(/^\.\.\//, '');
+  return `xl/${target}`;
+}
+
+/** Marca como tildado el checkbox del shape VML indicado */
+function marcarCheckboxVml(vmlXml, shapeId) {
+  const re = new RegExp(`(<v:shape id="_x0000_s${shapeId}"[\\s\\S]*?<x:ClientData ObjectType="Checkbox">)`);
+  return vmlXml.replace(re, `$1\n   <x:Checked>1</x:Checked>`);
+}
+
+/** Reemplaza la línea de "Otros ____" por el texto escrito, dentro de ese shape */
+function escribirTextoOtros(vmlXml, shapeId, texto) {
+  const re = new RegExp(`(<v:shape id="_x0000_s${shapeId}"[\\s\\S]*?)_{5,}([\\s\\S]*?</v:shape>)`);
+  const safe = texto.toString().trim().slice(0, 40);
+  if (!safe) return vmlXml;
+  return vmlXml.replace(re, `$1${escaparXml(safe)}$2`);
+}
+
+/** Marca como tildado el control de formulario (vista moderna de Excel) */
+function marcarCtrlPropChecked(xml) {
+  if (/checked=/.test(xml)) return xml.replace(/checked="[^"]*"/, 'checked="Checked"');
+  return xml.replace('<formControlPr ', '<formControlPr checked="Checked" ');
+}
+
+async function aplicarMotivosCheckboxes(zip, hojaFile, motivos, motivoOtro) {
+  const vmlPath = await archivoVmlDeHoja(zip, hojaFile);
+  if (!vmlPath || !zip.file(vmlPath)) return;
+
+  let vmlXml = await zip.file(vmlPath).async('string');
+  const seleccionados = (motivos || []).filter(m => MOTIVOS_RECICLAJE.includes(m));
+
+  for (const motivo of seleccionados) {
+    const shapeId = shapeIdDeMotivo(motivo);
+    if (!shapeId) continue;
+    vmlXml = marcarCheckboxVml(vmlXml, shapeId);
+
+    const ctrlPropPath = `xl/ctrlProps/ctrlProp${shapeId - 5120}.xml`;
+    if (zip.file(ctrlPropPath)) {
+      const ctrlXml = await zip.file(ctrlPropPath).async('string');
+      zip.file(ctrlPropPath, marcarCtrlPropChecked(ctrlXml));
+    }
+
+    if (motivo === 'Otros' && motivoOtro?.trim()) {
+      vmlXml = escribirTextoOtros(vmlXml, shapeId, motivoOtro);
+    }
+  }
+
+  zip.file(vmlPath, vmlXml);
+}
+
 // ─── Caché del template ──────────────────────────────────────────────────────
 let _templateB64Cache = null;
 
@@ -131,8 +202,12 @@ export async function generarReciclajeExcel(r) {
   xml = setCeldaXml(xml, 'R13', r.destinatarioNombre);
   xml = setCeldaXml(xml, 'R14', r.recibidoPor);
 
-  // Motivo y observaciones
-  xml = setCeldaXml(xml, 'C18', r.motivoEnvio);
+  // Motivo (texto de respaldo) y observaciones
+  const motivoTexto = [
+    ...(r.motivos || []),
+    r.motivos?.includes('Otros') && r.motivoOtro?.trim() ? `(${r.motivoOtro.trim()})` : null,
+  ].filter(Boolean).join(', ');
+  xml = setCeldaXml(xml, 'C18', motivoTexto);
   xml = setCeldaXml(xml, 'C21', r.observaciones);
 
   // Tabla de equipos
@@ -150,6 +225,9 @@ export async function generarReciclajeExcel(r) {
   xml = setCeldaXml(xml, 'K40', RECICLAJE_PREPARADO_POR);
 
   zip.file(hojaFile, xml);
+
+  // Checkboxes reales de "Motivo del envío"
+  await aplicarMotivosCheckboxes(zip, hojaFile, r.motivos, r.motivoOtro);
 
   const outputB64 = await zip.generateAsync({ type: 'base64', compression: 'DEFLATE', compressionOptions: { level: 1 } });
 

@@ -17,6 +17,29 @@ export const RECICLAJE_PREPARADO_POR  = 'Gianfranco Barrios';
 // La plantilla solo tiene espacio para 15 equipos (filas 24-38)
 export const RECICLAJE_MAX_EQUIPOS = 15;
 
+// Opciones de "Motivo del envío" — son los 12 checkboxes reales de la
+// plantilla (shapes _x0000_s5121..5132 del control de formulario). El
+// id de cada shape = 5120 + la posición (1-based) en este arreglo.
+export const MOTIVOS_RECICLAJE = [
+  'Compra',
+  'Préstamo',
+  'Traslado',
+  'Reclamo de Garantía',
+  'Cotización de Reparación',
+  'Reparación',
+  'Devolución',
+  'Cambio',
+  'Inservible desechos informáticos',
+  'Inventario',
+  'Comisión',
+  'Otros',
+];
+
+export function shapeIdDeMotivo(motivo) {
+  const idx = MOTIVOS_RECICLAJE.indexOf(motivo);
+  return idx === -1 ? null : 5121 + idx;
+}
+
 export function equipoVacio() {
   return { codigoActivo: '', cantidad: '1', um: 'UN', noSerie: '', codigo: '', descripcion: '' };
 }

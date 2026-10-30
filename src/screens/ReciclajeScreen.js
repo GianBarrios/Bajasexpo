@@ -10,7 +10,7 @@ import {
   eliminarReciclaje, buscarBajaPorActivo,
 } from '../services/ReciclajeService';
 import { generarReciclajeExcel, compartirExcelReciclaje } from '../services/ExcelReciclajeService';
-import { RECICLAJE_MAX_EQUIPOS, equipoVacio } from '../constants/reciclajeConstantes';
+import { RECICLAJE_MAX_EQUIPOS, MOTIVOS_RECICLAJE, equipoVacio } from '../constants/reciclajeConstantes';
 
 const ACCENT = '#16A34A';
 
@@ -18,7 +18,7 @@ const VACIO = {
   fecha: new Date().toISOString().slice(0, 10),
   destinatarioEmpresa: '', destinatarioDireccion: '',
   destinatarioNombre: '', recibidoPor: '',
-  motivoEnvio: '', observaciones: '',
+  motivos: [], motivoOtro: '', observaciones: '',
   equipos: [equipoVacio()],
 };
 
@@ -125,6 +125,14 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
 
   const set = campo => val => setForm(f => ({ ...f, [campo]: val }));
 
+  function toggleMotivo(motivo) {
+    setForm(f => {
+      const activo = f.motivos.includes(motivo);
+      const motivos = activo ? f.motivos.filter(m => m !== motivo) : [...f.motivos, motivo];
+      return { ...f, motivos, motivoOtro: motivos.includes('Otros') ? f.motivoOtro : '' };
+    });
+  }
+
   function cambiarEquipo(index, nuevo) {
     setForm(f => {
       const equipos = [...f.equipos];
@@ -219,11 +227,25 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
             <TextInput value={form.recibidoPor} onChangeText={set('recibidoPor')}
               placeholderTextColor="#94A3B8" style={s.input} autoCapitalize="characters" />
 
-            <Seccion label="MOTIVO DEL ENVÍO" />
-            <TextInput value={form.motivoEnvio} onChangeText={set('motivoEnvio')}
-              placeholder="Ej: Equipos dados de baja, sin posibilidad de reparación"
-              placeholderTextColor="#94A3B8" style={[s.input, s.multiline]}
-              multiline numberOfLines={3} textAlignVertical="top" />
+            <Seccion label="MOTIVO DEL ENVÍO (puedes elegir varios)" />
+            <View style={s.motivosWrap}>
+              {MOTIVOS_RECICLAJE.map(motivo => {
+                const activo = form.motivos.includes(motivo);
+                return (
+                  <TouchableOpacity key={motivo} onPress={() => toggleMotivo(motivo)}
+                    style={[s.motivoChip, activo && s.motivoChipActivo]} activeOpacity={0.75}>
+                    <Text style={s.motivoCheck}>{activo ? '☑' : '☐'}</Text>
+                    <Text style={[s.motivoTxt, activo && s.motivoTxtActivo]}>{motivo}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            {form.motivos.includes('Otros') && (
+              <TextInput value={form.motivoOtro} onChangeText={set('motivoOtro')}
+                placeholder="Especifica el motivo..."
+                placeholderTextColor="#94A3B8" style={[s.input, { marginTop: 8 }]}
+                autoCapitalize="sentences" />
+            )}
 
             <Seccion label="OBSERVACIONES" />
             <TextInput value={form.observaciones} onChangeText={set('observaciones')}
@@ -327,7 +349,7 @@ export default function ReciclajeScreen({ onMenuPress }) {
   const filtradas = lista.filter(r => {
     const q = busqueda.toLowerCase();
     return !q || [
-      r.destinatarioEmpresa, r.destinatarioNombre, r.motivoEnvio, String(r.numero || ''),
+      r.destinatarioEmpresa, r.destinatarioNombre, (r.motivos || []).join(' '), String(r.numero || ''),
       ...(r.equipos || []).map(eq => eq.descripcion),
     ].some(v => (v || '').toLowerCase().includes(q));
   });
@@ -466,6 +488,13 @@ const s = StyleSheet.create({
 
   btnAgregarEquipo:    { borderWidth: 1.5, borderColor: ACCENT, borderStyle: 'dashed', borderRadius: 12, paddingVertical: 12, alignItems: 'center', marginBottom: 10 },
   btnAgregarEquipoTxt: { color: ACCENT, fontWeight: '800', fontSize: 13 },
+
+  motivosWrap:      { gap: 6 },
+  motivoChip:       { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#F8FAFC', borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12 },
+  motivoChipActivo: { backgroundColor: '#ECFDF5', borderColor: ACCENT },
+  motivoCheck:      { fontSize: 15, color: '#94A3B8' },
+  motivoTxt:        { fontSize: 13, color: '#475569', flex: 1 },
+  motivoTxtActivo:  { color: ACCENT, fontWeight: '700' },
 });
 
 /* ── Estilos tarjeta ─────────────────────────────────────────────────────── */
