@@ -32,6 +32,7 @@ const SECCIONES = [
     items: [
       { key: 'bajas',           label: 'Bajas',                    emoji: '📉' },
       { key: 'entrega_equipo',  label: 'Entrega de Equipo',        emoji: '🔄' },
+      { key: 'reciclaje',       label: 'Reciclaje',                emoji: '♻️' },
       { key: 'eliminacion_info',label: 'Eliminación de Información',emoji: '🗑️' },
     ],
   },

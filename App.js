@@ -14,6 +14,7 @@ import EntregaFormularioScreen from './src/screens/EntregaFormularioScreen';
 import SalaReunionesScreen from './src/screens/SalaReunionesScreen';
 import SalaMeetingScreen from './src/screens/SalaMeetingScreen';
 import IncidenciasScreen from './src/screens/IncidenciasScreen';
+import ReciclajeScreen from './src/screens/ReciclajeScreen';
 import MantenimientosScreen from './src/screens/MantenimientosScreen';
 import RequerimientoScreen  from './src/screens/RequerimientoScreen';
 import ImpressorasScreen    from './src/screens/ImpressorasScreen';
@@ -381,6 +382,11 @@ export default function App() {
           onEditar={abrirEditarEntrega}
         />
       );
+    }
+
+    // ── Reciclaje ──
+    if (screen === 'reciclaje') {
+      return <ReciclajeScreen onMenuPress={abrirMenu} />;
     }
 
     // ── Limpieza de Biométricos ──
