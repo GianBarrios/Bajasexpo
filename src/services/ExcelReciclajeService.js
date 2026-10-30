@@ -5,15 +5,14 @@
  * ExcelEntregaService.js.
  *
  * Mapa de celdas de la plantilla (confirmado revisando el .xlsx original):
- *   W3 / Y8   → No. consecutivo (aparece duplicado en dos lugares del encabezado)
- *   U3 / U8   → Fecha            (idem, duplicada)
+ *   W3 / Y8   → /consecutivo (aparece duplicado en dos lugares del encabezado)
+ *   U3 / U8   → AAMMDD de la fecha (idem, duplicado) — junto a W3/Y8 forman
+ *               el "No." visible, ej. "260903 /2"
  *   F11       → Remitente · Departamento (fijo)
  *   F12       → Remitente · Empresa      (fijo)
  *   E13       → Remitente · Dirección    (fijo)
  *   F14       → Remitente · Nombre       (fijo)
  *   R11..R14  → Destinatario: Empresa, Dirección, Nombre, Recibido por
- *   C18       → Motivo del envío (texto de respaldo; algunos visores no
- *               renderizan los checkboxes reales de la plantilla)
  *   C21       → Observaciones
  *   filas 24-38 → tabla de equipos: C=Cantidad, E=U/M, F=No. Serie, J=Código, L=Descripción
  *   C40 / K40 → Autorizado por / Preparado por (fijos)
@@ -176,6 +175,13 @@ function fechaDDMMYYYY(fechaISO) {
   return d && m && y ? `${d}/${m}/${y}` : fechaISO;
 }
 
+/** AAMMDD para el campo "No." (ej. 2026-09-03 → "260903") */
+function fechaAAMMDD(fechaISO) {
+  if (!fechaISO) return '';
+  const [y, m, d] = fechaISO.split('-');
+  return d && m && y ? `${y.slice(-2)}${m}${d}` : fechaISO;
+}
+
 // ─── Función principal ───────────────────────────────────────────────────────
 
 export async function generarReciclajeExcel(r) {
@@ -184,11 +190,11 @@ export async function generarReciclajeExcel(r) {
   const hojaFile = await archivoDeHoja(zip);
   let xml = await zip.file(hojaFile).async('string');
 
-  // No. y Fecha (duplicados en dos lugares del encabezado)
-  xml = setCeldaXml(xml, 'W3', r.numero);
-  xml = setCeldaXml(xml, 'Y8', r.numero);
-  xml = setCeldaXml(xml, 'U3', fechaDDMMYYYY(r.fecha));
-  xml = setCeldaXml(xml, 'U8', fechaDDMMYYYY(r.fecha));
+  // No. (duplicado en dos lugares del encabezado): AAMMDD de la fecha + /consecutivo
+  xml = setCeldaXml(xml, 'W3', r.numero ? `/${r.numero}` : '');
+  xml = setCeldaXml(xml, 'Y8', r.numero ? `/${r.numero}` : '');
+  xml = setCeldaXml(xml, 'U3', fechaAAMMDD(r.fecha));
+  xml = setCeldaXml(xml, 'U8', fechaAAMMDD(r.fecha));
 
   // Remitente (fijo)
   xml = setCeldaXml(xml, 'F11', RECICLAJE_REMITENTE.departamento);
@@ -202,12 +208,8 @@ export async function generarReciclajeExcel(r) {
   xml = setCeldaXml(xml, 'R13', r.destinatarioNombre);
   xml = setCeldaXml(xml, 'R14', r.recibidoPor);
 
-  // Motivo (texto de respaldo) y observaciones
-  const motivoTexto = [
-    ...(r.motivos || []),
-    r.motivos?.includes('Otros') && r.motivoOtro?.trim() ? `(${r.motivoOtro.trim()})` : null,
-  ].filter(Boolean).join(', ');
-  xml = setCeldaXml(xml, 'C18', motivoTexto);
+  // Observaciones (el motivo del envío se marca con los checkboxes reales
+  // más abajo, no se escribe texto en C18 porque queda detrás de ellos)
   xml = setCeldaXml(xml, 'C21', r.observaciones);
 
   // Tabla de equipos
