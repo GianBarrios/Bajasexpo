@@ -134,7 +134,13 @@ export default function App() {
       clearInterval(timerCuenta.current);
       sub.remove();
     };
-  }, [session, marcarActividad, verificarInactividad]);
+    // Se usa session?.user?.id (no `session`) porque Supabase crea un objeto
+    // `session` nuevo cada vez que refresca el token en segundo plano (algo
+    // automático, sin que el usuario toque nada). Si este efecto dependiera
+    // de `session`, cada refresco de token volvía a llamar marcarActividad()
+    // y reiniciaba el contador de inactividad para siempre, por lo que la
+    // sesión nunca se cerraba por inactividad.
+  }, [session?.user?.id, marcarActividad, verificarInactividad]);
 
   // PanResponder: detecta cualquier toque y reinicia el timer (sin consumir el toque)
   const panResponder = useRef(
