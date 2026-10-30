@@ -32,8 +32,17 @@ const SECCIONES = [
     items: [
       { key: 'bajas',           label: 'Bajas',                    emoji: '📉' },
       { key: 'entrega_equipo',  label: 'Entrega de Equipo',        emoji: '🔄' },
-      { key: 'reciclaje',       label: 'Reciclaje',                emoji: '♻️' },
       { key: 'eliminacion_info',label: 'Eliminación de Información',emoji: '🗑️' },
+    ],
+  },
+  {
+    key: 'reciclaje_grupo',
+    label: 'Reciclaje',
+    emoji: '♻️',
+    color: '#00897B',
+    bg: '#E0F2F1',
+    items: [
+      { key: 'reciclaje', label: 'Envío a Reciclaje', emoji: '♻️' },
     ],
   },
   {
