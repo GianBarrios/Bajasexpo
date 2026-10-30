@@ -43,6 +43,7 @@ const SECCIONES = [
     bg: '#E0F2F1',
     items: [
       { key: 'reciclaje', label: 'Envío Desechos Informáticos', emoji: '♻️' },
+      { key: 'control_desechos', label: 'Control de Desechos Ordinarios', emoji: '🗑️' },
     ],
   },
   {
