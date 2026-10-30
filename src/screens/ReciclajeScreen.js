@@ -374,7 +374,7 @@ export default function ReciclajeScreen({ onMenuPress }) {
         <TouchableOpacity onPress={onMenuPress} style={s.menuBtn} activeOpacity={0.7}>
           <Text style={{ color: '#fff', fontSize: 18 }}>☰</Text>
         </TouchableOpacity>
-        <Text style={s.headerTitulo}>Reciclaje</Text>
+        <Text style={s.headerTitulo} numberOfLines={1} adjustsFontSizeToFit>Envío Desechos Informáticos</Text>
         <TouchableOpacity onPress={abrirNuevo} style={s.fabBtn} activeOpacity={0.85}>
           <Text style={{ color: '#fff', fontSize: 20, fontWeight: '700' }}>＋</Text>
         </TouchableOpacity>

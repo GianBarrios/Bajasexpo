@@ -42,7 +42,7 @@ const SECCIONES = [
     color: '#00897B',
     bg: '#E0F2F1',
     items: [
-      { key: 'reciclaje', label: 'Envío a Reciclaje', emoji: '♻️' },
+      { key: 'reciclaje', label: 'Envío Desechos Informáticos', emoji: '♻️' },
     ],
   },
   {
