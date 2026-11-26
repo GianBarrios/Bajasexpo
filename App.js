@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, ActivityIndicator, PanResponder, Text, TouchableOpacity, StyleSheet, BackHandler, AppState } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, ActivityIndicator, Text, TouchableOpacity, BackHandler } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import DrawerMenu from './src/components/DrawerMenu';
@@ -52,9 +52,6 @@ function PantallaProxima({ onMenuPress, titulo, emoji, color }) {
   );
 }
 
-const INACTIVIDAD_MS = 10 * 60 * 1000; // 10 minutos (igual que la versión web)
-const ADVERTENCIA_MS = 30 * 1000;      // avisar 30 s antes
-
 /** Detecta si un error de auth parece ser por falta de red (no debe sacar al usuario) */
 function pareceErrorDeRed(e) {
   const msg = (e?.message || '').toLowerCase();
@@ -74,13 +71,8 @@ export default function App() {
   const [screen,         setScreen]         = useState('home'); // pantalla inicial = home
   const [drawerOpen,     setDrawerOpen]     = useState(false);
   const [showForm,       setShowForm]       = useState(false);
-  const [advertencia,    setAdvertencia]    = useState(false);
-  const [segundos,       setSegundos]       = useState(30);
   const [registroEditar, setRegistroEditar] = useState(null); // baja a editar
   const [entregaEditar,  setEntregaEditar]  = useState(null); // entrega a editar
-
-  const timerCuenta     = useRef(null);
-  const ultimaActividad = useRef(Date.now());
 
   // Refs para que el BackHandler siempre lea el estado actual sin re-registrarse
   const drawerOpenRef = useRef(false);
@@ -89,68 +81,6 @@ export default function App() {
   useEffect(() => { drawerOpenRef.current = drawerOpen; }, [drawerOpen]);
   useEffect(() => { showFormRef.current   = showForm;   }, [showForm]);
   useEffect(() => { screenRef.current     = screen;     }, [screen]);
-
-  const cerrarPorInactividad = useCallback(async () => {
-    clearInterval(timerCuenta.current);
-    setAdvertencia(false);
-    await supabase.auth.signOut();
-  }, []);
-
-  const marcarActividad = useCallback(() => {
-    ultimaActividad.current = Date.now();
-  }, []);
-
-  const verificarInactividad = useCallback(() => {
-    const restante = INACTIVIDAD_MS - (Date.now() - ultimaActividad.current);
-    if (restante <= 0) { cerrarPorInactividad(); return; }
-    if (restante <= ADVERTENCIA_MS) {
-      setAdvertencia(true);
-      setSegundos(Math.max(1, Math.ceil(restante / 1000)));
-    } else {
-      setAdvertencia(false);
-    }
-  }, [cerrarPorInactividad]);
-
-  // Iniciar/detener el chequeo de inactividad cuando cambia la sesión.
-  // Se mide con marcas de tiempo (Date.now) en vez de un solo setTimeout
-  // largo: el sistema operativo pausa los timers de JS cuando la app pasa a
-  // segundo plano (pantalla bloqueada, se cambia a otra app), así que ese
-  // setTimeout podía no disparar nunca al volver. Un intervalo corto que
-  // recalcula el tiempo transcurrido real se autocorrige apenas la app
-  // vuelve a primer plano (ver listener de AppState más abajo).
-  useEffect(() => {
-    if (!session) {
-      clearInterval(timerCuenta.current);
-      setAdvertencia(false);
-      return;
-    }
-    marcarActividad();
-    verificarInactividad();
-    timerCuenta.current = setInterval(verificarInactividad, 1000);
-
-    const sub = AppState.addEventListener('change', nextState => {
-      if (nextState === 'active') verificarInactividad();
-    });
-
-    return () => {
-      clearInterval(timerCuenta.current);
-      sub.remove();
-    };
-    // Se usa session?.user?.id (no `session`) porque Supabase crea un objeto
-    // `session` nuevo cada vez que refresca el token en segundo plano (algo
-    // automático, sin que el usuario toque nada). Si este efecto dependiera
-    // de `session`, cada refresco de token volvía a llamar marcarActividad()
-    // y reiniciaba el contador de inactividad para siempre, por lo que la
-    // sesión nunca se cerraba por inactividad.
-  }, [session?.user?.id, marcarActividad, verificarInactividad]);
-
-  // PanResponder: detecta cualquier toque y reinicia el timer (sin consumir el toque)
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponderCapture: () => { return false; },
-      onMoveShouldSetPanResponderCapture:  () => { return false; },
-    })
-  ).current;
 
   useEffect(() => {
     // Timeout de seguridad: si tras 10 segundos el auth no resuelve,
@@ -440,12 +370,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      {/* View exterior detecta toques y marca actividad sin consumirlos */}
-      <View
-        style={{ flex: 1 }}
-        onTouchStart={marcarActividad}
-        onTouchMove={marcarActividad}
-      >
+      <View style={{ flex: 1 }}>
         {renderScreen()}
         <DrawerMenu
           open={drawerOpen}
@@ -454,48 +379,7 @@ export default function App() {
           screenActual={screen}
           perfil={perfil}
         />
-
-        {/* Banner de advertencia de inactividad */}
-        {advertencia && (
-          <View style={estilos.bannerWrap} pointerEvents="box-none">
-            <View style={estilos.banner}>
-              <Text style={estilos.bannerTxt}>
-                ⚠ Sesión cerrará en <Text style={estilos.bannerSeg}>{segundos}s</Text> por inactividad
-              </Text>
-              <TouchableOpacity style={estilos.bannerBtn} onPress={() => { marcarActividad(); setAdvertencia(false); }}>
-                <Text style={estilos.bannerBtnTxt}>Seguir conectado</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
       </View>
     </SafeAreaProvider>
   );
 }
-
-const estilos = StyleSheet.create({
-  bannerWrap: {
-    position: 'absolute', bottom: 24, left: 16, right: 16,
-    alignItems: 'center',
-  },
-  banner: {
-    backgroundColor: '#78350f',
-    borderWidth: 1,
-    borderColor: '#d97706',
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowOffset: { width: 0, height: 3 },
-    shadowRadius: 6,
-    elevation: 8,
-  },
-  bannerTxt:    { color: '#fef3c7', fontSize: 13, flex: 1 },
-  bannerSeg:    { fontWeight: 'bold', color: '#fde68a' },
-  bannerBtn:    { backgroundColor: '#d97706', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
-  bannerBtnTxt: { color: '#1c1917', fontWeight: 'bold', fontSize: 12 },
-});
