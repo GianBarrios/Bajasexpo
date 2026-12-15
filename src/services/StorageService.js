@@ -44,9 +44,14 @@ async function subirFotoDrive(uriLocal, fileName) {
       encoding: FileSystem.EncodingType.Base64,
     });
 
+    const { data: { session } } = await supabase.auth.getSession();
+
     const res = await fetch(`${WEB_API_URL}/api/upload-foto`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+      },
       body: JSON.stringify({ base64, mimeType: 'image/jpeg', fileName }),
     });
 
