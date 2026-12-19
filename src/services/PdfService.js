@@ -156,10 +156,12 @@ const P1 = {
   observaciones: { x: 72, y: 315, lines: 8, lh: 13 },
 
   // FIRMAS
-  // firmaCasilla: espacio sobre la línea "Firma:" del Responsable del AF
-  // (medido en template_pdf.pdf: línea en x 436.6–521.3, y 232; la de arriba en y 250).
-  firmaResponsableNombre: { x: 246, y: 235 },
-  firmaCasilla:           { x: 438.5, y: 232.5, w: 81, h: 17 },
+  // Medido en template_pdf.pdf, fila del Responsable del AF (línea en y 232):
+  //   nombre: línea en x 209.3–405.1     firma: línea en x 436.6–521.3
+  // La firma sobresale unos 6 pt arriba y abajo de su renglón (18 pt) para que
+  // se lea bien, como una firma hecha a mano.
+  firmaResponsableNombre: { xStart: 209.3, xEnd: 405.1, y: 234.5 },
+  firmaCasilla:           { x: 437.5, y: 226, w: 83, h: 31 },
 };
 
 // ─── Coordenadas — Página 2: BAJAS ───────────────────────────────────────────
@@ -279,7 +281,11 @@ export async function generarPDF(diagnostico, bajas, fotos, firma) {
   multi(p1, d.observaciones,    P1.observaciones.x, P1.observaciones.y, font, P1.observaciones.lines, P1.observaciones.lh);
 
   // Nombre del Responsable en la fila de firmas
-  txt(p1, d.nombre, P1.firmaResponsableNombre.x, P1.firmaResponsableNombre.y, font, FS_SM);
+  // Nombre centrado en su línea; si es muy largo se reduce la letra para que quepa
+  const lineaNombre = P1.firmaResponsableNombre;
+  const anchoNombre = font.widthOfTextAtSize(s(d.nombre), FS_SM);
+  const tamNombre   = FS_SM * Math.min(1, (lineaNombre.xEnd - lineaNombre.xStart - 4) / (anchoNombre || 1));
+  txtC(p1, d.nombre, lineaNombre.xStart, lineaNombre.xEnd, lineaNombre.y, font, tamNombre);
 
   // Imagen de firma digital
   if (firma) {
