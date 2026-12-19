@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
-  ActivityIndicator, Alert, ScrollView, Platform,
+  View, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, ScrollView, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../services/SupabaseService';
+import { Text, TextInput } from '../components/AppText';
 
 export default function CambiarPasswordScreen({ nombre, onCambiado }) {
   const [nuevaPass,    setNuevaPass]    = useState('');
@@ -140,7 +140,7 @@ export default function CambiarPasswordScreen({ nombre, onCambiado }) {
 }
 
 const styles = StyleSheet.create({
-  safe:   { flex: 1, backgroundColor: '#F5F7F5' },
+  safe:   { flex: 1, backgroundColor: '#F4F6FB' },
   scroll: { padding: 24, paddingTop: 40, alignItems: 'center' },
 
   iconWrap: {

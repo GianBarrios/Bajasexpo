@@ -1,0 +1,14 @@
+# Archivos que NO se suben a EAS Build (no afecta a git).
+# El servidor instala las dependencias con package-lock.json.
+node_modules/
+.expo/
+.git/
+dist/
+android/
+ios/
+
+# Secretos locales
+.env
+.env.*
+*.jks
+*.keystore

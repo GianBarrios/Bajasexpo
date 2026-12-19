@@ -1,94 +1,38 @@
 import React, { useState, useRef } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
-  ActivityIndicator, KeyboardAvoidingView, Platform, Alert,
-  StatusBar, ScrollView, Image,
+  View, TouchableOpacity, StyleSheet, ActivityIndicator, KeyboardAvoidingView,
+  Platform, Alert, StatusBar, ScrollView, Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { login } from '../services/SupabaseService';
+import { Text, TextInput } from '../components/AppText';
+import { C, G, R } from '../theme';
 
-/* ─── Opciones de empresa ─── */
+/* ─── Empresas: dominio que se agrega al usuario ─── */
 const OPCIONES = [
   { label: 'Pahosa', value: '@pahosa.com' },
   { label: 'Alamo',  value: '@alamo.com'  },
 ];
 
-/* ─── Dropdown de empresa (imita el <select> de la web) ─── */
-function EmpresaSelect({ value, onChange }) {
-  const [open, setOpen] = useState(false);
-  const seleccionada = OPCIONES.find(o => o.value === value) || OPCIONES[0];
-
+/* ─── Campo con ícono ─── */
+function Campo({ icono, enfocado, children }) {
   return (
-    <View style={{ marginTop: 8, zIndex: 10 }}>
-      {/* Caja principal */}
-      <TouchableOpacity
-        style={[styles.selectBox, open && styles.selectBoxOpen]}
-        onPress={() => setOpen(v => !v)}
-        activeOpacity={0.8}
-      >
-        {/* Icono edificio */}
-        <View style={styles.selectIcoWrap}>
-          <Text style={styles.selectIco}>⊞</Text>
-        </View>
-        <Text style={styles.selectText}>{seleccionada.label}</Text>
-        {/* Chevron */}
-        <View style={[styles.chevron, open && styles.chevronOpen]}>
-          <Text style={styles.chevronTxt}>›</Text>
-        </View>
-      </TouchableOpacity>
-
-      {/* Lista desplegable */}
-      {open && (
-        <View style={styles.dropdownList}>
-          {OPCIONES.map(opt => {
-            const activo = opt.value === value;
-            return (
-              <TouchableOpacity
-                key={opt.value}
-                style={[styles.dropdownItem, activo && styles.dropdownItemActivo]}
-                onPress={() => { onChange(opt.value); setOpen(false); }}
-                activeOpacity={0.7}
-              >
-                <Text style={[styles.dropdownItemTxt, activo && styles.dropdownItemTxtActivo]}>
-                  {opt.label}
-                </Text>
-                {activo && <Text style={styles.dropdownCheck}>✓</Text>}
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      )}
+    <View style={[s.campo, enfocado && s.campoFoco]}>
+      <Ionicons name={icono} size={18} color={enfocado ? C.primary : C.t4} style={{ marginRight: 10 }} />
+      {children}
     </View>
   );
 }
 
-/* ─── Ícono de usuario (SVG aproximado con View) ─── */
-function IcoUsuario() {
-  return (
-    <View style={styles.fieldIco}>
-      <View style={[styles.icoCircle, { width: 8, height: 8, borderRadius: 4, marginBottom: 1 }]} />
-      <View style={[styles.icoCircle, { width: 13, height: 6, borderRadius: 3 }]} />
-    </View>
-  );
-}
-
-/* ─── Ícono de candado ─── */
-function IcoCandado() {
-  return (
-    <View style={styles.fieldIco}>
-      <View style={[styles.icoLockTop, { borderRadius: 4 }]} />
-      <View style={[styles.icoLockBody]} />
-    </View>
-  );
-}
-
-/* ─── Pantalla principal ─── */
 export default function LoginScreen() {
   const [usuario,  setUsuario]  = useState('');
   const [password, setPassword] = useState('');
   const [cargando, setCargando] = useState(false);
   const [verPass,  setVerPass]  = useState(false);
   const [dominio,  setDominio]  = useState(OPCIONES[0].value);
+  const [foco,     setFoco]     = useState(null);
   const passRef = useRef(null);
 
   const handleLogin = async () => {
@@ -110,282 +54,171 @@ export default function LoginScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor="#0d2818" />
-      <KeyboardAvoidingView
-        behavior="padding"
-        style={{ flex: 1 }}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          bounces={false}
-        >
+    <LinearGradient colors={G.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>
+      <StatusBar barStyle="light-content" backgroundColor={C.headerBg} />
+      <View style={s.orbe1} />
+      <View style={s.orbe2} />
+      <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+          <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false} bounces={false}>
 
-          {/* ── Zona de marca ── */}
-          <View style={styles.brandZone}>
-            <View style={styles.circulo1} />
-            <View style={styles.circulo2} />
-
-            <View style={styles.logoWrap}>
-              <Image
-                source={require('../../assets/logo.png')}
-                style={styles.logo}
-                resizeMode="contain"
-              />
+            {/* ── Marca ── */}
+            <View style={s.marca}>
+              <LinearGradient colors={G.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.marcaIco}>
+                <Image source={require('../../assets/logo.png')} style={s.logo} resizeMode="contain" />
+              </LinearGradient>
+              <Text style={s.titulo}>Soporte Técnico</Text>
+              <Text style={s.sub}>Plataforma de gestión de activos de TI</Text>
             </View>
-            <Text style={styles.appNombre}>Soporte Tecnico</Text>
-            <Text style={styles.appSub}>Gestión de Activos Fijos</Text>
-          </View>
 
-          {/* ── Tarjeta ── */}
-          <View style={styles.card}>
-            <Text style={styles.cardTitulo}>Bienvenido</Text>
-            <Text style={styles.cardSub}>Ingresa tus credenciales para continuar</Text>
+            {/* ── Tarjeta ── */}
+            <View style={s.card}>
+              <Text style={s.cardTitulo}>Iniciar sesión</Text>
+              <Text style={s.cardSub}>Usa tus credenciales corporativas</Text>
 
-            {/* Campo usuario */}
-            <View style={styles.campo}>
-              <Text style={styles.label}>Usuario</Text>
-              <View style={styles.inputWrap}>
-                <IcoUsuario />
+              <Text style={s.label}>Empresa</Text>
+              <View style={s.segmento}>
+                {OPCIONES.map(o => {
+                  const activo = o.value === dominio;
+                  return (
+                    <TouchableOpacity key={o.value} style={[s.segBtn, activo && s.segBtnActivo]}
+                      onPress={() => setDominio(o.value)} activeOpacity={0.8}>
+                      <Text style={[s.segTxt, activo && s.segTxtActivo]}>{o.label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={s.label}>Usuario</Text>
+              <Campo icono="person-outline" enfocado={foco === 'u'}>
                 <TextInput
-                  style={styles.input}
+                  style={s.input}
                   placeholder="nombre de usuario"
-                  placeholderTextColor="#9ca3af"
+                  placeholderTextColor={C.t4}
                   value={usuario}
                   onChangeText={setUsuario}
                   autoCapitalize="none"
                   autoCorrect={false}
                   returnKeyType="next"
+                  onFocus={() => setFoco('u')}
+                  onBlur={() => setFoco(null)}
                   onSubmitEditing={() => passRef.current?.focus()}
                   blurOnSubmit={false}
                 />
-              </View>
-              {/* Selector de empresa */}
-              <EmpresaSelect value={dominio} onChange={setDominio} />
-            </View>
+                {!usuario.includes('@') && !!usuario && (
+                  <Text style={s.dominio}>{dominio}</Text>
+                )}
+              </Campo>
 
-            {/* Campo contraseña */}
-            <View style={styles.campo}>
-              <Text style={styles.label}>Contraseña</Text>
-              <View style={styles.inputWrap}>
-                <IcoCandado />
+              <Text style={s.label}>Contraseña</Text>
+              <Campo icono="lock-closed-outline" enfocado={foco === 'p'}>
                 <TextInput
                   ref={passRef}
-                  style={[styles.input, { flex: 1 }]}
+                  style={s.input}
                   placeholder="••••••••"
-                  placeholderTextColor="#9ca3af"
+                  placeholderTextColor={C.t4}
                   value={password}
                   onChangeText={setPassword}
                   secureTextEntry={!verPass}
                   returnKeyType="done"
+                  onFocus={() => setFoco('p')}
+                  onBlur={() => setFoco(null)}
                   onSubmitEditing={handleLogin}
                 />
-                <TouchableOpacity
-                  onPress={() => setVerPass(v => !v)}
-                  style={styles.eyeBtn}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                >
-                  {/* Ojo abierto / cerrado */}
-                  {verPass ? (
-                    <View style={styles.eyeIconWrap}>
-                      <View style={styles.eyeSlash} />
-                      <View style={[styles.eyeOval, { opacity: 0.45 }]} />
-                    </View>
-                  ) : (
-                    <View style={styles.eyeIconWrap}>
-                      <View style={styles.eyeOval} />
-                      <View style={styles.eyePupil} />
-                    </View>
-                  )}
+                <TouchableOpacity onPress={() => setVerPass(v => !v)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                  <Ionicons name={verPass ? 'eye-off-outline' : 'eye-outline'} size={19} color={C.t3} />
                 </TouchableOpacity>
-              </View>
+              </Campo>
+
+              <TouchableOpacity onPress={handleLogin} disabled={cargando} activeOpacity={0.85} style={{ marginTop: 10 }}>
+                <LinearGradient colors={cargando ? [C.disabled, C.disabled] : G.brand}
+                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.btn}>
+                  {cargando
+                    ? <ActivityIndicator color="#fff" size="small" />
+                    : (
+                      <>
+                        <Text style={s.btnTxt}>Ingresar</Text>
+                        <Ionicons name="arrow-forward" size={18} color="#fff" />
+                      </>
+                    )}
+                </LinearGradient>
+              </TouchableOpacity>
             </View>
 
-            {/* Botón ingresar */}
-            <TouchableOpacity
-              style={[styles.btnLogin, cargando && styles.btnLoginDis]}
-              onPress={handleLogin}
-              disabled={cargando}
-              activeOpacity={0.85}
-            >
-              {cargando
-                ? <ActivityIndicator color="#fff" size="small" />
-                : <Text style={styles.btnLoginTxt}>Ingresar</Text>
-              }
-            </TouchableOpacity>
-          </View>
-
-          <Text style={styles.footer}>Soporte Tecnico · v2.0.0 · GCTS-F-722 / F-726</Text>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+            <View style={s.pie}>
+              <Ionicons name="shield-checkmark-outline" size={13} color="rgba(255,255,255,0.45)" />
+              <Text style={s.pieTxt}>Conexión segura · v2.0.0</Text>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </LinearGradient>
   );
 }
 
 /* ─── Estilos ─── */
-const styles = StyleSheet.create({
-  safeArea:     { flex: 1, backgroundColor: '#0d2818' },
-  scrollContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 32,
+const s = StyleSheet.create({
+  orbe1: {
+    position: 'absolute', width: 320, height: 320, borderRadius: 160,
+    backgroundColor: 'rgba(34,211,238,0.12)', top: -110, right: -120,
   },
+  orbe2: {
+    position: 'absolute', width: 260, height: 260, borderRadius: 130,
+    backgroundColor: 'rgba(99,102,241,0.22)', bottom: -100, left: -110,
+  },
+  scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 22, paddingVertical: 32 },
 
-  /* Zona de marca */
-  brandZone: { alignItems: 'center', marginBottom: 32, position: 'relative' },
-  circulo1: {
-    position: 'absolute', width: 180, height: 180, borderRadius: 90,
-    backgroundColor: 'rgba(255,255,255,0.04)', top: -40, right: -20,
+  marca:    { alignItems: 'center', marginBottom: 28 },
+  marcaIco: {
+    width: 76, height: 76, borderRadius: 24,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 16,
+    shadowColor: '#22D3EE', shadowOpacity: 0.5, shadowRadius: 20, shadowOffset: { width: 0, height: 6 }, elevation: 10,
   },
-  circulo2: {
-    position: 'absolute', width: 120, height: 120, borderRadius: 60,
-    backgroundColor: 'rgba(255,255,255,0.05)', top: 10, left: -30,
-  },
-  logoWrap: {
-    width: 72, height: 72, borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    alignItems: 'center', justifyContent: 'center',
-    marginBottom: 14,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)',
-  },
-  logo:      { width: 48, height: 48, tintColor: '#fff' },
-  appNombre: { fontSize: 26, fontWeight: '900', color: '#fff', letterSpacing: 3, marginBottom: 4 },
-  appSub:    { fontSize: 12.5, color: 'rgba(255,255,255,0.55)', letterSpacing: 0.4 },
+  logo:   { width: 44, height: 44, tintColor: '#fff' },
+  titulo: { fontSize: 28, fontWeight: '800', color: '#fff', letterSpacing: -0.5 },
+  sub:    { fontSize: 13, color: 'rgba(255,255,255,0.6)', marginTop: 6 },
 
-  /* Tarjeta */
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 24,
-    padding: 28,
-    elevation: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowOffset: { width: 0, height: 8 },
-    shadowRadius: 20,
+    backgroundColor: C.surface, borderRadius: 28, padding: 24,
+    elevation: 20, shadowColor: '#000', shadowOpacity: 0.3,
+    shadowOffset: { width: 0, height: 12 }, shadowRadius: 24,
   },
-  cardTitulo: { fontSize: 22, fontWeight: 'bold', color: '#111827', marginBottom: 4 },
-  cardSub:    { fontSize: 13, color: '#6b7280', marginBottom: 24, lineHeight: 19 },
+  cardTitulo: { fontSize: 22, fontWeight: '800', color: C.t1, letterSpacing: -0.3 },
+  cardSub:    { fontSize: 13, color: C.t3, marginTop: 4, marginBottom: 20 },
 
-  /* Campos */
-  campo:    { marginBottom: 18 },
-  label:    { fontSize: 13, fontWeight: '600', color: '#374151', marginBottom: 7 },
+  label: { fontSize: 12, fontWeight: '700', color: C.t2, marginBottom: 8, marginTop: 4 },
 
-  inputWrap: {
+  segmento: {
+    flexDirection: 'row', backgroundColor: C.bg, borderRadius: 14,
+    padding: 4, marginBottom: 14, borderWidth: 1, borderColor: C.borderL,
+  },
+  segBtn:       { flex: 1, paddingVertical: 10, borderRadius: 11, alignItems: 'center' },
+  segBtnActivo: {
+    backgroundColor: C.surface,
+    shadowColor: '#0F172A', shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2,
+  },
+  segTxt:       { fontSize: 14, fontWeight: '600', color: C.t3 },
+  segTxtActivo: { color: C.primary, fontWeight: '700' },
+
+  campo: {
     flexDirection: 'row', alignItems: 'center',
-    borderWidth: 1.5, borderColor: '#d1d5db',
-    borderRadius: 14, paddingHorizontal: 12,
-    backgroundColor: '#f9fafb',
+    borderWidth: 1.5, borderColor: C.border, borderRadius: R.md,
+    paddingHorizontal: 14, backgroundColor: C.surface2, marginBottom: 14,
   },
+  campoFoco: { borderColor: C.primary, backgroundColor: C.surface },
   input: {
-    flex: 1,
-    paddingVertical: Platform.OS === 'ios' ? 13 : 10,
-    fontSize: 15, color: '#111827',
+    flex: 1, paddingVertical: Platform.OS === 'ios' ? 14 : 11,
+    fontSize: 15, color: C.t1,
   },
+  dominio: { fontSize: 13, color: C.t3, fontWeight: '500' },
 
-  /* Ícono usuario */
-  fieldIco:   { width: 20, alignItems: 'center', marginRight: 10 },
-  icoCircle:  { backgroundColor: '#9ca3af' },
-  icoLockTop: {
-    width: 10, height: 6,
-    borderTopLeftRadius: 5, borderTopRightRadius: 5,
-    borderWidth: 2, borderColor: '#9ca3af',
-    borderBottomWidth: 0,
-    marginBottom: -1,
+  btn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    borderRadius: R.lg, paddingVertical: 16,
   },
-  icoLockBody: {
-    width: 13, height: 9,
-    borderRadius: 2,
-    backgroundColor: '#9ca3af',
-  },
+  btnTxt: { color: '#fff', fontSize: 16, fontWeight: '700' },
 
-  /* Ojo */
-  eyeBtn:      { padding: 6, marginLeft: 4 },
-  eyeIconWrap: { width: 20, height: 14, alignItems: 'center', justifyContent: 'center' },
-  eyeOval: {
-    width: 18, height: 11,
-    borderRadius: 8,
-    borderWidth: 2, borderColor: '#9ca3af',
-    position: 'absolute',
-  },
-  eyePupil: {
-    width: 5, height: 5,
-    borderRadius: 3,
-    backgroundColor: '#9ca3af',
-  },
-  eyeSlash: {
-    position: 'absolute',
-    width: 22, height: 2,
-    backgroundColor: '#9ca3af',
-    borderRadius: 1,
-    transform: [{ rotate: '-35deg' }],
-    zIndex: 2,
-  },
-
-  /* Selector empresa */
-  selectBox: {
-    flexDirection: 'row', alignItems: 'center',
-    borderWidth: 1.5, borderColor: '#d1d5db',
-    borderRadius: 14, paddingHorizontal: 12,
-    paddingVertical: Platform.OS === 'ios' ? 12 : 9,
-    backgroundColor: '#f9fafb',
-  },
-  selectBoxOpen: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
-  selectIcoWrap: { width: 20, marginRight: 10, alignItems: 'center' },
-  selectIco:     { fontSize: 14, color: '#9ca3af' },
-  selectText:    { flex: 1, fontSize: 15, color: '#374151', fontWeight: '500' },
-  chevron: {
-    width: 20, height: 20,
-    alignItems: 'center', justifyContent: 'center',
-    transform: [{ rotate: '90deg' }],
-  },
-  chevronOpen:  { transform: [{ rotate: '-90deg' }] },
-  chevronTxt:   { fontSize: 20, color: '#9ca3af', lineHeight: 22 },
-
-  /* Dropdown */
-  dropdownList: {
-    marginTop: 4,
-    borderWidth: 1.5, borderColor: '#d1d5db',
-    borderRadius: 14,
-    backgroundColor: '#fff',
-    overflow: 'hidden',
-    elevation: 6,
-    shadowColor: '#000', shadowOpacity: 0.1,
-    shadowOffset: { width: 0, height: 4 }, shadowRadius: 8,
-  },
-  dropdownItem: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: 16, paddingVertical: 13,
-    borderBottomWidth: 1, borderBottomColor: '#f3f4f6',
-  },
-  dropdownItemActivo:    { backgroundColor: '#f0fdf4' },
-  dropdownItemTxt:       { flex: 1, fontSize: 15, color: '#374151' },
-  dropdownItemTxtActivo: { color: '#166534', fontWeight: '600' },
-  dropdownCheck:         { fontSize: 15, color: '#16a34a', fontWeight: 'bold' },
-
-  /* Botón */
-  btnLogin: {
-    backgroundColor: '#1A6B35',
-    borderRadius: 14,
-    paddingVertical: 16,
-    alignItems: 'center',
-    marginTop: 8,
-    elevation: 4,
-    shadowColor: '#1A6B35',
-    shadowOpacity: 0.45,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 10,
-  },
-  btnLoginDis: { backgroundColor: '#9ca3af', elevation: 0, shadowOpacity: 0 },
-  btnLoginTxt: { color: '#fff', fontSize: 16, fontWeight: 'bold', letterSpacing: 0.3 },
-
-  footer: {
-    textAlign: 'center',
-    color: 'rgba(255,255,255,0.3)',
-    fontSize: 11,
-    marginTop: 28,
-    letterSpacing: 0.3,
-  },
+  pie:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 24 },
+  pieTxt: { color: 'rgba(255,255,255,0.45)', fontSize: 11.5 },
 });

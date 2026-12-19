@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import {
-  View, Text, TouchableOpacity, StyleSheet,
-  Alert, ActivityIndicator, Modal, ScrollView,
-  KeyboardAvoidingView, Platform,
+  View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, Modal, ScrollView, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DiagnosticoTab from './DiagnosticoTab';
@@ -13,6 +11,8 @@ import { generarPDF, compartirPDF } from '../services/PdfService';
 import { guardarRegistro, actualizarRegistro } from '../services/StorageService';
 import { supabase } from '../services/SupabaseService';
 import { C, T, R, SH, SHARED } from '../theme';
+import { Text } from '../components/AppText';
+import { Ionicons } from '@expo/vector-icons';
 
 const diagnosticoInicial = {
   nombre: '', codigo: '', empresa: '', puesto: '', area: '',
@@ -176,7 +176,7 @@ export default function FormScreen({ onVolver, onMenuPress, registroEditar }) {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <TouchableOpacity onPress={onMenuPress} style={styles.backBtn}>
-          <Text style={styles.backTxt}>☰</Text>
+          <Ionicons name="grid-outline" size={18} color="#fff" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{modoEdicion ? 'Editar Reporte de Baja' : 'Nuevo Reporte de Baja'}</Text>
         <TouchableOpacity onPress={onVolver} style={styles.volverBtn}>

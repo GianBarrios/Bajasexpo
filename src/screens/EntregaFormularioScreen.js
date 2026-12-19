@@ -12,9 +12,7 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
-  ScrollView, Alert, ActivityIndicator, Modal,
-  KeyboardAvoidingView, Platform, Switch, Image,
+  View, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIndicator, Modal, KeyboardAvoidingView, Platform, Switch, Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { buscarEquipoPorActivo }                                 from '../services/InventarioService';
@@ -25,6 +23,8 @@ import { obtenerPerfil }                                         from '../servic
 import { WebView }                                              from 'react-native-webview';
 import { C, T, R, SH, SHARED }                                  from '../theme';
 import { FOTOS_EQUIPO, getSrcByKey }                             from '../constants/fotosEquipo';
+import { Text, TextInput } from '../components/AppText';
+import { Ionicons } from '@expo/vector-icons';
 
 // ─── Canvas de firma (mismo que FirmaTab) ─────────────────────────────────────
 const HTML_FIRMA = `
@@ -58,7 +58,7 @@ const HTML_FIRMA = `
   function redibujarTodo(){
     ctx.clearRect(0,0,canvas.width,canvas.height);
     dibujarGuia();
-    ctx.strokeStyle='#1a1a2e';ctx.lineWidth=2.5;ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.strokeStyle='#0B1020';ctx.lineWidth=2.5;ctx.lineCap='round';ctx.lineJoin='round';
     for(const t of trazos){
       if(t.pts.length<2)continue;
       ctx.beginPath();ctx.moveTo(t.pts[0].x,t.pts[0].y);
@@ -80,7 +80,7 @@ const HTML_FIRMA = `
   }
   let drawing=false;
   function start(e){e.preventDefault();drawing=true;const p=getPos(e);
-    trazoActual={pts:[p]};ctx.strokeStyle='#1a1a2e';ctx.lineWidth=2.5;
+    trazoActual={pts:[p]};ctx.strokeStyle='#0B1020';ctx.lineWidth=2.5;
     ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(p.x,p.y);}
   function move(e){e.preventDefault();if(!drawing||!trazoActual)return;
     const p=getPos(e);trazoActual.pts.push(p);ctx.lineTo(p.x,p.y);ctx.stroke();}
@@ -100,7 +100,7 @@ const HTML_FIRMA = `
       const off=document.createElement('canvas');
       off.width=canvas.width;off.height=canvas.height;
       const c=off.getContext('2d');
-      c.strokeStyle='#1a1a2e';c.lineWidth=2.5;c.lineCap='round';c.lineJoin='round';
+      c.strokeStyle='#0B1020';c.lineWidth=2.5;c.lineCap='round';c.lineJoin='round';
       for(const t of trazos){if(t.pts.length<2)continue;
         c.beginPath();c.moveTo(t.pts[0].x,t.pts[0].y);
         for(let i=1;i<t.pts.length;i++)c.lineTo(t.pts[i].x,t.pts[i].y);c.stroke();}
@@ -817,7 +817,7 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress, entrega
       {/* Header */}
       <View style={st.header}>
         <TouchableOpacity onPress={onMenuPress} style={st.headerBtn}>
-          <Text style={st.headerBtnTxt}>☰</Text>
+          <Ionicons name="grid-outline" size={18} color="#fff" />
         </TouchableOpacity>
         <Text style={st.headerTitle}>{modoEdicion ? 'Editar Entrega de Equipo' : 'Nueva Entrega de Equipo'}</Text>
         <TouchableOpacity onPress={onVolver} style={st.volverBtn}>

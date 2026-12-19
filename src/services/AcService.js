@@ -121,6 +121,9 @@ function acToRow(ac, tecnicoId) {
     area:             ac.area          || '',
     refrigerante:     ac.refrigerante  || '',
     refrigerante_grs: grsDesdeCapacidad(ac.capacidad),
+    // Estado (igual que la web): 'Activo' | 'De baja'; la fecha solo aplica si está de baja
+    estado:           ac.estado || 'Activo',
+    fecha_baja:       ac.estado === 'De baja' ? toISODate(ac.fechaBaja) : null,
   };
 }
 
@@ -140,6 +143,8 @@ function rowToAc(row) {
     area:            row.area             || '',
     refrigerante:    row.refrigerante     || '',
     refrigeranteGrs: row.refrigerante_grs ?? 0,
+    estado:          row.estado || 'Activo',
+    fechaBaja:       fromISODate(row.fecha_baja),
   };
 }
 
@@ -195,7 +200,7 @@ export async function buscarAcs(query) {
   if (!query?.trim()) return todos;
   const q = query.toLowerCase();
   return todos.filter(a =>
-    [a.activo, a.empresa, a.marca, a.ubicacion, a.cultivo, a.area, a.refrigerante, String(a.capacidad)]
+    [a.activo, a.empresa, a.marca, a.ubicacion, a.cultivo, a.area, a.refrigerante, String(a.capacidad), a.estado]
       .some(v => v?.toLowerCase().includes(q))
   );
 }

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
-  FlatList, Modal, Alert, ActivityIndicator, Image, ScrollView, StatusBar,
+  View, TouchableOpacity, StyleSheet, FlatList, Modal, Alert, ActivityIndicator, Image, ScrollView, StatusBar,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -10,9 +9,11 @@ import {
   actualizarEstadoBaja, resubirFotos,
   sincronizarPendientes,
 } from '../services/StorageService';
-import { contarPendientes, eliminarDeColaOffline } from '../services/OfflineService';
+import { contarBajasPendientes as contarPendientes, eliminarDeColaOffline } from '../services/OfflineService';
 import { compartirPDF } from '../services/PdfService';
 import { C, T, R, SH, SHARED } from '../theme';
+import { Text, TextInput } from '../components/AppText';
+import { Ionicons } from '@expo/vector-icons';
 
 // ─── Utilidades ───────────────────────────────────────────────────────────────
 
@@ -243,7 +244,7 @@ function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.detalleContainer} edges={['top', 'bottom']}>
-        <StatusBar barStyle="light-content" backgroundColor="#0d2818" />
+        <StatusBar barStyle="light-content" backgroundColor="#0B1020" />
 
         {/* Header */}
         <View style={styles.detalleHeader}>
@@ -569,13 +570,13 @@ export default function BuscarScreen({ onMenuPress, onNuevo, onEditar }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor="#0d2818" />
+      <StatusBar barStyle="light-content" backgroundColor="#0B1020" />
 
       {/* ── Header ── */}
       <View style={styles.header}>
         <TouchableOpacity onPress={onMenuPress} style={styles.headerBtn} hitSlop={{ top:8, bottom:8, left:8, right:8 }}>
           <View style={styles.headerBtnInner}>
-            <Text style={styles.headerBtnIco}>☰</Text>
+            <Ionicons name="grid-outline" size={18} color="#fff" />
           </View>
         </TouchableOpacity>
 

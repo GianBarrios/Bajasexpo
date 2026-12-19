@@ -40,10 +40,32 @@ export async function eliminarDeColaOffline(localId) {
   );
 }
 
-/** Retorna la cantidad de registros pendientes */
+/** Retorna la cantidad de registros pendientes (de todos los módulos) */
 export async function contarPendientes() {
   const cola = await obtenerColaOffline();
   return cola.length;
+}
+
+/**
+ * La cola es compartida por varios módulos (bajas, inventario, A/C, antenas,
+ * reciclaje, control de desechos). Cada módulo marca sus items con `tipo`.
+ * Las bajas se guardan con tipo 'baja'; los items sin `tipo` son bajas
+ * guardadas por versiones anteriores de la app, antes de existir el campo.
+ */
+export function esItemBaja(item) {
+  return !item?.tipo || item.tipo === 'baja';
+}
+
+/** Obtiene solo las bajas pendientes de sincronizar */
+export async function obtenerBajasOffline() {
+  const cola = await obtenerColaOffline();
+  return cola.filter(esItemBaja);
+}
+
+/** Retorna la cantidad de bajas pendientes de sincronizar */
+export async function contarBajasPendientes() {
+  const bajas = await obtenerBajasOffline();
+  return bajas.length;
 }
 
 /** Convierte un item de la cola al formato de registro compatible con el resto de la app */

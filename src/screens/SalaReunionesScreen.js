@@ -10,9 +10,7 @@
 
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
-  ScrollView, Alert, ActivityIndicator, Platform, Image,
-  KeyboardAvoidingView, FlatList,
+  View, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIndicator, Platform, Image, KeyboardAvoidingView, FlatList,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
@@ -20,6 +18,8 @@ import { WebView } from 'react-native-webview';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { generarSalaPDF } from '../services/PdfSalaService';
 import { supabase } from '../services/SupabaseService';
+import { Text, TextInput } from '../components/AppText';
+import { Ionicons } from '@expo/vector-icons';
 
 /* ─── Items del checklist ──────────────────────────────────────────────────── */
 const ITEMS = [
@@ -68,7 +68,7 @@ const HTML_FIRMA = `<!DOCTYPE html><html><head>
   }
   function redibujar(){
     ctx.clearRect(0,0,canvas.width,canvas.height);dibujarGuia();
-    ctx.strokeStyle='#1a1a2e';ctx.lineWidth=2.5;ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.strokeStyle='#0B1020';ctx.lineWidth=2.5;ctx.lineCap='round';ctx.lineJoin='round';
     for(const t of trazos){if(t.pts.length<2)continue;
       ctx.beginPath();ctx.moveTo(t.pts[0].x,t.pts[0].y);
       for(let i=1;i<t.pts.length;i++)ctx.lineTo(t.pts[i].x,t.pts[i].y);ctx.stroke();}
@@ -81,7 +81,7 @@ const HTML_FIRMA = `<!DOCTYPE html><html><head>
     return{x:s.clientX-r.left,y:s.clientY-r.top};}
   let drawing=false;
   function start(e){e.preventDefault();drawing=true;const p=getPos(e);
-    trazoActual={pts:[p]};ctx.strokeStyle='#1a1a2e';ctx.lineWidth=2.5;
+    trazoActual={pts:[p]};ctx.strokeStyle='#0B1020';ctx.lineWidth=2.5;
     ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(p.x,p.y);}
   function move(e){e.preventDefault();if(!drawing||!trazoActual)return;
     const p=getPos(e);trazoActual.pts.push(p);ctx.lineTo(p.x,p.y);ctx.stroke();}
@@ -98,7 +98,7 @@ const HTML_FIRMA = `<!DOCTYPE html><html><head>
       const off=document.createElement('canvas');
       off.width=canvas.width;off.height=canvas.height;
       const c=off.getContext('2d');
-      c.strokeStyle='#1a1a2e';c.lineWidth=2.5;c.lineCap='round';c.lineJoin='round';
+      c.strokeStyle='#0B1020';c.lineWidth=2.5;c.lineCap='round';c.lineJoin='round';
       for(const t of trazos){if(t.pts.length<2)continue;
         c.beginPath();c.moveTo(t.pts[0].x,t.pts[0].y);
         for(let i=1;i<t.pts.length;i++)c.lineTo(t.pts[i].x,t.pts[i].y);c.stroke();}
@@ -345,7 +345,7 @@ export default function SalaReunionesScreen({ onMenuPress }) {
       {/* ── Header ── */}
       <View style={s.header}>
         <TouchableOpacity onPress={onMenuPress} style={s.menuBtn}>
-          <Text style={s.menuIco}>☰</Text>
+          <Ionicons name="grid-outline" size={18} color="#fff" />
         </TouchableOpacity>
         <Text style={s.headerTitulo} numberOfLines={1}>Limpieza de Biométricos</Text>
         <TouchableOpacity
@@ -368,7 +368,7 @@ export default function SalaReunionesScreen({ onMenuPress }) {
               <Text style={s.refreshTxt}>{cargandoHist ? '⏳' : '🔄'}</Text>
             </TouchableOpacity>
           </View>
-          {cargandoHist && <ActivityIndicator color="#1A6B35" style={{ marginTop: 32 }} />}
+          {cargandoHist && <ActivityIndicator color="#4F46E5" style={{ marginTop: 32 }} />}
           {!cargandoHist && historial.length === 0 && (
             <View style={s.emptyWrap}>
               <Text style={s.emptyIco}>🧹</Text>
@@ -563,11 +563,11 @@ export default function SalaReunionesScreen({ onMenuPress }) {
 
 /* ─── Estilos ──────────────────────────────────────────────────────────────── */
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#F0F4F0' },
+  root: { flex: 1, backgroundColor: '#F4F6FB' },
 
   // Header
   header: {
-    backgroundColor: '#0d2818',
+    backgroundColor: '#0B1020',
     flexDirection: 'row', alignItems: 'center',
     paddingHorizontal: 14, paddingVertical: 12,
   },
@@ -590,9 +590,9 @@ const s = StyleSheet.create({
     flex: 1, paddingVertical: 11,
     alignItems: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent',
   },
-  tabActivo:    { borderBottomColor: '#1A6B35' },
+  tabActivo:    { borderBottomColor: '#4F46E5' },
   tabTxt:       { fontSize: 11.5, color: '#78909C', fontWeight: '500' },
-  tabTxtActivo: { color: '#1A6B35', fontWeight: '700' },
+  tabTxtActivo: { color: '#4F46E5', fontWeight: '700' },
 
   // Scroll
   scroll:  { flex: 1 },
@@ -622,7 +622,7 @@ const s = StyleSheet.create({
   filaCheck: {
     flexDirection: 'row', alignItems: 'center',
     paddingVertical: 8, paddingHorizontal: 4,
-    borderBottomWidth: 1, borderBottomColor: '#F0F4F0',
+    borderBottomWidth: 1, borderBottomColor: '#F4F6FB',
     gap: 6,
   },
   filaNum:   { width: 20, fontSize: 11, color: '#90A4AE', fontWeight: '600', textAlign: 'right' },
@@ -633,7 +633,7 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
     backgroundColor: '#FAFAFA',
   },
-  btnSI:          { backgroundColor: '#1A6B35', borderColor: '#1A6B35' },
+  btnSI:          { backgroundColor: '#4F46E5', borderColor: '#4F46E5' },
   btnNO:          { backgroundColor: '#EF5350', borderColor: '#EF5350' },
   btnSiNoTxt:     { fontSize: 11, fontWeight: '700', color: '#90A4AE' },
   btnSiNoTxtActivo: { color: '#fff' },
@@ -659,7 +659,7 @@ const s = StyleSheet.create({
     backgroundColor: '#E8F5E9', borderWidth: 1.5, borderColor: '#A5D6A7',
     alignItems: 'center',
   },
-  btnCapturarOk:  { backgroundColor: '#1A6B35', borderColor: '#1A6B35' },
+  btnCapturarOk:  { backgroundColor: '#4F46E5', borderColor: '#4F46E5' },
   btnCapturarTxt: { color: '#2E7D32', fontWeight: '700', fontSize: 13 },
 
   // Fotos
@@ -676,7 +676,7 @@ const s = StyleSheet.create({
     height: 120, borderRadius: 10,
     borderWidth: 2, borderStyle: 'dashed', borderColor: '#B0BEC5',
     alignItems: 'center', justifyContent: 'center', gap: 6,
-    backgroundColor: '#F5F7F5',
+    backgroundColor: '#F4F6FB',
   },
   fotoVaciaIco: { fontSize: 32 },
   fotoVaciaTxt: { fontSize: 13, color: '#90A4AE', fontWeight: '500' },
@@ -689,9 +689,9 @@ const s = StyleSheet.create({
     elevation: 4,
   },
   btnGenerar: {
-    backgroundColor: '#1A6B35', borderRadius: 14,
+    backgroundColor: '#4F46E5', borderRadius: 14,
     paddingVertical: 15, alignItems: 'center',
-    elevation: 3, shadowColor: '#1A6B35', shadowOpacity: 0.4,
+    elevation: 3, shadowColor: '#4F46E5', shadowOpacity: 0.4,
     shadowOffset: { width: 0, height: 3 }, shadowRadius: 6,
   },
   btnGenerandoStyle: { backgroundColor: '#9E9E9E', elevation: 0, shadowOpacity: 0 },
@@ -700,7 +700,7 @@ const s = StyleSheet.create({
   histBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.15)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
   histBtnActivo: { backgroundColor: '#fff' },
   histBtnTxt: { color: '#fff', fontSize: 11, fontWeight: '700' },
-  histBtnTxtActivo: { color: '#1A6B35' },
+  histBtnTxtActivo: { color: '#4F46E5' },
   histHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#E8EDE8' },
   histHeaderTxt: { fontSize: 14, fontWeight: '700', color: '#1a2a1a' },
   refreshBtn: { padding: 4 },
@@ -709,7 +709,7 @@ const s = StyleSheet.create({
   emptyIco: { fontSize: 48, marginBottom: 12 },
   emptyTxt: { fontSize: 15, fontWeight: '700', color: '#37474F', textAlign: 'center', marginBottom: 6 },
   emptyDesc: { fontSize: 12.5, color: '#90A4AE', textAlign: 'center' },
-  histCard: { backgroundColor: '#fff', borderRadius: 14, padding: 14, marginBottom: 10, elevation: 2, shadowColor: '#000', shadowOpacity: 0.06, shadowOffset: { width: 0, height: 2 }, shadowRadius: 5, borderLeftWidth: 3, borderLeftColor: '#1A6B35' },
+  histCard: { backgroundColor: '#fff', borderRadius: 14, padding: 14, marginBottom: 10, elevation: 2, shadowColor: '#000', shadowOpacity: 0.06, shadowOffset: { width: 0, height: 2 }, shadowRadius: 5, borderLeftWidth: 3, borderLeftColor: '#4F46E5' },
   histCardTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
   histCardFinca: { fontSize: 14, fontWeight: '700', color: '#1a2a1a' },
   histCardFecha: { fontSize: 11.5, color: '#78909C', marginTop: 1 },
@@ -719,11 +719,11 @@ const s = StyleSheet.create({
   histArrow: { fontSize: 10, color: '#90A4AE' },
   histCardTecnico: { fontSize: 12, color: '#546E7A', marginTop: 2 },
   histCardNombre: { fontSize: 12, color: '#78909C', marginTop: 1 },
-  histDetalle: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#F0F4F0', gap: 4 },
+  histDetalle: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#F4F6FB', gap: 4 },
   histDetalleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   histDetalleIco: { fontSize: 13, fontWeight: '700', width: 16, textAlign: 'center' },
   histDetalleLbl: { flex: 1, fontSize: 12, color: '#455A64' },
-  histObs: { marginTop: 8, padding: 8, backgroundColor: '#F5F7F5', borderRadius: 8 },
+  histObs: { marginTop: 8, padding: 8, backgroundColor: '#F4F6FB', borderRadius: 8 },
   histObsLabel: { fontSize: 11, fontWeight: '700', color: '#546E7A', marginBottom: 2 },
   histObsTxt: { fontSize: 12, color: '#37474F' },
 });

@@ -1,10 +1,10 @@
 import React from 'react';
 import {
-  View, Text, Image, TouchableOpacity,
-  StyleSheet, ScrollView, Alert, ActivityIndicator
+  View, Image, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIndicator,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { SeccionHeader } from '../components/FormField';
+import { Text } from '../components/AppText';
 
 export default function FotosTab({ fotos, onChange }) {
   const seleccionarFoto = (numero) => {

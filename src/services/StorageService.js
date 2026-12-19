@@ -4,7 +4,7 @@ import { WEB_API_URL } from '../config';
 import { sanitizarObjeto } from '../utils/sanitizar';
 import {
   agregarAColaOffline,
-  obtenerColaOffline,
+  obtenerBajasOffline,
   eliminarDeColaOffline,
   queueItemToRegistro,
 } from './OfflineService';
@@ -233,6 +233,7 @@ export async function guardarRegistro(diagnostico, bajas, fotos, archivos, firma
       // ser válida.
       console.log('[StorageService] No se pudo guardar online (red/sesión), guardando en cola offline...');
       await agregarAColaOffline({
+        tipo: 'baja',
         diagnostico,
         bajas,
         fotos: fotosConUri,
@@ -254,7 +255,9 @@ export async function guardarRegistro(diagnostico, bajas, fotos, archivos, firma
  * Retorna { sincronizados, errores, total }.
  */
 export async function sincronizarPendientes(onProgreso) {
-  const cola = await obtenerColaOffline();
+  // Solo bajas: la cola es compartida con otros módulos (inventario, A/C,
+  // antenas, reciclaje...), que tienen su propia función de sincronización.
+  const cola = await obtenerBajasOffline();
   if (cola.length === 0) return { sincronizados: 0, errores: 0, total: 0 };
 
   const { data: { session } } = await supabase.auth.getSession();
@@ -299,7 +302,7 @@ export async function sincronizarPendientes(onProgreso) {
 }
 
 export async function obtenerRegistros() {
-  const cola = await obtenerColaOffline();
+  const cola = await obtenerBajasOffline();
   const offlineItems = cola.map(queueItemToRegistro);
 
   try {

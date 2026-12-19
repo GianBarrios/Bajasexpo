@@ -5,14 +5,15 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  View, Text, TouchableOpacity, FlatList, StyleSheet,
-  Modal, ScrollView, Alert, ActivityIndicator, RefreshControl,
+  View, TouchableOpacity, FlatList, StyleSheet, Modal, ScrollView, Alert, ActivityIndicator, RefreshControl,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { obtenerEntregas, eliminarEntrega } from '../services/EntregaService';
 import { compartirPDFEntrega, generarEntregaPDF } from '../services/PdfEntregaService';
 import { C, T, R, SH, SHARED } from '../theme';
 import { getSrcByKey } from '../constants/fotosEquipo';
+import { Text } from '../components/AppText';
+import { Ionicons } from '@expo/vector-icons';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -278,7 +279,7 @@ export default function EntregaEquiposScreen({ onNueva, onMenuPress, onEditar })
       {/* Header */}
       <View style={st.header}>
         <TouchableOpacity onPress={onMenuPress} style={st.headerBtn}>
-          <Text style={st.headerBtnTxt}>☰</Text>
+          <Ionicons name="grid-outline" size={18} color="#fff" />
         </TouchableOpacity>
         <Text style={st.headerTitle}>Entrega de Equipos</Text>
         <TouchableOpacity onPress={onNueva} style={st.headerNuevaBtn}>

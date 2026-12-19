@@ -1,8 +1,9 @@
 import React, { useRef, useCallback } from 'react';
 import {
-  View, Text, TouchableOpacity, StyleSheet, Platform,
+  View, TouchableOpacity, StyleSheet, Platform,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { Text } from '../components/AppText';
 
 // ── HTML interno del canvas de firma ─────────────────────────────────────────
 const HTML_FIRMA = `
@@ -69,7 +70,7 @@ const HTML_FIRMA = `
   function redibujarTodo() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     dibujarGuia();
-    ctx.strokeStyle = '#1a1a2e';
+    ctx.strokeStyle = '#0B1020';
     ctx.lineWidth   = 2.5;
     ctx.lineCap     = 'round';
     ctx.lineJoin    = 'round';
@@ -107,7 +108,7 @@ const HTML_FIRMA = `
     drawing = true;
     const p = getPos(e);
     trazoActual = { pts: [p] };
-    ctx.strokeStyle = '#1a1a2e';
+    ctx.strokeStyle = '#0B1020';
     ctx.lineWidth   = 2.5;
     ctx.lineCap     = 'round';
     ctx.lineJoin    = 'round';
@@ -150,7 +151,7 @@ const HTML_FIRMA = `
       off.width    = canvas.width;
       off.height   = canvas.height;
       const offCtx = off.getContext('2d');
-      offCtx.strokeStyle = '#1a1a2e';
+      offCtx.strokeStyle = '#0B1020';
       offCtx.lineWidth   = 2.5;
       offCtx.lineCap     = 'round';
       offCtx.lineJoin    = 'round';

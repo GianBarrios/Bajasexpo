@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import {
-  ScrollView, View, Text, TouchableOpacity,
-  Platform, StyleSheet
+  ScrollView, View, TouchableOpacity, Platform, StyleSheet,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { CampoForm, SeccionHeader, CasillaCheck } from '../components/FormField';
+import { Text } from '../components/AppText';
 
 export default function BajasTab({ data, onChange }) {
   const [mostrarFecha, setMostrarFecha] = useState(false);

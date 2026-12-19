@@ -1,14 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, FlatList,
-  StyleSheet, Alert, Modal, ScrollView, ActivityIndicator,
-  StatusBar, Platform, KeyboardAvoidingView,
+  View, TouchableOpacity, FlatList, StyleSheet, Alert, Modal, ScrollView, ActivityIndicator, StatusBar, Platform, KeyboardAvoidingView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   guardarAntena, obtenerAntenas, buscarAntenas,
   actualizarAntena, eliminarAntena, TIPOS_ANTENA,
 } from '../services/AntenasService';
+import { Text, TextInput } from '../components/AppText';
+import { Ionicons } from '@expo/vector-icons';
 
 const TIPO_COLOR = {
   AP:          { bg: '#E3F2FD', txt: '#1565C0', border: '#90CAF9' },
@@ -197,7 +197,7 @@ function ModalDetalle({ item, visible, onClose, onGuardado, onEliminado }) {
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={det.container} edges={['top', 'bottom']}>
-        <StatusBar barStyle="light-content" backgroundColor="#0d2818" />
+        <StatusBar barStyle="light-content" backgroundColor="#0B1020" />
         <View style={det.header}>
           <TouchableOpacity onPress={onClose} style={det.btnBack}>
             <View style={det.btnBackInner}><Text style={det.btnBackTxt}>←</Text></View>
@@ -293,7 +293,7 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={() => { setForm(VACIO); onClose(); }}>
       <SafeAreaView style={det.container} edges={['top', 'bottom']}>
-        <StatusBar barStyle="light-content" backgroundColor="#0d2818" />
+        <StatusBar barStyle="light-content" backgroundColor="#0B1020" />
         <View style={det.header}>
           <TouchableOpacity onPress={() => { setForm(VACIO); onClose(); }} style={det.btnBack}>
             <View style={det.btnBackInner}><Text style={det.btnBackTxt}>✕</Text></View>
@@ -344,11 +344,11 @@ export default function AntenasScreen({ onMenuPress }) {
 
   return (
     <SafeAreaView style={lst.container} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor="#0d2818" />
+      <StatusBar barStyle="light-content" backgroundColor="#0B1020" />
 
       <View style={lst.header}>
         <TouchableOpacity onPress={onMenuPress} style={lst.menuBtn} hitSlop={{ top:8,bottom:8,left:8,right:8 }}>
-          <View style={lst.menuBtnInner}><Text style={lst.menuIco}>☰</Text></View>
+          <View style={lst.menuBtnInner}><Ionicons name="grid-outline" size={18} color="#fff" /></View>
         </TouchableOpacity>
         <Text style={lst.headerTitulo}>Inventario Antenas</Text>
         <TouchableOpacity style={lst.nuevoBtn} onPress={() => setModalNuevo(true)}>
@@ -456,7 +456,7 @@ const sf = StyleSheet.create({
     borderWidth: 1, borderColor: '#D8E4D8',
     borderTopRightRadius: 12, borderBottomRightRadius: 12,
     paddingHorizontal: 12, paddingVertical: 11,
-    backgroundColor: '#F0F4F0',
+    backgroundColor: '#F4F6FB',
     alignItems: 'center', justifyContent: 'center',
   },
   pwToggleIco: { fontSize: 18 },
@@ -484,7 +484,7 @@ const tst = StyleSheet.create({
 const lst = StyleSheet.create({
   container:   { flex: 1, backgroundColor: '#F5F0EB' },
   header: {
-    backgroundColor: '#0d2818', flexDirection: 'row',
+    backgroundColor: '#0B1020', flexDirection: 'row',
     alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, gap: 8,
   },
   menuBtn: {},
@@ -510,7 +510,7 @@ const lst = StyleSheet.create({
 const det = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F5F0EB' },
   header: {
-    backgroundColor: '#0d2818', flexDirection: 'row',
+    backgroundColor: '#0B1020', flexDirection: 'row',
     alignItems: 'center', paddingHorizontal: 12, paddingVertical: 12, gap: 8,
   },
   btnBack: {},
@@ -523,7 +523,7 @@ const det = StyleSheet.create({
   btnDel: {},
   btnDelInner:  { width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(239,68,68,0.2)', alignItems: 'center', justifyContent: 'center' },
   seccion: { backgroundColor: '#fff', borderRadius: 16, padding: 14, marginBottom: 12, elevation: 1, shadowColor: '#000', shadowOpacity: 0.05, shadowOffset: { width: 0, height: 1 }, shadowRadius: 3 },
-  seccionTitulo: { fontSize: 11, fontWeight: '700', color: '#8A9A8A', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#F0F4F0' },
+  seccionTitulo: { fontSize: 11, fontWeight: '700', color: '#8A9A8A', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#F4F6FB' },
   fila:       { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#F8FAF8' },
   filaLabel:  { width: '40%', fontSize: 12, color: '#8A9A8A', fontWeight: '500' },
   filaValor:  { flex: 1, fontSize: 12, color: '#2a3a2a', lineHeight: 17 },

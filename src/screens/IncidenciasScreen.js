@@ -1,21 +1,23 @@
 /**
  * IncidenciasScreen.js
  * Registro de incidencias por tipo.
- * - FAB → selector de tipo (por ahora sólo "Energía Eléctrica")
+ * - FAB → selector de tipo (energía, red, equipo, A/C, UPS, impresoras)
  * - Formulario especializado por tipo
  * - Lista de incidencias con KPI arriba
  */
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, FlatList,
-  StyleSheet, Modal, ScrollView, Alert, ActivityIndicator,
+  View, TouchableOpacity, FlatList, StyleSheet, Modal, ScrollView, Alert, ActivityIndicator,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../services/SupabaseService';
 import KeyboardAwareSheet from '../components/KeyboardAwareSheet';
+import SelectorLista from '../components/SelectorLista';
+import { Text, TextInput } from '../components/AppText';
+import { Ionicons } from '@expo/vector-icons';
 
-const ACCENT = '#1a1a2e';
+const ACCENT = '#0B1020';
 
 /* ── Fecha local (evita desfase UTC) ────────────────────────────────────────── */
 function fechaHoy() {
@@ -101,6 +103,24 @@ const TIPOS_INCIDENCIA = [
     color: '#0891B2',
     bg:    '#ECFEFF',
     borde: '#A5F3FC',
+  },
+  {
+    key:   'ups',
+    label: 'UPS',
+    emoji: '🔋',
+    desc:  'Incidencias en sistemas de alimentación ininterrumpida',
+    color: '#0F766E',
+    bg:    '#F0FDFA',
+    borde: '#99F6E4',
+  },
+  {
+    key:   'impresora',
+    label: 'Impresoras',
+    emoji: '🖨️',
+    desc:  'Incidencias en impresoras y multifuncionales',
+    color: '#C2410C',
+    bg:    '#FFF7ED',
+    borde: '#FED7AA',
   },
 ];
 
@@ -357,7 +377,7 @@ function ModalEnergia({ visible, onClose, registro, onGuardado }) {
               </View>
               <View style={sf.toggleBtns}>
                 <TouchableOpacity
-                  style={[sf.toggleBtn, form.servidores_apagados  && sf.toggleBtnActivo, form.servidores_apagados  && { backgroundColor: '#1A6B35', borderColor: '#1A6B35' }]}
+                  style={[sf.toggleBtn, form.servidores_apagados  && sf.toggleBtnActivo, form.servidores_apagados  && { backgroundColor: '#4F46E5', borderColor: '#4F46E5' }]}
                   onPress={() => set('servidores_apagados')(true)}
                   activeOpacity={0.8}
                 >
@@ -1240,54 +1260,40 @@ function TarjetaEquipo({ item, onEditar }) {
 const VACIO_AC = { fecha: '', numero_ticket: '', codigo_activo: '', ubicacion: '', area: '', capacidad: '', comentarios: '' };
 
 function ModalAC({ visible, onClose, onGuardado }) {
-  const [form,       setForm]       = useState(VACIO_AC);
-  const [guardando,  setGuardando]  = useState(false);
-  const [buscandoAc, setBuscandoAc] = useState(false);
-  const buscarTimer = useRef(null);
+  const [form,            setForm]            = useState(VACIO_AC);
+  const [guardando,       setGuardando]       = useState(false);
+  const [equipos,         setEquipos]         = useState([]);
+  const [cargandoEquipos, setCargandoEquipos] = useState(false);
 
+  // Igual que la web: primero se elige la ubicación y luego el equipo de esa ubicación
   useEffect(() => {
     if (!visible) return;
     setForm({ ...VACIO_AC, fecha: fechaHoy() });
+    setCargandoEquipos(true);
+    supabase.from('inventario_ac').select('activo, ubicacion, area, capacidad')
+      .order('ubicacion', { ascending: true })
+      .then(({ data }) => { setEquipos(data || []); setCargandoEquipos(false); },
+            () => setCargandoEquipos(false));
   }, [visible]);
 
   const set = campo => val => setForm(f => ({ ...f, [campo]: val }));
 
-  async function buscarInfoActivo(codigo) {
-    if (!codigo?.trim()) {
-      setForm(f => ({ ...f, ubicacion: '', area: '', capacidad: '' }));
-      return;
-    }
-    setBuscandoAc(true);
-    try {
-      const { data } = await supabase
-        .from('inventario_ac')
-        .select('ubicacion, area, capacidad')
-        .eq('activo', codigo.trim())
-        .maybeSingle();
-      if (data) {
-        setForm(f => ({
-          ...f,
-          ubicacion: data.ubicacion || '',
-          area:      data.area      || '',
-          capacidad: data.capacidad || '',
-        }));
-      } else {
-        setForm(f => ({ ...f, ubicacion: '', area: '', capacidad: '' }));
-      }
-    } catch { /* ignorar */ }
-    finally { setBuscandoAc(false); }
+  const ubicaciones = [...new Set(equipos.map(e => (e.ubicacion || '').trim()).filter(Boolean))].sort();
+  const equiposDeUbicacion = equipos.filter(e => (e.ubicacion || '').trim() === form.ubicacion);
+
+  function elegirUbicacion(ubicacion) {
+    setForm(f => ({ ...f, ubicacion, codigo_activo: '', area: '', capacidad: '' }));
   }
 
-  function onChangeActivo(val) {
-    const codigo = val.replace(/[^0-9]/g, '');
-    setForm(f => ({ ...f, codigo_activo: codigo }));
-    clearTimeout(buscarTimer.current);
-    buscarTimer.current = setTimeout(() => buscarInfoActivo(codigo), 600);
+  function elegirEquipo(codigo) {
+    const eq = equipos.find(e => String(e.activo) === String(codigo));
+    setForm(f => ({ ...f, codigo_activo: String(codigo), area: eq?.area || '', capacidad: eq?.capacidad || '' }));
   }
 
   async function guardar() {
     if (!form.fecha)              { Alert.alert('Campo requerido', 'Selecciona la fecha.'); return; }
-    if (!form.codigo_activo.trim()) { Alert.alert('Campo requerido', 'Ingresa el código de activo.'); return; }
+    if (!form.ubicacion)          { Alert.alert('Campo requerido', 'Selecciona la ubicación.'); return; }
+    if (!form.codigo_activo.trim()) { Alert.alert('Campo requerido', 'Selecciona el equipo.'); return; }
     setGuardando(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -1342,33 +1348,32 @@ function ModalAC({ visible, onClose, onGuardado }) {
               />
             </View>
 
-            <View style={sf.campo}>
-              <Text style={sf.campoLabel}>🏷 Código de Activo</Text>
-              <View>
-                <TextInput
-                  style={sf.input}
-                  value={form.codigo_activo}
-                  onChangeText={onChangeActivo}
-                  placeholder="Ej: 123456"
-                  placeholderTextColor="#94A3B8"
-                  keyboardType="numeric"
-                />
-                {buscandoAc && (
-                  <ActivityIndicator size="small" color="#0891B2"
-                    style={{ position: 'absolute', right: 12, top: 12 }} />
-                )}
-              </View>
-            </View>
+            <SelectorLista
+              label="📍 Ubicación"
+              value={form.ubicacion}
+              onChange={elegirUbicacion}
+              opciones={ubicaciones}
+              placeholder={cargandoEquipos ? 'Cargando ubicaciones...' : 'Selecciona la ubicación'}
+              cargando={cargandoEquipos}
+              vacioTexto="No hay aires acondicionados con ubicación en el inventario."
+            />
 
-            {(form.ubicacion || form.area || form.capacidad) ? (
+            <SelectorLista
+              label="🏷 Equipo (código de activo)"
+              value={form.codigo_activo}
+              onChange={elegirEquipo}
+              opciones={equiposDeUbicacion.map(e => ({
+                value: String(e.activo),
+                label: `${e.activo}${e.capacidad ? ` — ${e.capacidad} BTU` : ''}`,
+              }))}
+              placeholder="Selecciona el equipo"
+              disabled={!form.ubicacion}
+              disabledTexto="Primero elige la ubicación"
+            />
+
+            {form.codigo_activo && (form.area || form.capacidad) ? (
               <View style={sac.infoBox}>
                 <Text style={sac.infoTitle}>❄️ Información del equipo</Text>
-                {form.ubicacion ? (
-                  <View style={sac.infoFila}>
-                    <Text style={sac.infoLabel}>📍 Ubicación</Text>
-                    <Text style={sac.infoVal}>{form.ubicacion}</Text>
-                  </View>
-                ) : null}
                 {form.area ? (
                   <View style={sac.infoFila}>
                     <Text style={sac.infoLabel}>📂 Área</Text>
@@ -1666,6 +1671,400 @@ function TarjetaAC({ item, onEditar }) {
   );
 }
 
+/* ══════════════════════════════════════════════════════════════════════════════
+   INCIDENCIAS DE EQUIPOS DEL INVENTARIO: UPS e IMPRESORAS
+   Mismo flujo que la web: se elige el equipo del inventario, se registra la
+   incidencia, se agregan avances y se cierra el caso. Las dos usan la misma
+   estructura, así que se describen con una configuración y comparten los modales.
+   ══════════════════════════════════════════════════════════════════════════════ */
+const INCIDENCIAS_INVENTARIO = {
+  ups: {
+    tabla:            'incidencias_ups',
+    tablaComentarios: 'comentarios_ups',
+    titulo:           '🔋 UPS',
+    color:            '#0F766E',
+    infoBg:           '#F0FDFA',
+    infoBorde:        '#99F6E4',
+    inventario:       { tabla: 'ups', select: 'id, nombre, serie', orden: 'nombre' },
+    etiquetaBuscar:   '🔋 UPS del inventario',
+    placeholder:      'Selecciona el UPS',
+    vacio:            'No hay UPS registrados en el inventario.',
+    requerido:        'Selecciona un UPS del inventario.',
+    opcion:  u => ({ value: u.id, label: `${u.nombre || 'Sin nombre'}${u.serie ? ` — S/N ${u.serie}` : ''}` }),
+    aFila:   u => ({ ups_id: u.id, ups_nombre: u.nombre, ups_serie: u.serie || null }),
+    nombre:  r => r.ups_nombre || '',
+    detalle: r => [
+      ['🔋 UPS',   r.ups_nombre],
+      ['🔢 Serie', r.ups_serie],
+    ],
+    textoBusqueda: r => [r.ups_nombre, r.ups_serie],
+  },
+  impresora: {
+    tabla:            'incidencias_impresoras',
+    tablaComentarios: 'comentarios_impresora',
+    titulo:           '🖨️ Impresoras',
+    color:            '#C2410C',
+    infoBg:           '#FFF7ED',
+    infoBorde:        '#FED7AA',
+    inventario:       { tabla: 'impresoras', select: 'id, activo, modelo, ubicacion', orden: 'modelo' },
+    etiquetaBuscar:   '🖨️ Impresora del inventario',
+    placeholder:      'Selecciona la impresora',
+    vacio:            'No hay impresoras registradas en el inventario.',
+    requerido:        'Selecciona una impresora del inventario.',
+    opcion:  i => ({
+      value: i.id,
+      label: [i.modelo || 'Sin modelo', i.activo && `Activo ${i.activo}`, i.ubicacion].filter(Boolean).join(' — '),
+    }),
+    aFila:   i => ({ impresora_id: i.id, impresora_modelo: i.modelo, impresora_activo: i.activo || null }),
+    nombre:  r => r.impresora_modelo || '',
+    detalle: r => [
+      ['🖨️ Modelo', r.impresora_modelo],
+      ['🏷 Activo', r.impresora_activo],
+    ],
+    textoBusqueda: r => [r.impresora_modelo, r.impresora_activo],
+  },
+};
+
+/* ── Modal: nueva incidencia de UPS / Impresora ────────────────────────────── */
+function ModalIncidenciaInventario({ tipo, visible, onClose, onGuardado }) {
+  const cfg = INCIDENCIAS_INVENTARIO[tipo];
+  const [fecha,       setFecha]       = useState('');
+  const [equipoId,    setEquipoId]    = useState('');
+  const [comentarios, setComentarios] = useState('');
+  const [equipos,     setEquipos]     = useState([]);
+  const [cargando,    setCargando]    = useState(false);
+  const [guardando,   setGuardando]   = useState(false);
+
+  useEffect(() => {
+    if (!visible) return;
+    setFecha(fechaHoy());
+    setEquipoId('');
+    setComentarios('');
+    setCargando(true);
+    const inv = cfg.inventario;
+    supabase.from(inv.tabla).select(inv.select).order(inv.orden)
+      .then(({ data }) => { setEquipos(data || []); setCargando(false); },
+            () => setCargando(false));
+  }, [visible, tipo]);
+
+  const equipo = equipos.find(e => e.id === equipoId);
+
+  async function guardar() {
+    if (!fecha)  { Alert.alert('Campo requerido', 'Selecciona la fecha.'); return; }
+    if (!equipo) { Alert.alert('Campo requerido', cfg.requerido); return; }
+    setGuardando(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      const { error } = await supabase.from(cfg.tabla).insert({
+        tecnico_id:  user?.id ?? null,
+        fecha,
+        ...cfg.aFila(equipo),
+        comentarios: comentarios.trim().toUpperCase() || null,
+        estado:      'abierto',
+      });
+      if (error) throw error;
+      onGuardado();
+    } catch (e) { Alert.alert('Error', e.message); }
+    finally { setGuardando(false); }
+  }
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAwareSheet onClose={onClose}>
+        <View style={sf.sheet}>
+          <View style={[sf.sheetHeader, { backgroundColor: cfg.color }]}>
+            <View style={sf.dragArea}><View style={sf.dragPill} /></View>
+            <View style={sf.titleRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={sf.sheetTitulo}>{cfg.titulo}</Text>
+                <Text style={sf.sheetSub}>Nueva incidencia</Text>
+              </View>
+              <TouchableOpacity onPress={onClose} style={sf.closeBtn}>
+                <Text style={sf.closeTxt}>✕</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <ScrollView style={sf.body} keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 12 }}>
+
+            <SelectorLista
+              label={cfg.etiquetaBuscar}
+              value={equipoId}
+              onChange={setEquipoId}
+              opciones={equipos.map(cfg.opcion)}
+              placeholder={cargando ? 'Cargando inventario...' : cfg.placeholder}
+              cargando={cargando}
+              vacioTexto={cfg.vacio}
+            />
+
+            {equipo ? (
+              <View style={[sac.infoBox, { backgroundColor: cfg.infoBg, borderColor: cfg.infoBorde }]}>
+                <Text style={[sac.infoTitle, { color: cfg.color }]}>Equipo seleccionado</Text>
+                {cfg.detalle(cfg.aFila(equipo)).filter(([, v]) => v).map(([label, v]) => (
+                  <View key={label} style={sac.infoFila}>
+                    <Text style={sac.infoLabel}>{label}</Text>
+                    <Text style={sac.infoVal}>{v}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+
+            <CampoFecha value={fecha} onChange={setFecha} />
+
+            <View style={sf.campo}>
+              <Text style={sf.campoLabel}>💬 Observaciones</Text>
+              <TextInput
+                style={[sf.input, se.textarea]}
+                value={comentarios}
+                onChangeText={v => setComentarios(v.toUpperCase())}
+                placeholder="Describe el problema o incidencia..."
+                placeholderTextColor="#94A3B8"
+                multiline numberOfLines={4} textAlignVertical="top"
+                autoCapitalize="characters"
+              />
+            </View>
+          </ScrollView>
+
+          <View style={sf.footer}>
+            <TouchableOpacity
+              style={[sf.btnGuardar, { backgroundColor: cfg.color }, guardando && sf.btnDisabled]}
+              onPress={guardar} disabled={guardando} activeOpacity={0.85}>
+              {guardando
+                ? <ActivityIndicator color="#fff" size="small" />
+                : <Text style={sf.btnGuardarTxt}>{cfg.titulo.split(' ')[0]} Registrar incidencia</Text>
+              }
+            </TouchableOpacity>
+          </View>
+        </View>
+      </KeyboardAwareSheet>
+    </Modal>
+  );
+}
+
+/* ── Modal: ver / comentar / cerrar UPS o Impresora ─────────────────────────── */
+function ModalVerIncidenciaInventario({ tipo, visible, onClose, registro, onGuardado }) {
+  const cfg = INCIDENCIAS_INVENTARIO[tipo];
+  const [comentarios,     setComentarios]     = useState([]);
+  const [nuevoComentario, setNuevoComentario] = useState('');
+  const [guardandoCom,    setGuardandoCom]    = useState(false);
+  const [modoFinalizar,   setModoFinalizar]   = useState(false);
+  const [fechaFin,        setFechaFin]        = useState('');
+  const [guardandoFin,    setGuardandoFin]    = useState(false);
+
+  const abierto = registro?.estado === 'abierto';
+
+  async function cargarComentarios() {
+    if (!registro?.id) return;
+    const { data } = await supabase.from(cfg.tablaComentarios).select('*')
+      .eq('incidencia_id', registro.id).order('created_at', { ascending: true });
+    setComentarios(data || []);
+  }
+
+  useEffect(() => {
+    if (!visible || !registro) return;
+    setNuevoComentario('');
+    setModoFinalizar(false);
+    setFechaFin(fechaHoy());
+    cargarComentarios();
+  }, [visible, registro]);
+
+  async function agregarComentario() {
+    if (!nuevoComentario.trim()) return;
+    setGuardandoCom(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      const { error } = await supabase.from(cfg.tablaComentarios).insert({
+        incidencia_id: registro.id,
+        tecnico_id:    user?.id ?? null,
+        comentario:    nuevoComentario.trim().toUpperCase(),
+      });
+      if (error) throw error;
+      setNuevoComentario('');
+      cargarComentarios();
+    } catch (e) { Alert.alert('Error', e.message); }
+    finally { setGuardandoCom(false); }
+  }
+
+  async function finalizar() {
+    setGuardandoFin(true);
+    try {
+      const { error } = await supabase.from(cfg.tabla)
+        .update({ estado: 'cerrado', fecha_fin: fechaFin || null })
+        .eq('id', registro.id);
+      if (error) throw error;
+      onGuardado();
+    } catch (e) { Alert.alert('Error', e.message); }
+    finally { setGuardandoFin(false); }
+  }
+
+  if (!registro) return null;
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAwareSheet onClose={onClose}>
+        <View style={[sf.sheet, { maxHeight: '95%' }]}>
+          <View style={[sf.sheetHeader, { backgroundColor: abierto ? cfg.color : '#166534' }]}>
+            <View style={sf.dragArea}><View style={sf.dragPill} /></View>
+            <View style={sf.titleRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={sf.sheetTitulo}>{cfg.titulo}</Text>
+                <Text style={sf.sheetSub} numberOfLines={1}>
+                  {abierto ? '🔴 Caso abierto' : '✅ Caso cerrado'} · {cfg.nombre(registro)}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={onClose} style={sf.closeBtn}>
+                <Text style={sf.closeTxt}>✕</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <ScrollView style={sf.body} keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+
+            <View style={sr.infoBox}>
+              {cfg.detalle(registro).filter(([, v]) => v).map(([label, v]) => (
+                <View key={label} style={sr.infoFila}>
+                  <Text style={sr.infoLabel}>{label}</Text>
+                  <Text style={sr.infoVal}>{v}</Text>
+                </View>
+              ))}
+              <View style={sr.infoFila}>
+                <Text style={sr.infoLabel}>📅 Fecha</Text>
+                <Text style={sr.infoVal}>{fmtFecha(registro.fecha)}</Text>
+              </View>
+              {registro.comentarios ? (
+                <View style={[sr.infoFila, { alignItems: 'flex-start' }]}>
+                  <Text style={[sr.infoLabel, { marginTop: 2 }]}>💬 Detalle</Text>
+                  <Text style={[sr.infoVal, { flex: 1 }]}>{registro.comentarios}</Text>
+                </View>
+              ) : null}
+            </View>
+
+            <View style={sf.seccionHeader}>
+              <View style={sf.seccionLinea} />
+              <Text style={sf.seccionLabel}>💬 AVANCES</Text>
+              <View style={sf.seccionLinea} />
+            </View>
+
+            {comentarios.length === 0 ? (
+              <View style={se.emptyComents}>
+                <Text style={se.emptyCommentsTxt}>Sin avances registrados aún</Text>
+              </View>
+            ) : (
+              comentarios.map((c, i) => (
+                <View key={c.id || i} style={se.comentarioCard}>
+                  <Text style={se.comentarioTxt}>{c.comentario}</Text>
+                  <Text style={se.comentarioFecha}>{fmtDateTime(c.created_at)}</Text>
+                </View>
+              ))
+            )}
+
+            {abierto && (
+              <View style={se.addCommentBox}>
+                <TextInput style={[sf.input, se.textarea]}
+                  value={nuevoComentario}
+                  onChangeText={v => setNuevoComentario(v.toUpperCase())}
+                  placeholder="Agregar avance o comentario..."
+                  placeholderTextColor="#94A3B8"
+                  multiline numberOfLines={3} textAlignVertical="top"
+                  autoCapitalize="characters"
+                />
+                <TouchableOpacity
+                  style={[se.addCommentBtn, { backgroundColor: cfg.color }, (!nuevoComentario.trim() || guardandoCom) && sf.btnDisabled]}
+                  onPress={agregarComentario}
+                  disabled={!nuevoComentario.trim() || guardandoCom} activeOpacity={0.8}>
+                  {guardandoCom
+                    ? <ActivityIndicator color="#fff" size="small" />
+                    : <Text style={se.addCommentBtnTxt}>➕ Agregar avance</Text>
+                  }
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {abierto && (
+              <>
+                <View style={sf.seccionHeader}>
+                  <View style={sf.seccionLinea} />
+                  <Text style={sf.seccionLabel}>✅ CERRAR CASO</Text>
+                  <View style={sf.seccionLinea} />
+                </View>
+                {!modoFinalizar ? (
+                  <TouchableOpacity style={se.btnFinalizarOutline}
+                    onPress={() => setModoFinalizar(true)} activeOpacity={0.8}>
+                    <Text style={se.btnFinalizarOutlineTxt}>✅ Finalizar caso</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <CampoFecha value={fechaFin} onChange={setFechaFin} />
+                )}
+              </>
+            )}
+
+            {!abierto && registro.fecha_fin && (
+              <>
+                <View style={sf.seccionHeader}>
+                  <View style={sf.seccionLinea} />
+                  <Text style={sf.seccionLabel}>✅ CIERRE DEL CASO</Text>
+                  <View style={sf.seccionLinea} />
+                </View>
+                <View style={[sr.infoBox, { backgroundColor: '#DCFCE7', borderColor: '#BBF7D0' }]}>
+                  <View style={sr.infoFila}>
+                    <Text style={[sr.infoLabel, { color: '#166534' }]}>📅 Fecha cierre</Text>
+                    <Text style={sr.infoVal}>{fmtFecha(registro.fecha_fin)}</Text>
+                  </View>
+                </View>
+              </>
+            )}
+          </ScrollView>
+
+          {abierto && modoFinalizar && (
+            <View style={sf.footer}>
+              <TouchableOpacity
+                style={[sf.btnGuardar, { backgroundColor: '#166534' }, guardandoFin && sf.btnDisabled]}
+                onPress={finalizar} disabled={guardandoFin} activeOpacity={0.85}>
+                {guardandoFin
+                  ? <ActivityIndicator color="#fff" size="small" />
+                  : <Text style={sf.btnGuardarTxt}>✅ Cerrar caso</Text>
+                }
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      </KeyboardAwareSheet>
+    </Modal>
+  );
+}
+
+/* ── Tarjeta: UPS / Impresora ───────────────────────────────────────────────── */
+function TarjetaIncidenciaInventario({ item, onEditar }) {
+  const cfg = INCIDENCIAS_INVENTARIO[item._tipo];
+  const abierto = item.estado === 'abierto';
+  const extra = cfg.detalle(item).slice(1).map(([, v]) => v).filter(Boolean).join('  ·  ');
+  return (
+    <TouchableOpacity style={s.tarjeta} onPress={() => onEditar(item)} activeOpacity={0.75}>
+      <View style={[s.tarjetaBarra, { backgroundColor: abierto ? cfg.color : '#22C55E' }]} />
+      <View style={s.tarjetaCuerpo}>
+        <View style={s.tarjetaTop}>
+          <Text style={[s.tarjetaTipo, { color: cfg.color }]}>{cfg.titulo}</Text>
+          <View style={[s.badgeServidor, { backgroundColor: abierto ? cfg.infoBg : '#DCFCE7' }]}>
+            <Text style={[s.badgeServidorTxt, { color: abierto ? cfg.color : '#16A34A' }]}>
+              {abierto ? '🔴 Abierto' : '✅ Cerrado'}
+            </Text>
+          </View>
+          <Text style={s.tarjetaFecha}>{fmtFecha(item.fecha)}</Text>
+        </View>
+        <Text style={s.tarjetaLocalidad} numberOfLines={1}>{cfg.nombre(item) || '—'}</Text>
+        {extra ? <Text style={[s.tarjetaHorario, { marginBottom: 4 }]}>{extra}</Text> : null}
+        {item.comentarios ? (
+          <Text style={[s.tarjetaHorario, { fontStyle: 'italic' }]} numberOfLines={2}>
+            {item.comentarios}
+          </Text>
+        ) : null}
+      </View>
+    </TouchableOpacity>
+  );
+}
+
 /* ── Pantalla principal ─────────────────────────────────────────────────────── */
 export default function IncidenciasScreen({ onMenuPress }) {
   const insets = useSafeAreaInsets();
@@ -1684,22 +2083,33 @@ export default function IncidenciasScreen({ onMenuPress }) {
   const [modalAC,         setModalAC]         = useState(false);
   const [modalVerAC,      setModalVerAC]      = useState(false);
   const [seleccionAC,     setSeleccionAC]     = useState(null);
+  // UPS e Impresoras: tipo del modal abierto ('ups' | 'impresora' | null)
+  const [nuevaInv,        setNuevaInv]        = useState(null);
+  const [verInv,          setVerInv]          = useState(null);
+  const [seleccionInv,    setSeleccionInv]    = useState(null);
 
   const cargar = useCallback(async () => {
     setCargando(true);
-    const [{ data: energData }, { data: redData }, { data: equipoData }, { data: acData }] = await Promise.all([
+    const [
+      { data: energData }, { data: redData }, { data: equipoData }, { data: acData },
+      { data: upsData }, { data: impData },
+    ] = await Promise.all([
       supabase.from('incidencias_energia').select('*').order('fecha',         { ascending: false }),
       supabase.from('incidencias_red').select('*').order('fecha_inicio',  { ascending: false }),
       supabase.from('incidencias_equipos').select('*').order('fecha',     { ascending: false }),
       supabase.from('incidencias_ac').select('*').order('fecha',          { ascending: false }),
+      supabase.from('incidencias_ups').select('*').order('fecha',         { ascending: false }),
+      supabase.from('incidencias_impresoras').select('*').order('fecha',  { ascending: false }),
     ]);
     const energ  = (energData   || []).map(r => ({ ...r, _tipo: 'energia' }));
     const red    = (redData     || []).map(r => ({ ...r, _tipo: 'red' }));
     const equipo = (equipoData  || []).map(r => ({ ...r, _tipo: 'equipo' }));
     const ac     = (acData      || []).map(r => ({ ...r, _tipo: 'ac' }));
+    const ups    = (upsData     || []).map(r => ({ ...r, _tipo: 'ups' }));
+    const imp    = (impData     || []).map(r => ({ ...r, _tipo: 'impresora' }));
     const getDate = r =>
       r._tipo === 'red' ? (r.fecha_inicio || '') : (r.fecha || '');
-    const todo = [...energ, ...red, ...equipo, ...ac].sort((a, b) =>
+    const todo = [...energ, ...red, ...equipo, ...ac, ...ups, ...imp].sort((a, b) =>
       getDate(b).localeCompare(getDate(a))
     );
     setLista(todo);
@@ -1717,10 +2127,10 @@ export default function IncidenciasScreen({ onMenuPress }) {
   const totalCaidasRed  = redItems.length;
   const totalEquipos    = equipoItems.length;
   const totalAC         = acItems.length;
-  const casosAbiertos   =
-    redItems.filter(r => r.estado === 'abierto').length +
-    equipoItems.filter(r => r.estado === 'abierto').length +
-    acItems.filter(r => r.estado === 'abierto').length;
+  const totalUps        = lista.filter(r => r._tipo === 'ups').length;
+  const totalImpresoras = lista.filter(r => r._tipo === 'impresora').length;
+  // Energía no tiene estado abierto/cerrado; el resto de tipos sí
+  const casosAbiertos   = lista.filter(r => r._tipo !== 'energia' && r.estado === 'abierto').length;
 
   /* Filtro búsqueda */
   const filtrados = lista.filter(r => {
@@ -1730,11 +2140,17 @@ export default function IncidenciasScreen({ onMenuPress }) {
     if (r._tipo === 'red')     return [r.numero_ticket, r.tipo, r.fecha_inicio].some(v => (v || '').toLowerCase().includes(q));
     if (r._tipo === 'equipo')  return [r.equipo, r.numero_activo, r.detalle_falla, r.fecha].some(v => (v || '').toLowerCase().includes(q));
     if (r._tipo === 'ac')      return [r.codigo_activo, r.ubicacion, r.area, r.fecha].some(v => (v || '').toLowerCase().includes(q));
+    if (INCIDENCIAS_INVENTARIO[r._tipo])
+      return [...INCIDENCIAS_INVENTARIO[r._tipo].textoBusqueda(r), r.comentarios, r.fecha]
+        .some(v => String(v || '').toLowerCase().includes(q));
     return true;
   });
 
   function abrirEditar(item) {
-    if (item._tipo === 'red') {
+    if (INCIDENCIAS_INVENTARIO[item._tipo]) {
+      setSeleccionInv(item);
+      setVerInv(item._tipo);
+    } else if (item._tipo === 'red') {
       setSeleccionRed(item);
       setModalFinalRed(true);
     } else if (item._tipo === 'equipo') {
@@ -1761,6 +2177,8 @@ export default function IncidenciasScreen({ onMenuPress }) {
       setModalEquipo(true);
     } else if (tipo === 'ac') {
       setModalAC(true);
+    } else if (INCIDENCIAS_INVENTARIO[tipo]) {
+      setNuevaInv(tipo);
     }
   }
 
@@ -1771,7 +2189,7 @@ export default function IncidenciasScreen({ onMenuPress }) {
       <View style={s.header}>
         <TouchableOpacity onPress={onMenuPress} style={s.menuBtn}
           hitSlop={{ top:8, bottom:8, left:8, right:8 }}>
-          <View style={s.menuBtnInner}><Text style={s.menuIco}>☰</Text></View>
+          <View style={s.menuBtnInner}><Ionicons name="grid-outline" size={18} color="#fff" /></View>
         </TouchableOpacity>
         <Text style={s.headerTitulo}>Incidencias</Text>
         <TouchableOpacity onPress={() => setModalTipo(true)} style={s.nuevoBtn}>
@@ -1779,8 +2197,9 @@ export default function IncidenciasScreen({ onMenuPress }) {
         </TouchableOpacity>
       </View>
 
-      {/* ── KPI Cards ── */}
-      <View style={s.kpiRow}>
+      {/* ── KPI Cards (deslizable: son 7 tarjetas) ── */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}
+        style={{ flexGrow: 0 }} contentContainerStyle={s.kpiRow}>
         <View style={[s.kpiCard, { backgroundColor: '#FFFBEB' }]}>
           <Text style={s.kpiEmoji}>⚡</Text>
           <Text style={[s.kpiVal, { color: '#B45309' }]}>{totalCortes}</Text>
@@ -1801,12 +2220,22 @@ export default function IncidenciasScreen({ onMenuPress }) {
           <Text style={[s.kpiVal, { color: '#0891B2' }]}>{totalAC}</Text>
           <Text style={s.kpiLabel}>A/C</Text>
         </View>
+        <View style={[s.kpiCard, { backgroundColor: '#F0FDFA' }]}>
+          <Text style={s.kpiEmoji}>🔋</Text>
+          <Text style={[s.kpiVal, { color: '#0F766E' }]}>{totalUps}</Text>
+          <Text style={s.kpiLabel}>UPS</Text>
+        </View>
+        <View style={[s.kpiCard, { backgroundColor: '#FFF7ED' }]}>
+          <Text style={s.kpiEmoji}>🖨️</Text>
+          <Text style={[s.kpiVal, { color: '#C2410C' }]}>{totalImpresoras}</Text>
+          <Text style={s.kpiLabel}>Impresoras</Text>
+        </View>
         <View style={[s.kpiCard, { backgroundColor: '#FEF2F2' }]}>
           <Text style={s.kpiEmoji}>🔴</Text>
           <Text style={[s.kpiVal, { color: '#DC2626' }]}>{casosAbiertos}</Text>
           <Text style={s.kpiLabel}>Abiertos</Text>
         </View>
-      </View>
+      </ScrollView>
 
       {/* ── Buscador ── */}
       <View style={s.searchRow}>
@@ -1840,6 +2269,8 @@ export default function IncidenciasScreen({ onMenuPress }) {
             item._tipo === 'red'    ? <TarjetaRed    item={item} onEditar={abrirEditar} /> :
             item._tipo === 'equipo' ? <TarjetaEquipo item={item} onEditar={abrirEditar} /> :
             item._tipo === 'ac'     ? <TarjetaAC     item={item} onEditar={abrirEditar} /> :
+            INCIDENCIAS_INVENTARIO[item._tipo]
+                                    ? <TarjetaIncidenciaInventario item={item} onEditar={abrirEditar} /> :
                                       <TarjetaEnergia item={item} onEditar={abrirEditar} />
           }
           ListEmptyComponent={
@@ -1911,6 +2342,23 @@ export default function IncidenciasScreen({ onMenuPress }) {
         registro={seleccionAC}
         onGuardado={() => { setModalVerAC(false); cargar(); }}
       />
+      {nuevaInv && (
+        <ModalIncidenciaInventario
+          tipo={nuevaInv}
+          visible
+          onClose={() => setNuevaInv(null)}
+          onGuardado={() => { setNuevaInv(null); cargar(); }}
+        />
+      )}
+      {verInv && (
+        <ModalVerIncidenciaInventario
+          tipo={verInv}
+          visible
+          onClose={() => setVerInv(null)}
+          registro={seleccionInv}
+          onGuardado={() => { setVerInv(null); cargar(); }}
+        />
+      )}
 
     </SafeAreaView>
   );
@@ -1945,7 +2393,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 12, paddingTop: 12, paddingBottom: 4,
   },
   kpiCard: {
-    flex: 1, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 4,
+    width: 66, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 4,
     alignItems: 'center',
     elevation: 2, shadowColor: '#000',
     shadowOpacity: 0.07, shadowOffset: { width: 0, height: 2 }, shadowRadius: 4,

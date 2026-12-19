@@ -1,13 +1,17 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import {
+  View, TouchableOpacity, StyleSheet,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Text } from '../components/AppText';
+import { Ionicons } from '@expo/vector-icons';
 
 export default function AltasScreen({ onMenuPress }) {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <TouchableOpacity onPress={onMenuPress} style={styles.menuBtn}>
-          <Text style={styles.menuIco}>☰</Text>
+          <Ionicons name="grid-outline" size={18} color="#fff" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Altas</Text>
         <View style={{ width: 40 }} />

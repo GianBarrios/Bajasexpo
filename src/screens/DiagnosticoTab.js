@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ScrollView, StyleSheet, View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
+import {
+  ScrollView, StyleSheet, View, TouchableOpacity, ActivityIndicator,
+} from 'react-native';
 import { CampoForm, SeccionHeader } from '../components/FormField';
 import { buscarEquipoPorActivo } from '../services/InventarioService';
+import { Text } from '../components/AppText';
 
 // Campos que se autocompletan desde inventario → diagnóstico
 function mapearInventario(eq) {

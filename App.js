@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, ActivityIndicator, Text, TouchableOpacity, BackHandler } from 'react-native';
+import {
+  View, ActivityIndicator, TouchableOpacity, BackHandler,
+} from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import DrawerMenu from './src/components/DrawerMenu';
@@ -24,31 +26,51 @@ import ArticulosScreen      from './src/screens/ArticulosScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import CambiarPasswordScreen from './src/screens/CambiarPasswordScreen';
 import { supabase, obtenerPerfil, cierreSesionFueIntencional } from './src/services/SupabaseService';
+import { Text } from './src/components/AppText';
+import ProyectosScreen from './src/screens/ProyectosScreen';
+import PantallaHeader from './src/components/PantallaHeader';
+import AvisoActualizacion from './src/components/AvisoActualizacion';
+import { buscarModulo } from './src/constants/modulos';
+import { C } from './src/theme';
+import { useFonts } from 'expo-font';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold,
+} from '@expo-google-fonts/plus-jakarta-sans';
 
 // ── Pantalla genérica "Próximamente" ──────────────────────────────────────────
-function PantallaProxima({ onMenuPress, titulo, emoji, color }) {
+function PantallaProxima({ onMenuPress, screen }) {
+  const mod = buscarModulo(screen);
+  const color = mod?.seccion.color || C.primary;
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#F5F7F5' }} edges={['top','bottom']}>
-      <View style={{ backgroundColor: '#0d2818', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 14 }}>
-        <TouchableOpacity onPress={onMenuPress} style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: '#fff', fontSize: 18 }}>☰</Text>
-        </TouchableOpacity>
-        <Text style={{ flex: 1, color: '#fff', fontSize: 16, fontWeight: 'bold', textAlign: 'center', marginHorizontal: 8 }} numberOfLines={1}>{titulo.replace('\n', ' ')}</Text>
-        <View style={{ width: 36 }} />
-      </View>
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['bottom']}>
+      <PantallaHeader titulo={mod?.label || 'Próximamente'} onMenuPress={onMenuPress} />
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 }}>
-        <View style={{ width: 90, height: 90, borderRadius: 26, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', marginBottom: 24, elevation: 4, shadowColor: '#000', shadowOpacity: 0.1, shadowOffset: { width: 0, height: 3 }, shadowRadius: 8 }}>
-          <Text style={{ fontSize: 44 }}>{emoji}</Text>
+        <View style={{ width: 96, height: 96, borderRadius: 30, backgroundColor: mod?.seccion.soft || C.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 24 }}>
+          <Ionicons name={mod?.icono || 'construct-outline'} size={44} color={color} />
         </View>
-        <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1a2a1a', textAlign: 'center', marginBottom: 10 }}>{titulo}</Text>
-        <View style={{ backgroundColor: color + '20', borderRadius: 20, paddingHorizontal: 18, paddingVertical: 8, borderWidth: 1, borderColor: color + '40' }}>
-          <Text style={{ fontSize: 13, color, fontWeight: '700' }}>🚧  Próximamente</Text>
+        <Text style={{ fontSize: 21, fontWeight: '800', color: C.t1, textAlign: 'center', marginBottom: 12 }}>{mod?.label}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: color + '18', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 7 }}>
+          <Ionicons name="time-outline" size={14} color={color} />
+          <Text style={{ fontSize: 13, color, fontWeight: '700' }}>Próximamente</Text>
         </View>
-        <Text style={{ fontSize: 13, color: '#9E9E9E', textAlign: 'center', marginTop: 18, lineHeight: 20 }}>
-          Esta sección está en desarrollo.{'\n'}Estará disponible pronto.
+        <Text style={{ fontSize: 13, color: C.t3, textAlign: 'center', marginTop: 18, lineHeight: 20 }}>
+          Este módulo está en desarrollo y estará disponible pronto.
         </Text>
       </View>
     </SafeAreaView>
+  );
+}
+
+// ── Pantalla de carga ─────────────────────────────────────────────────────────
+function PantallaCarga() {
+  return (
+    <LinearGradient colors={['#0B1020', '#232A6B', '#4F46E5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+      style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+      <ActivityIndicator size="large" color="#22D3EE" />
+    </LinearGradient>
   );
 }
 
@@ -73,6 +95,12 @@ export default function App() {
   const [showForm,       setShowForm]       = useState(false);
   const [registroEditar, setRegistroEditar] = useState(null); // baja a editar
   const [entregaEditar,  setEntregaEditar]  = useState(null); // entrega a editar
+
+  // Tipografía de la app (si falla la carga, se sigue con la fuente del sistema)
+  const [fuentesListas, errorFuentes] = useFonts({
+    PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold,
+  });
 
   // Refs para que el BackHandler siempre lea el estado actual sin re-registrarse
   const drawerOpenRef = useRef(false);
@@ -213,12 +241,11 @@ export default function App() {
   };
 
   // ── Cargando sesión inicial ──
-  if (cargandoAuth) {
+  if (cargandoAuth || (!fuentesListas && !errorFuentes)) {
     return (
       <SafeAreaProvider>
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#1B5E20' }}>
-          <ActivityIndicator size="large" color="#fff" />
-        </View>
+        <StatusBar style="light" />
+        <PantallaCarga />
       </SafeAreaProvider>
     );
   }
@@ -355,13 +382,14 @@ export default function App() {
       return <ArticulosScreen onMenuPress={abrirMenu} />;
     }
 
+    // ── Proyectos ──
+    if (screen === 'proyectos') {
+      return <ProyectosScreen onMenuPress={abrirMenu} perfil={perfil} />;
+    }
+
     // ── Pantallas en desarrollo ──
-    const PROXIMAS = {
-      eliminacion_info: { titulo: 'Eliminación de Información', emoji: '🗑️', color: '#43A047' },
-    };
-    if (PROXIMAS[screen]) {
-      const cfg = PROXIMAS[screen];
-      return <PantallaProxima onMenuPress={abrirMenu} titulo={cfg.titulo} emoji={cfg.emoji} color={cfg.color} />;
+    if (screen === 'eliminacion_info') {
+      return <PantallaProxima onMenuPress={abrirMenu} screen={screen} />;
     }
 
     return null;
@@ -372,6 +400,8 @@ export default function App() {
       <StatusBar style="light" />
       <View style={{ flex: 1 }}>
         {renderScreen()}
+        {/* Solo en Inicio: reiniciar en otra pantalla borraría un formulario a medio llenar */}
+        <AvisoActualizacion visible={screen === 'home'} />
         <DrawerMenu
           open={drawerOpen}
           onClose={cerrarMenu}

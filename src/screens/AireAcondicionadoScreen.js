@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, FlatList,
-  StyleSheet, Alert, Modal, ScrollView, ActivityIndicator,
-  StatusBar, Platform, KeyboardAvoidingView,
+  View, TouchableOpacity, FlatList, StyleSheet, Alert, Modal, ScrollView, ActivityIndicator, StatusBar, Platform, KeyboardAvoidingView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -11,6 +9,8 @@ import {
   guardarAc, obtenerAcs, buscarAcs, actualizarAc, eliminarAc,
   CAPACIDADES, grsDesdeCapacidad,
 } from '../services/AcService';
+import { Text, TextInput } from '../components/AppText';
+import { Ionicons } from '@expo/vector-icons';
 
 // ── Empresas predefinidas ─────────────────────────────────────────────────────
 
@@ -45,7 +45,18 @@ const VACIO = {
   activo: '', responsable: '', ubicacion: '', anioServicio: '',
   empresa: '', unidadNegocio: '', marca: '', capacidad: '', cultivo: '',
   refrigerante: 'R-410A', refrigeranteGrs: 0, area: '',
+  estado: 'Activo', fechaBaja: '',
 };
+
+const ESTADOS_AC = ['Activo', 'De baja'];
+
+/** Valida los campos obligatorios del formulario. Devuelve el mensaje de error o null. */
+function validarFormAc(form) {
+  if (!form.activo.trim())    return 'Ingresa el Activo.';
+  if (!form.capacidad.trim()) return 'Selecciona la Capacidad.';
+  if (form.estado === 'De baja' && !form.fechaBaja) return 'Ingresa la fecha de baja.';
+  return null;
+}
 
 const CULTIVOS      = ['Palma', 'Banano', 'Plátano'];
 const AREAS         = ['AGRICOLA', 'EXTRACTORA', 'TALLER'];
@@ -217,6 +228,32 @@ function SelectorArea({ valor, onChange }) {
               <Text style={[sf.areaBtnTxt, activo && sf.areaBtnTxtActivo]}>
                 {a}
               </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+// ── Selector de estado ───────────────────────────────────────────────────────
+
+function SelectorEstado({ valor, onChange }) {
+  return (
+    <View style={sf.selectorWrap}>
+      <Text style={sf.selectorLabel}>Estado</Text>
+      <View style={sf.selectorRow}>
+        {ESTADOS_AC.map(e => {
+          const activo = (valor || 'Activo') === e;
+          const deBaja = e === 'De baja';
+          return (
+            <TouchableOpacity
+              key={e}
+              style={[sf.areaBtn, activo && (deBaja ? sf.estadoBajaActivo : sf.estadoActivo)]}
+              onPress={() => onChange(e)}
+              activeOpacity={0.7}
+            >
+              <Text style={[sf.areaBtnTxt, activo && sf.areaBtnTxtActivo]}>{e}</Text>
             </TouchableOpacity>
           );
         })}
@@ -419,6 +456,10 @@ function CamposFormAc({ form, set }) {
       <SelectorArea       valor={form.area}        onChange={set('area')}        />
       <SelectorRefrigerante valor={form.refrigerante} onChange={set('refrigerante')} />
       <SelectorCapacidad  valor={form.capacidad}   onChange={set('capacidad')}   />
+      <SelectorEstado     valor={form.estado}      onChange={set('estado')}      />
+      {form.estado === 'De baja' && (
+        <CampoFecha label="Fecha de baja *" value={form.fechaBaja} onChange={set('fechaBaja')} />
+      )}
 
       {/* Refrigerante en grs — solo lectura */}
       <View style={sf.campoWrap}>
@@ -444,11 +485,18 @@ function TarjetaAc({ ac, onPress }) {
           <View style={tst.activoBadge}>
             <Text style={tst.activoTxt}>{ac.activo || '—'}</Text>
           </View>
-          {!!ac.capacidad && (
-            <View style={tst.capBadge}>
-              <Text style={tst.capTxt}>{ac.capacidad} BTU</Text>
-            </View>
-          )}
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {ac.estado === 'De baja' && (
+              <View style={tst.bajaBadge}>
+                <Text style={tst.bajaTxt}>De baja</Text>
+              </View>
+            )}
+            {!!ac.capacidad && (
+              <View style={tst.capBadge}>
+                <Text style={tst.capTxt}>{ac.capacidad} BTU</Text>
+              </View>
+            )}
+          </View>
         </View>
         <Text style={tst.marca}>{ac.marca || 'Sin marca'}</Text>
         {(!!ac.empresa || !!ac.unidadNegocio) && (
@@ -503,8 +551,8 @@ function ModalDetalle({ ac, visible, onClose, onGuardado, onEliminado }) {
   };
 
   const handleGuardar = async () => {
-    if (!form.activo.trim())    return Alert.alert('Campo requerido', 'Ingresa el Activo.');
-    if (!form.capacidad.trim()) return Alert.alert('Campo requerido', 'Selecciona la Capacidad.');
+    const err = validarFormAc(form);
+    if (err) return Alert.alert('Campo requerido', err);
     setGuardando(true);
     try {
       await actualizarAc(form);
@@ -525,7 +573,7 @@ function ModalDetalle({ ac, visible, onClose, onGuardado, onEliminado }) {
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={det.container} edges={['top', 'bottom']}>
-        <StatusBar barStyle="light-content" backgroundColor="#0d2818" />
+        <StatusBar barStyle="light-content" backgroundColor="#0B1020" />
         <View style={det.header}>
           <TouchableOpacity onPress={onClose} style={det.btnBack}>
             <View style={det.btnBackInner}><Text style={det.btnBackTxt}>←</Text></View>
@@ -561,6 +609,8 @@ function ModalDetalle({ ac, visible, onClose, onGuardado, onEliminado }) {
                 <Fila label="Marca"                     valor={ac.marca} />
                 <Fila label="Cultivo"                   valor={ac.cultivo} />
                 <Fila label="Área"                      valor={ac.area} />
+                <Fila label="Estado"                    valor={ac.estado || 'Activo'} />
+                {ac.estado === 'De baja' && <Fila label="Fecha de baja" valor={ac.fechaBaja} />}
               </View>
               <View style={det.seccion}>
                 <Text style={det.seccionTitulo}>Refrigeración</Text>
@@ -611,8 +661,8 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
   };
 
   const handleGuardar = async () => {
-    if (!form.activo.trim())    return Alert.alert('Campo requerido', 'Ingresa el Activo.');
-    if (!form.capacidad.trim()) return Alert.alert('Campo requerido', 'Selecciona la Capacidad.');
+    const err = validarFormAc(form);
+    if (err) return Alert.alert('Campo requerido', err);
     setGuardando(true);
     try {
       const nuevo = await guardarAc(form);
@@ -633,7 +683,7 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={() => { setForm(VACIO); onClose(); }}>
       <SafeAreaView style={det.container} edges={['top', 'bottom']}>
-        <StatusBar barStyle="light-content" backgroundColor="#0d2818" />
+        <StatusBar barStyle="light-content" backgroundColor="#0B1020" />
         <View style={det.header}>
           <TouchableOpacity onPress={() => { setForm(VACIO); onClose(); }} style={det.btnBack}>
             <View style={det.btnBackInner}><Text style={det.btnBackTxt}>✕</Text></View>
@@ -686,11 +736,11 @@ export default function AireAcondicionadoScreen({ onMenuPress }) {
 
   return (
     <SafeAreaView style={lst.container} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor="#0d2818" />
+      <StatusBar barStyle="light-content" backgroundColor="#0B1020" />
 
       <View style={lst.header}>
         <TouchableOpacity onPress={onMenuPress} style={lst.menuBtn} hitSlop={{ top:8,bottom:8,left:8,right:8 }}>
-          <View style={lst.menuBtnInner}><Text style={lst.menuIco}>☰</Text></View>
+          <View style={lst.menuBtnInner}><Ionicons name="grid-outline" size={18} color="#fff" /></View>
         </TouchableOpacity>
         <Text style={lst.headerTitulo}>Inventario A/C</Text>
         <TouchableOpacity style={lst.nuevoBtn} onPress={() => setModalNuevo(true)}>
@@ -884,6 +934,10 @@ const sf = StyleSheet.create({
   areaBtnActivo:    { backgroundColor: '#0277BD', borderColor: '#01579B' },
   areaBtnTxt:       { fontSize: 13, color: '#37474F', fontWeight: '700' },
   areaBtnTxtActivo: { color: '#fff' },
+
+  // ── Selector de estado ──
+  estadoActivo:     { backgroundColor: '#2E7D32', borderColor: '#1B5E20' },
+  estadoBajaActivo: { backgroundColor: '#C62828', borderColor: '#B71C1C' },
 });
 
 const tst = StyleSheet.create({
@@ -897,6 +951,8 @@ const tst = StyleSheet.create({
   activoTxt:   { color: '#1565C0', fontSize: 12, fontWeight: 'bold' },
   capBadge:    { backgroundColor: '#E8EAF6', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: '#C5CAE9' },
   capTxt:      { color: '#3949AB', fontSize: 11, fontWeight: '700' },
+  bajaBadge:   { backgroundColor: '#FFEBEE', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: '#FFCDD2' },
+  bajaTxt:     { color: '#C62828', fontSize: 11, fontWeight: '700' },
   marca:       { fontSize: 15, fontWeight: 'bold', color: '#1a2a1a', marginBottom: 3 },
   sub:         { fontSize: 12, color: '#5a6a5a', marginBottom: 4 },
   numRow:      { flexDirection: 'row', gap: 8, marginBottom: 6, flexWrap: 'wrap' },
@@ -909,8 +965,8 @@ const tst = StyleSheet.create({
 });
 
 const lst = StyleSheet.create({
-  container:    { flex: 1, backgroundColor: '#F0F4F8' },
-  header:       { backgroundColor: '#0d2818', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, gap: 8 },
+  container:    { flex: 1, backgroundColor: '#F4F6FB' },
+  header:       { backgroundColor: '#0B1020', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, gap: 8 },
   menuBtn:      {},
   menuBtnInner: { width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   menuIco:      { color: '#fff', fontSize: 18 },
@@ -927,8 +983,8 @@ const lst = StyleSheet.create({
 });
 
 const det = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F0F4F8' },
-  header:    { backgroundColor: '#0d2818', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 12, gap: 8 },
+  container: { flex: 1, backgroundColor: '#F4F6FB' },
+  header:    { backgroundColor: '#0B1020', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 12, gap: 8 },
   btnBack:   {},
   btnBackInner:  { width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
   btnBackTxt:    { color: '#fff', fontSize: 18, fontWeight: 'bold' },
@@ -939,7 +995,7 @@ const det = StyleSheet.create({
   btnDel:        {},
   btnDelInner:   { width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(239,68,68,0.2)', alignItems: 'center', justifyContent: 'center' },
   seccion:       { backgroundColor: '#fff', borderRadius: 16, padding: 14, marginBottom: 12, elevation: 1, shadowColor: '#000', shadowOpacity: 0.05, shadowOffset: { width: 0, height: 1 }, shadowRadius: 3 },
-  seccionTitulo: { fontSize: 11, fontWeight: '700', color: '#8A9A8A', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#F0F4F0' },
+  seccionTitulo: { fontSize: 11, fontWeight: '700', color: '#8A9A8A', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#F4F6FB' },
   fila:          { flexDirection: 'row', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#F8FAF8' },
   filaLabel:     { width: '45%', fontSize: 12, color: '#8A9A8A', fontWeight: '500' },
   filaValor:     { flex: 1, fontSize: 12, color: '#2a3a2a', lineHeight: 17 },

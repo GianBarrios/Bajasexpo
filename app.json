@@ -2,7 +2,7 @@
   "expo": {
     "name": "Soporte Tecnico",
     "slug": "bajas-af",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "updates": {
       "enabled": true,
@@ -14,11 +14,6 @@
     },
     "icon": "./assets/logo1.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/logo1.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#1a6fd4"
-    },
     "android": {
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
@@ -50,7 +45,19 @@
           "photosPermission": "La app necesita acceso a tus fotos para adjuntarlas al reporte.",
           "cameraPermission": "La app necesita acceso a la cámara para tomar fotos del equipo."
         }
-      ]
+      ],
+      "expo-sharing",
+      "expo-status-bar",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/logo1.png",
+          "resizeMode": "contain",
+          "imageWidth": 200,
+          "backgroundColor": "#1a6fd4"
+        }
+      ],
+      "expo-font"
     ],
     "extra": {
       "eas": {

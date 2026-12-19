@@ -6,15 +6,15 @@
 
 import React, { useState, useCallback, useEffect } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
-  ScrollView, Alert, ActivityIndicator, Platform, Image,
-  KeyboardAvoidingView, FlatList,
+  View, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIndicator, Platform, Image, KeyboardAvoidingView, FlatList,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { generarSalaMeetingPDF } from '../services/PdfSalaMeetingService';
 import { supabase } from '../services/SupabaseService';
+import { Text, TextInput } from '../components/AppText';
+import { Ionicons } from '@expo/vector-icons';
 
 const ITEMS = [
   { key: 'apagador_luces',    label: 'Apagador de Luces' },
@@ -209,7 +209,7 @@ export default function SalaMeetingScreen({ onMenuPress }) {
     <SafeAreaView style={s.root} edges={['top', 'bottom']}>
 
       <View style={s.header}>
-        <TouchableOpacity onPress={onMenuPress} style={s.menuBtn}><Text style={s.menuIco}>☰</Text></TouchableOpacity>
+        <TouchableOpacity onPress={onMenuPress} style={s.menuBtn}><Ionicons name="grid-outline" size={18} color="#fff" /></TouchableOpacity>
         <Text style={s.headerTitulo} numberOfLines={1}>Sala de Reuniones</Text>
         <TouchableOpacity
           style={[s.histBtn, verHistorial && s.histBtnActivo]}
@@ -231,7 +231,7 @@ export default function SalaMeetingScreen({ onMenuPress }) {
               <Text style={s.refreshTxt}>{cargandoHist ? '⏳' : '🔄'}</Text>
             </TouchableOpacity>
           </View>
-          {cargandoHist && <ActivityIndicator color="#1A6B35" style={{ marginTop: 32 }} />}
+          {cargandoHist && <ActivityIndicator color="#4F46E5" style={{ marginTop: 32 }} />}
           {!cargandoHist && historial.length === 0 && (
             <View style={s.emptyWrap}>
               <Text style={s.emptyIco}>📋</Text>
@@ -368,16 +368,16 @@ export default function SalaMeetingScreen({ onMenuPress }) {
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#F0F4F0' },
-  header: { backgroundColor: '#0d2818', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 },
+  root: { flex: 1, backgroundColor: '#F4F6FB' },
+  header: { backgroundColor: '#0B1020', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 },
   menuBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   menuIco: { color: '#fff', fontSize: 18 },
   headerTitulo: { flex: 1, color: '#fff', fontSize: 16, fontWeight: 'bold', textAlign: 'center', marginHorizontal: 8 },
   tabs: { flexDirection: 'row', backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#E8EDE8', elevation: 2 },
   tab: { flex: 1, paddingVertical: 11, alignItems: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  tabActivo: { borderBottomColor: '#1A6B35' },
+  tabActivo: { borderBottomColor: '#4F46E5' },
   tabTxt: { fontSize: 11.5, color: '#78909C', fontWeight: '500' },
-  tabTxtActivo: { color: '#1A6B35', fontWeight: '700' },
+  tabTxtActivo: { color: '#4F46E5', fontWeight: '700' },
   scroll: { flex: 1 },
   content: { padding: 16, paddingBottom: 24 },
   secTitulo: { fontSize: 15, fontWeight: '800', color: '#1a2a1a', marginBottom: 12, marginTop: 4 },
@@ -387,11 +387,11 @@ const s = StyleSheet.create({
   campoInput: { borderWidth: 1.5, borderColor: '#CFD8DC', borderRadius: 12, paddingHorizontal: 13, paddingVertical: 10, fontSize: 14, color: '#263238', backgroundColor: '#fff' },
   checkHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: '#E0E0E0', marginBottom: 4 },
   checkHeaderTxt: { fontSize: 10, fontWeight: '700', color: '#90A4AE', textTransform: 'uppercase', letterSpacing: 0.8 },
-  filaCheck: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: '#F0F4F0', gap: 6 },
+  filaCheck: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: '#F4F6FB', gap: 6 },
   filaNum: { width: 20, fontSize: 11, color: '#90A4AE', fontWeight: '600', textAlign: 'right' },
   filaLabel: { flex: 1, fontSize: 13, color: '#37474F', lineHeight: 18 },
   btnSiNo: { width: 38, height: 30, borderRadius: 8, borderWidth: 1.5, borderColor: '#CFD8DC', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FAFAFA' },
-  btnSI: { backgroundColor: '#1A6B35', borderColor: '#1A6B35' },
+  btnSI: { backgroundColor: '#4F46E5', borderColor: '#4F46E5' },
   btnNO: { backgroundColor: '#EF5350', borderColor: '#EF5350' },
   btnSiNoTxt: { fontSize: 11, fontWeight: '700', color: '#90A4AE' },
   btnSiNoTxtActivo: { color: '#fff' },
@@ -399,18 +399,18 @@ const s = StyleSheet.create({
   fotoLabel: { fontSize: 12.5, fontWeight: '700', color: '#455A64', marginBottom: 8 },
   fotoPrev: { width: '100%', height: 180, borderRadius: 10 },
   fotoCambiar: { textAlign: 'center', color: '#78909C', fontSize: 11.5, marginTop: 5 },
-  fotoVacia: { height: 120, borderRadius: 10, borderWidth: 2, borderStyle: 'dashed', borderColor: '#B0BEC5', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#F5F7F5' },
+  fotoVacia: { height: 120, borderRadius: 10, borderWidth: 2, borderStyle: 'dashed', borderColor: '#B0BEC5', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#F4F6FB' },
   fotoVaciaIco: { fontSize: 32 },
   fotoVaciaTxt: { fontSize: 13, color: '#90A4AE', fontWeight: '500' },
   footerBar: { padding: 12, paddingBottom: Platform.OS === 'ios' ? 16 : 12, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#E8EDE8', elevation: 4 },
-  btnGenerar: { backgroundColor: '#1A6B35', borderRadius: 14, paddingVertical: 15, alignItems: 'center', elevation: 3, shadowColor: '#1A6B35', shadowOpacity: 0.4, shadowOffset: { width: 0, height: 3 }, shadowRadius: 6 },
+  btnGenerar: { backgroundColor: '#4F46E5', borderRadius: 14, paddingVertical: 15, alignItems: 'center', elevation: 3, shadowColor: '#4F46E5', shadowOpacity: 0.4, shadowOffset: { width: 0, height: 3 }, shadowRadius: 6 },
   btnGenerandoStyle: { backgroundColor: '#9E9E9E', elevation: 0, shadowOpacity: 0 },
   btnGenerarTxt: { color: '#fff', fontSize: 15, fontWeight: 'bold', letterSpacing: 0.3 },
   // Historial
   histBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.15)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
   histBtnActivo: { backgroundColor: '#fff' },
   histBtnTxt: { color: '#fff', fontSize: 11, fontWeight: '700' },
-  histBtnTxtActivo: { color: '#1A6B35' },
+  histBtnTxtActivo: { color: '#4F46E5' },
   histHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#E8EDE8' },
   histHeaderTxt: { fontSize: 14, fontWeight: '700', color: '#1a2a1a' },
   refreshBtn: { padding: 4 },
@@ -419,7 +419,7 @@ const s = StyleSheet.create({
   emptyIco: { fontSize: 48, marginBottom: 12 },
   emptyTxt: { fontSize: 15, fontWeight: '700', color: '#37474F', textAlign: 'center', marginBottom: 6 },
   emptyDesc: { fontSize: 12.5, color: '#90A4AE', textAlign: 'center' },
-  histCard: { backgroundColor: '#fff', borderRadius: 14, padding: 14, marginBottom: 10, elevation: 2, shadowColor: '#000', shadowOpacity: 0.06, shadowOffset: { width: 0, height: 2 }, shadowRadius: 5, borderLeftWidth: 3, borderLeftColor: '#1A6B35' },
+  histCard: { backgroundColor: '#fff', borderRadius: 14, padding: 14, marginBottom: 10, elevation: 2, shadowColor: '#000', shadowOpacity: 0.06, shadowOffset: { width: 0, height: 2 }, shadowRadius: 5, borderLeftWidth: 3, borderLeftColor: '#4F46E5' },
   histCardTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
   histCardFinca: { fontSize: 14, fontWeight: '700', color: '#1a2a1a' },
   histCardFecha: { fontSize: 11.5, color: '#78909C', marginTop: 1 },
@@ -429,11 +429,11 @@ const s = StyleSheet.create({
   histArrow: { fontSize: 10, color: '#90A4AE' },
   histCardTecnico: { fontSize: 12, color: '#546E7A', marginTop: 2 },
   histCardNombre: { fontSize: 12, color: '#78909C', marginTop: 1 },
-  histDetalle: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#F0F4F0', gap: 4 },
+  histDetalle: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#F4F6FB', gap: 4 },
   histDetalleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   histDetalleIco: { fontSize: 13, fontWeight: '700', width: 16, textAlign: 'center' },
   histDetalleLbl: { flex: 1, fontSize: 12, color: '#455A64' },
-  histObs: { marginTop: 8, padding: 8, backgroundColor: '#F5F7F5', borderRadius: 8 },
+  histObs: { marginTop: 8, padding: 8, backgroundColor: '#F4F6FB', borderRadius: 8 },
   histObsLabel: { fontSize: 11, fontWeight: '700', color: '#546E7A', marginBottom: 2 },
   histObsTxt: { fontSize: 12, color: '#37474F' },
 });

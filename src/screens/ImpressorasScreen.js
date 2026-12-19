@@ -1,12 +1,13 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, FlatList,
-  StyleSheet, Modal, ScrollView, ActivityIndicator, Alert,
+  View, TouchableOpacity, FlatList, StyleSheet, Modal, ScrollView, ActivityIndicator, Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../services/SupabaseService';
 import KeyboardAwareSheet from '../components/KeyboardAwareSheet';
+import { Text, TextInput } from '../components/AppText';
+import { Ionicons } from '@expo/vector-icons';
 
 const ACCENT = '#6D28D9';
 
@@ -263,7 +264,7 @@ export default function ImpressorasScreen({ onMenuPress }) {
       {/* Header */}
       <View style={s.header}>
         <TouchableOpacity onPress={onMenuPress} style={s.menuBtn} activeOpacity={0.7}>
-          <Text style={{ color: '#fff', fontSize: 18 }}>☰</Text>
+          <Ionicons name="grid-outline" size={18} color="#fff" />
         </TouchableOpacity>
         <Text style={s.headerTitulo}>Impresoras</Text>
         <TouchableOpacity onPress={abrirNuevo} style={s.fabBtn} activeOpacity={0.85}>
@@ -345,7 +346,7 @@ export default function ImpressorasScreen({ onMenuPress }) {
 /* ── Estilos pantalla ────────────────────────────────────────────────────────── */
 const s = StyleSheet.create({
   screen:       { flex: 1, backgroundColor: '#F8FAFC' },
-  header:       { backgroundColor: '#0d2818', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 },
+  header:       { backgroundColor: '#0B1020', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 },
   menuBtn:      { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   headerTitulo: { flex: 1, color: '#fff', fontSize: 17, fontWeight: '800', textAlign: 'center', marginHorizontal: 8 },
   fabBtn:       { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },

@@ -1,48 +1,71 @@
 /**
- * theme.js — Sistema de diseño unificado PAHOSA
+ * theme.js — Sistema de diseño de la app (estilo "tech": tinta oscura + índigo/cian)
  * Todos los módulos deben importar desde aquí.
+ *
+ * Tipografía: Plus Jakarta Sans. El componente AppText (src/components/AppText.js)
+ * elige la variante correcta según el fontWeight, así que en los estilos basta con
+ * usar fontWeight como siempre.
  */
 
 // ─── Colores ──────────────────────────────────────────────────────────────────
 export const C = {
-  // Brand
-  headerBg:    '#0D2818',   // Header principal
-  tabBg:       '#163D25',   // Barra de tabs
-  primary:     '#1A6B35',   // Botones / acciones principales
-  primaryDark: '#145228',   // Hover / activo
-  accent:      '#27AE60',   // Acentos, checkmarks activos
+  // Marca
+  headerBg:    '#0B1020',   // Tinta: encabezados y fondos oscuros
+  tabBg:       '#141B34',   // Barra de pestañas sobre fondo oscuro
+  ink2:        '#1E2547',   // Tinta secundaria (tarjetas sobre fondo oscuro)
+  primary:     '#4F46E5',   // Índigo: botones y acciones principales
+  primaryDark: '#4338CA',
+  primarySoft: '#EEF0FF',   // Fondo suave índigo
+  accent:      '#22D3EE',   // Cian: acentos, indicadores activos
+  accentSoft:  '#E6FBFF',
 
   // Superficies
-  bg:       '#EFF4F1',      // Fondo de página
+  bg:       '#F4F6FB',      // Fondo de página
   surface:  '#FFFFFF',      // Tarjetas y paneles
-  surface2: '#F5F9F6',      // Superficie secundaria
+  surface2: '#F8FAFD',      // Superficie secundaria
 
   // Texto
-  t1: '#0E1C13',            // Texto principal
-  t2: '#3D5248',            // Texto secundario
-  t3: '#7A9688',            // Texto muted / meta
+  t1: '#0F172A',            // Texto principal
+  t2: '#334155',            // Texto secundario
+  t3: '#64748B',            // Texto tenue / meta
+  t4: '#94A3B8',            // Placeholders
 
   // Bordes
-  border:  '#CCDAD3',       // Borde estándar
-  borderL: '#E4EEE9',       // Borde suave
+  border:  '#E2E8F0',
+  borderL: '#EEF2F7',
 
   // Semánticos
-  success:  '#166534',
-  successBg:'#DCFCE7',
-  warning:  '#92400E',
+  success:  '#047857',
+  successBg:'#D1FAE5',
+  warning:  '#B45309',
   warningBg:'#FEF3C7',
-  error:    '#991B1B',
+  error:    '#B91C1C',
   errorBg:  '#FEE2E2',
-  info:     '#1E40AF',
+  info:     '#1D4ED8',
   infoBg:   '#DBEAFE',
 
-  // Overlay
-  overlay: 'rgba(0,0,0,0.52)',
+  overlay: 'rgba(8,11,24,0.6)',
   white:   '#FFFFFF',
-  disabled:'#A0ADB6',
+  disabled:'#A5AEC0',
 };
 
-// ─── Tipografía ───────────────────────────────────────────────────────────────
+// ─── Degradados (expo-linear-gradient) ───────────────────────────────────────
+export const G = {
+  brand: ['#4F46E5', '#06B6D4'],          // Índigo → cian (botones, acentos)
+  ink:   ['#0B1020', '#1B1F4B'],          // Encabezados oscuros
+  hero:  ['#0B1020', '#232A6B', '#4F46E5'],
+};
+
+// ─── Familias tipográficas (cargadas en App.js) ──────────────────────────────
+export const F = {
+  regular:   'PlusJakartaSans_400Regular',
+  medium:    'PlusJakartaSans_500Medium',
+  semibold:  'PlusJakartaSans_600SemiBold',
+  bold:      'PlusJakartaSans_700Bold',
+  extrabold: 'PlusJakartaSans_800ExtraBold',
+};
+
+// ─── Tamaños de letra ────────────────────────────────────────────────────────
 export const T = {
   xs:   10,
   sm:   12,
@@ -50,44 +73,45 @@ export const T = {
   md:   15,
   lg:   17,
   xl:   20,
+  xxl:  26,
 };
 
 // ─── Radio de borde ───────────────────────────────────────────────────────────
 export const R = {
-  sm:   6,
-  md:   10,
-  lg:   14,
-  xl:   20,
+  sm:   8,
+  md:   12,
+  lg:   16,
+  xl:   22,
 };
 
 // ─── Sombras ─────────────────────────────────────────────────────────────────
 export const SH = {
   card: {
     elevation: 2,
-    shadowColor: '#1A3325',
-    shadowOpacity: 0.08,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 6,
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.06,
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 12,
   },
   fab: {
-    elevation: 5,
-    shadowColor: '#0D2818',
-    shadowOpacity: 0.25,
-    shadowOffset: { width: 0, height: 3 },
-    shadowRadius: 8,
+    elevation: 6,
+    shadowColor: '#4F46E5',
+    shadowOpacity: 0.35,
+    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: 14,
   },
   modal: {
     elevation: 12,
     shadowColor: '#000',
     shadowOpacity: 0.2,
-    shadowOffset: { width: 0, height: 6 },
-    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    shadowRadius: 20,
   },
 };
 
 // ─── Componentes compartidos ──────────────────────────────────────────────────
 export const SHARED = {
-  // Header de pantalla
+  // Encabezado de pantalla
   header: {
     backgroundColor: C.headerBg,
     flexDirection: 'row',
@@ -95,11 +119,6 @@ export const SHARED = {
     justifyContent: 'space-between',
     paddingHorizontal: 14,
     paddingVertical: 13,
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
   },
   headerTitle: {
     color: C.white,
@@ -107,58 +126,63 @@ export const SHARED = {
     fontWeight: '700',
     flex: 1,
     textAlign: 'center',
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
   },
   headerIconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.13)',
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerIconTxt: { color: C.white, fontSize: 18 },
 
-  // Botón "← Volver" — píldora ancha para texto
+  // Botón "← Volver"
   headerBackBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.13)',
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
+    borderColor: 'rgba(255,255,255,0.12)',
     gap: 4,
   },
   headerBackTxt: {
     color: C.white,
     fontSize: 13,
     fontWeight: '600',
-    letterSpacing: 0.2,
   },
 
-  // Tab bar
+  // Barra de pestañas
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: C.tabBg,
-    borderBottomWidth: 0,
+    backgroundColor: C.headerBg,
+    paddingHorizontal: 10,
+    paddingBottom: 10,
+    gap: 6,
   },
   tab: {
     flex: 1,
-    paddingVertical: 11,
+    paddingVertical: 9,
     alignItems: 'center',
-    borderBottomWidth: 3,
-    borderBottomColor: 'transparent',
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.05)',
   },
-  tabActiva: { borderBottomColor: C.accent },
-  tabTxt: { color: 'rgba(255,255,255,0.55)', fontSize: T.sm, fontWeight: '600' },
+  tabActiva: { backgroundColor: C.primary },
+  tabTxt: { color: 'rgba(255,255,255,0.6)', fontSize: T.sm, fontWeight: '600' },
   tabTxtActivo: { color: C.white, fontWeight: '700', fontSize: T.sm },
 
   // Tarjeta
   card: {
     backgroundColor: C.surface,
     borderRadius: R.lg,
+    borderWidth: 1,
+    borderColor: C.borderL,
     overflow: 'hidden',
     ...SH.card,
   },
@@ -173,9 +197,8 @@ export const SHARED = {
     marginBottom: 4,
     borderRadius: R.lg,
     borderWidth: 1,
-    borderColor: C.borderL,
+    borderColor: C.border,
     paddingHorizontal: 12,
-    ...SH.card,
   },
   searchInput: {
     flex: 1,
@@ -184,13 +207,13 @@ export const SHARED = {
     color: C.t1,
   },
 
-  // Sección título
+  // Título de sección
   sectionTitle: {
     fontSize: T.xs,
     fontWeight: '800',
     color: C.primary,
     textTransform: 'uppercase',
-    letterSpacing: 0.8,
+    letterSpacing: 1,
     marginBottom: 8,
     marginTop: 14,
     paddingLeft: 8,
@@ -198,14 +221,14 @@ export const SHARED = {
     borderLeftColor: C.accent,
   },
 
-  // Input de campo
+  // Campos
   inputLabel: {
     fontSize: T.xs,
     fontWeight: '700',
-    color: C.t2,
-    marginBottom: 5,
+    color: C.t3,
+    marginBottom: 6,
     textTransform: 'uppercase',
-    letterSpacing: 0.4,
+    letterSpacing: 0.6,
   },
   input: {
     backgroundColor: C.surface,
@@ -235,11 +258,11 @@ export const SHARED = {
     color: C.white,
     fontSize: T.md,
     fontWeight: '700',
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
   },
-  btnDisabled: { backgroundColor: C.disabled, ...{ elevation: 0, shadowOpacity: 0 } },
+  btnDisabled: { backgroundColor: C.disabled, elevation: 0, shadowOpacity: 0 },
 
-  // Badge de estado
+  // Insignia de estado
   badge: {
     borderRadius: R.xl,
     paddingHorizontal: 10,
@@ -248,14 +271,14 @@ export const SHARED = {
   },
   badgeTxt: { fontSize: T.xs, fontWeight: '700' },
 
-  // Vacío / empty state
+  // Estado vacío
   emptyWrap: {
     flex: 1, alignItems: 'center',
     justifyContent: 'center', padding: 40,
   },
   emptyIcoWrap: {
     width: 80, height: 80, borderRadius: 24,
-    backgroundColor: C.successBg,
+    backgroundColor: C.primarySoft,
     alignItems: 'center', justifyContent: 'center',
     marginBottom: 18,
   },

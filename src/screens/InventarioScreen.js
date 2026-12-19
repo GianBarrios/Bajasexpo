@@ -1,18 +1,19 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, FlatList,
-  StyleSheet, Alert, Modal, ScrollView, ActivityIndicator, StatusBar,
-  KeyboardAvoidingView, Platform,
+  View, TouchableOpacity, FlatList, StyleSheet, Alert, Modal, ScrollView, ActivityIndicator, StatusBar, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { CampoForm, SeccionHeader } from '../components/FormField';
+import SelectorUbicacion from '../components/SelectorUbicacion';
 import {
   guardarEquipo, buscarEquipos, actualizarEquipo, eliminarEquipo,
   obtenerEquipos,
 } from '../services/InventarioService';
 import { exportarInventarioExcel, filtrarEquipos } from '../services/ReporteInventarioService';
 import { C, T, R, SH, SHARED } from '../theme';
+import { Text, TextInput } from '../components/AppText';
+import { Ionicons } from '@expo/vector-icons';
 
 // ─── Estado inicial del formulario ───────────────────────────────────────────
 
@@ -256,7 +257,7 @@ function FormularioEquipo({ visible, inicial, nombreTecnico, onGuardar, onCerrar
               <Text style={{ fontSize: 14, color: '#64748b' }}>{datos.tecnico || 'Se asigna automáticamente'}</Text>
             </View>
           </View>
-          <CampoForm label="Ubicación"           value={datos.ubicacion}         onChangeText={set('ubicacion')} />
+          <SelectorUbicacion label="Ubicación"   value={datos.ubicacion}         onChange={set('ubicacion')} />
           <CampoForm label="Responsable Activo"  value={datos.responsableActivo} onChangeText={set('responsableActivo')} />
           <CampoForm label="Empresa"             value={datos.empresa}           onChangeText={set('empresa')} />
           <CampoForm label="Orden C"             value={datos.ordenC}            onChangeText={set('ordenC')} />
@@ -507,12 +508,12 @@ export default function InventarioScreen({ onMenuPress }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor="#0d2818" />
+      <StatusBar barStyle="light-content" backgroundColor="#0B1020" />
 
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={onMenuPress} style={styles.menuBtn}>
-          <Text style={styles.menuIco}>☰</Text>
+          <Ionicons name="grid-outline" size={18} color="#fff" />
         </TouchableOpacity>
         <Text style={styles.headerTitulo}>Inventario</Text>
         <View style={styles.headerBtns}>

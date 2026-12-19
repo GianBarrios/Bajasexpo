@@ -207,8 +207,9 @@ const P2 = {
 
 const P3 = {
   codigoActivo: { xStart: 49, xEnd: 115, y: 732 },
-  foto1:        { x:  35, y: 500, w: 250, h: 200 },
-  foto2:        { x: 310, y: 500, w: 250, h: 200 },
+  // Mismo formato que la web (generarPdf.js): fotos apiladas y centradas
+  foto1:        { x: 172, y: 490, w: 250, h: 200 },   // foto superior
+  foto2:        { x: 172, y: 260, w: 250, h: 200 },   // foto inferior (30 pt de separación)
 };
 
 // ─── API pública ──────────────────────────────────────────────────────────────

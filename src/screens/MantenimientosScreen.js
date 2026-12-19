@@ -5,13 +5,14 @@
  */
 import React, { useState, useCallback, useEffect } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, FlatList,
-  StyleSheet, Modal, ScrollView, ActivityIndicator, Platform,
+  View, TouchableOpacity, FlatList, StyleSheet, Modal, ScrollView, ActivityIndicator, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { supabase } from '../services/SupabaseService';
 import KeyboardAwareSheet from '../components/KeyboardAwareSheet';
+import { Text, TextInput } from '../components/AppText';
+import { Ionicons } from '@expo/vector-icons';
 
 /* ── Tipos de mantenimiento ──────────────────────────────────────────────────── */
 const TIPOS_MANT = [
@@ -538,7 +539,7 @@ export default function MantenimientosScreen({ onMenuPress }) {
       {/* Header */}
       <View style={s.header}>
         <TouchableOpacity onPress={onMenuPress} style={s.menuBtn} activeOpacity={0.7}>
-          <Text style={{ color: '#fff', fontSize: 18 }}>☰</Text>
+          <Ionicons name="grid-outline" size={18} color="#fff" />
         </TouchableOpacity>
         <Text style={s.headerTitulo}>Mantenimientos</Text>
         <TouchableOpacity onPress={() => setModalSelector(true)} style={s.fabBtn} activeOpacity={0.85}>
@@ -580,7 +581,7 @@ export default function MantenimientosScreen({ onMenuPress }) {
       {/* Lista */}
       {cargando ? (
         <View style={s.centrado}>
-          <ActivityIndicator size="large" color="#0d2818" />
+          <ActivityIndicator size="large" color="#0B1020" />
         </View>
       ) : filtrados.length === 0 ? (
         <View style={s.centrado}>
@@ -622,7 +623,7 @@ export default function MantenimientosScreen({ onMenuPress }) {
 /* ── Estilos pantalla ────────────────────────────────────────────────────────── */
 const s = StyleSheet.create({
   screen:       { flex: 1, backgroundColor: '#F8FAFC' },
-  header:       { backgroundColor: '#0d2818', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 },
+  header:       { backgroundColor: '#0B1020', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 },
   menuBtn:      { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   headerTitulo: { flex: 1, color: '#fff', fontSize: 17, fontWeight: '800', textAlign: 'center', marginHorizontal: 8 },
   fabBtn:       { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
@@ -661,7 +662,7 @@ const st = StyleSheet.create({
     borderTopLeftRadius: 24, borderTopRightRadius: 24,
   },
   sheetHeader: {
-    backgroundColor: '#0d2818',
+    backgroundColor: '#0B1020',
     paddingHorizontal: 20, paddingTop: 0, paddingBottom: 16,
     borderTopLeftRadius: 24, borderTopRightRadius: 24,
   },
