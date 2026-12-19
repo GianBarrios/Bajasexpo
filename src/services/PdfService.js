@@ -10,6 +10,7 @@
  */
 
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { dibujarFirma } from '../utils/firmaPdf';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { Asset } from 'expo-asset';
@@ -155,10 +156,10 @@ const P1 = {
   observaciones: { x: 72, y: 315, lines: 8, lh: 13 },
 
   // FIRMAS
-  // firmaImagen: cx/lineY son el CENTRO de la zona (centro horizontal + Y de la línea).
-  // El código calcula x = cx - w/2, y = lineY - h/2 para centrar siempre en la línea.
+  // firmaCasilla: espacio sobre la línea "Firma:" del Responsable del AF
+  // (medido en template_pdf.pdf: línea en x 436.6–521.3, y 232; la de arriba en y 250).
   firmaResponsableNombre: { x: 246, y: 235 },
-  firmaImagen:            { cx: 238, lineY: 215, w: 240, h: 90 },
+  firmaCasilla:           { x: 438.5, y: 232.5, w: 81, h: 17 },
 };
 
 // ─── Coordenadas — Página 2: BAJAS ───────────────────────────────────────────
@@ -283,13 +284,7 @@ export async function generarPDF(diagnostico, bajas, fotos, firma) {
   // Imagen de firma digital
   if (firma) {
     try {
-      const firmaBytes = b64ToBytes(firma);
-      const firmaImg   = await pdfDoc.embedPng(firmaBytes);
-      const { cx, lineY, w, h } = P1.firmaImagen;
-      // Centra la imagen: horizontalmente en cx, verticalmente en lineY (la línea)
-      const x = cx - w / 2;
-      const y = lineY - h / 2;
-      p1.drawImage(firmaImg, { x, y, width: w, height: h });
+      await dibujarFirma(pdfDoc, p1, b64ToBytes(firma), P1.firmaCasilla);
     } catch (e) {
       console.warn('[PdfService] No se pudo embeber firma:', e.message);
     }
