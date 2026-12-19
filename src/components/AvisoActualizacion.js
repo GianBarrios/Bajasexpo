@@ -17,9 +17,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from './AppText';
 import { C, G, R, SH } from '../theme';
+import { ACTUALIZACIONES_ACTIVAS as ACTIVO } from '../services/ActualizacionService';
 
-const ACTIVO = Updates.isEnabled && !__DEV__;
-const INTERVALO_MS = 15 * 60 * 1000; // no buscar más de una vez cada 15 min
+const INTERVALO_MS = 60 * 1000; // no buscar más de una vez por minuto
 
 export default function AvisoActualizacion({ visible }) {
   const insets = useSafeAreaInsets();

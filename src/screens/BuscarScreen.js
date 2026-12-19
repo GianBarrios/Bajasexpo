@@ -5,12 +5,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   obtenerRegistros, buscarRegistros,
-  eliminarRegistro, existeArchivo,
+  eliminarRegistro,
   actualizarEstadoBaja, resubirFotos,
   sincronizarPendientes,
 } from '../services/StorageService';
 import { contarBajasPendientes as contarPendientes, eliminarDeColaOffline } from '../services/OfflineService';
 import { compartirPDF } from '../services/PdfService';
+import { regenerarPdfBaja } from '../services/BajaPdfService';
 import { C, T, R, SH, SHARED } from '../theme';
 import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
@@ -145,11 +146,19 @@ function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, 
   const handleCompartir = async () => {
     setCompartiendo(true);
     try {
-      const path = registro.archivos?.pdf;
-      const existe = await existeArchivo(path);
-      if (!existe) {
-        Alert.alert('Archivo no disponible', 'El PDF ya no se encuentra en el dispositivo. Vuelve a generar el reporte desde el formulario.');
-        return;
+      // Se genera de nuevo para que salga siempre con el formato y los datos actuales
+      const { path, fotosFaltantes } = await regenerarPdfBaja(registro);
+      if (fotosFaltantes > 0) {
+        const seguir = await new Promise(resolve => Alert.alert(
+          'Faltan fotos',
+          `No se ${fotosFaltantes === 1 ? 'pudo cargar 1 foto' : 'pudieron cargar 2 fotos'}. Revisa tu conexión a internet e intenta de nuevo, o comparte el PDF sin ${fotosFaltantes === 1 ? 'ella' : 'ellas'}.`,
+          [
+            { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
+            { text: 'Compartir así', onPress: () => resolve(true) },
+          ],
+          { cancelable: true, onDismiss: () => resolve(false) },
+        ));
+        if (!seguir) return;
       }
       await compartirPDF(path);
     } catch (e) {
@@ -431,9 +440,9 @@ function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, 
             )}
 
             <TouchableOpacity
-              style={[styles.shareBtn, styles.shareBtnPdf, !registro.archivos?.pdf && styles.shareBtnDis]}
+              style={[styles.shareBtn, styles.shareBtnPdf, compartiendo && styles.shareBtnDis]}
               onPress={handleCompartir}
-              disabled={compartiendo || !registro.archivos?.pdf}
+              disabled={compartiendo}
               activeOpacity={0.8}
             >
               <View style={[styles.shareIcoWrap, { backgroundColor: '#FEE2E2' }]}>
@@ -441,7 +450,7 @@ function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, 
               </View>
               <View style={styles.shareTxts}>
                 <Text style={styles.shareTitulo}>Compartir PDF</Text>
-                <Text style={styles.shareSub}>Listo para imprimir o enviar</Text>
+                <Text style={styles.shareSub}>{compartiendo ? 'Generando PDF...' : 'Listo para imprimir o enviar'}</Text>
               </View>
               <Text style={styles.shareArrow}>›</Text>
             </TouchableOpacity>

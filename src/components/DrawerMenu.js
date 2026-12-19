@@ -6,7 +6,9 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useUpdates } from 'expo-updates';
 import { logout } from '../services/SupabaseService';
+import { buscarActualizacion, fechaDeEstaVersion } from '../services/ActualizacionService';
 import { Text } from './AppText';
 import { C, G } from '../theme';
 import { SECCIONES, iniciales } from '../constants/modulos';
@@ -44,6 +46,14 @@ export default function DrawerMenu({ open, onClose, onNavigate, screenActual, pe
   const slide   = useRef(new Animated.Value(-DRAWER_W)).current;
   const overlay = useRef(new Animated.Value(0)).current;
   const [visible, setVisible] = useState(open);
+  const { isUpdatePending } = useUpdates();
+  const [buscando, setBuscando] = useState(false);
+
+  const handleActualizar = async () => {
+    setBuscando(true);
+    await buscarActualizacion(isUpdatePending);
+    setBuscando(false);
+  };
 
   useEffect(() => {
     if (open) setVisible(true);
@@ -131,12 +141,18 @@ export default function DrawerMenu({ open, onClose, onNavigate, screenActual, pe
 
         {/* ── Pie ── */}
         <View style={[st.pie, { paddingBottom: insets.bottom + 14 }]}>
+          <TouchableOpacity style={st.actualizar} activeOpacity={0.8} onPress={handleActualizar} disabled={buscando}>
+            <Ionicons name="cloud-download-outline" size={18} color={C.accent} />
+            <Text style={st.actualizarTxt}>
+              {buscando ? 'Buscando...' : isUpdatePending ? 'Actualización lista: aplicar' : 'Buscar actualizaciones'}
+            </Text>
+          </TouchableOpacity>
           <TouchableOpacity style={st.salir} activeOpacity={0.8}
             onPress={async () => { onClose(); await logout(); }}>
             <Ionicons name="log-out-outline" size={18} color="#FCA5A5" />
             <Text style={st.salirTxt}>Cerrar sesión</Text>
           </TouchableOpacity>
-          <Text style={st.version}>v2.0.0 · GCTS-F-722 / F-726</Text>
+          <Text style={st.version}>v2.0.0{fechaDeEstaVersion() ? ` · ${fechaDeEstaVersion()}` : ''} · GCTS-F-722 / F-726</Text>
         </View>
       </Animated.View>
     </View>
@@ -208,6 +224,13 @@ const st = StyleSheet.create({
     backgroundColor: 'rgba(248,113,113,0.10)',
     borderWidth: 1, borderColor: 'rgba(248,113,113,0.2)',
   },
+  actualizar: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8,
+    paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)',
+  },
+  actualizarTxt: { flex: 1, color: 'rgba(255,255,255,0.85)', fontSize: 14, fontWeight: '600' },
   salirTxt: { color: '#FCA5A5', fontSize: 14, fontWeight: '700' },
   version:  { color: 'rgba(255,255,255,0.3)', fontSize: 10.5, textAlign: 'center', marginTop: 10 },
 });

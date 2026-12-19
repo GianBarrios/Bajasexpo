@@ -126,6 +126,12 @@ function b64ToBytes(b64) {
   return out;
 }
 
+/** Inserta la imagen según su tipo real (las subidas desde la web pueden ser PNG) */
+function embedImagen(pdfDoc, bytes) {
+  const esPng = bytes[0] === 0x89 && bytes[1] === 0x50;
+  return esPng ? pdfDoc.embedPng(bytes) : pdfDoc.embedJpg(bytes);
+}
+
 // ─── Coordenadas — Página 1: DIAGNÓSTICO ─────────────────────────────────────
 // xStart / xEnd delimitan el ancho del campo (para centrar el texto).
 
@@ -217,7 +223,7 @@ const P3 = {
 
 // ─── API pública ──────────────────────────────────────────────────────────────
 
-export async function generarPDF(diagnostico, bajas, fotos, firma) {
+export async function generarPDF(diagnostico, bajas, fotos, firma, carpeta = FileSystem.documentDirectory) {
   const d = diagnostico ?? {};
   const b = bajas       ?? {};
 
@@ -349,7 +355,7 @@ export async function generarPDF(diagnostico, bajas, fotos, firma) {
   if (fotos?.foto1?.uri) {
     try {
       const b64 = await FileSystem.readAsStringAsync(fotos.foto1.uri, { encoding: 'base64' });
-      const img = await pdfDoc.embedJpg(b64ToBytes(b64));
+      const img = await embedImagen(pdfDoc, b64ToBytes(b64));
       const { x, y, w, h } = P3.foto1;
       p3.drawImage(img, { x, y, width: w, height: h });
     } catch (e) { console.warn('[PdfService] Foto1 error:', e.message); }
@@ -357,7 +363,7 @@ export async function generarPDF(diagnostico, bajas, fotos, firma) {
   if (fotos?.foto2?.uri) {
     try {
       const b64 = await FileSystem.readAsStringAsync(fotos.foto2.uri, { encoding: 'base64' });
-      const img = await pdfDoc.embedJpg(b64ToBytes(b64));
+      const img = await embedImagen(pdfDoc, b64ToBytes(b64));
       const { x, y, w, h } = P3.foto2;
       p3.drawImage(img, { x, y, width: w, height: h });
     } catch (e) { console.warn('[PdfService] Foto2 error:', e.message); }
@@ -369,7 +375,7 @@ export async function generarPDF(diagnostico, bajas, fotos, firma) {
 
   const san      = (v) => (v || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
   const fileName = `AF${san(d.codigoActivo)}_${san(d.nombre)}_${san(d.equipo)}.pdf`;
-  const filePath = `${FileSystem.documentDirectory}${fileName}`;
+  const filePath = `${carpeta}${fileName}`;
 
   await FileSystem.writeAsStringAsync(filePath, pdfB64, { encoding: 'base64' });
   return filePath;
