@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { login, supabase } from '../services/SupabaseService';
 import { dominioDeArea } from '../utils/areas';
 import { Text, TextInput } from '../components/AppText';
+import SelectorLista from '../components/SelectorLista';
 import { C, G, R } from '../theme';
 
 /* ─── Áreas de atención: se leen del catálogo; estas se usan si no hay conexión ─── */
@@ -81,19 +82,12 @@ export default function LoginScreen() {
               <Text style={s.cardTitulo}>Iniciar sesión</Text>
               <Text style={s.cardSub}>Usa tus credenciales corporativas</Text>
 
-              <Text style={s.label}>Área de atención</Text>
-              <View style={s.segmento}>
-                {areas.map(nombre => {
-                  const valor  = dominioDeArea(nombre);
-                  const activo = valor === dominio;
-                  return (
-                    <TouchableOpacity key={nombre} style={[s.segBtn, activo && s.segBtnActivo]}
-                      onPress={() => setDominio(valor)} activeOpacity={0.8}>
-                      <Text style={[s.segTxt, activo && s.segTxtActivo]} numberOfLines={1}>{nombre}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              <SelectorLista
+                label="Área de atención"
+                value={dominio}
+                onChange={setDominio}
+                opciones={areas.map(nombre => ({ value: dominioDeArea(nombre), label: nombre }))}
+              />
 
               <Text style={s.label}>Usuario</Text>
               <Campo icono="person-outline" enfocado={foco === 'u'}>
@@ -112,7 +106,7 @@ export default function LoginScreen() {
                   blurOnSubmit={false}
                 />
                 {!usuario.includes('@') && !!usuario && (
-                  <Text style={s.dominio}>{dominio}</Text>
+                  <Text style={s.dominio} numberOfLines={1}>{dominio}</Text>
                 )}
               </Campo>
 
@@ -194,18 +188,6 @@ const s = StyleSheet.create({
 
   label: { fontSize: 12, fontWeight: '700', color: C.t2, marginBottom: 8, marginTop: 4 },
 
-  segmento: {
-    flexDirection: 'row', flexWrap: 'wrap', backgroundColor: C.bg, borderRadius: 14,
-    padding: 4, marginBottom: 14, borderWidth: 1, borderColor: C.borderL,
-  },
-  segBtn:       { flexGrow: 1, flexBasis: '46%', paddingVertical: 10, paddingHorizontal: 6, borderRadius: 11, alignItems: 'center' },
-  segBtnActivo: {
-    backgroundColor: C.surface,
-    shadowColor: '#0F172A', shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2,
-  },
-  segTxt:       { fontSize: 14, fontWeight: '600', color: C.t3 },
-  segTxtActivo: { color: C.primary, fontWeight: '700' },
-
   campo: {
     flexDirection: 'row', alignItems: 'center',
     borderWidth: 1.5, borderColor: C.border, borderRadius: R.md,
@@ -213,10 +195,10 @@ const s = StyleSheet.create({
   },
   campoFoco: { borderColor: C.primary, backgroundColor: C.surface },
   input: {
-    flex: 1, paddingVertical: Platform.OS === 'ios' ? 14 : 11,
+    flex: 1, minWidth: 0, paddingVertical: Platform.OS === 'ios' ? 14 : 11,
     fontSize: 15, color: C.t1,
   },
-  dominio: { fontSize: 13, color: C.t3, fontWeight: '500' },
+  dominio: { flexShrink: 1, maxWidth: '55%', fontSize: 13, color: C.t3, fontWeight: '500' },
 
   btn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,

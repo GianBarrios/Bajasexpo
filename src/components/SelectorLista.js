@@ -90,9 +90,9 @@ export default function SelectorLista({
               return (
                 <TouchableOpacity
                   onPress={() => elegir(item.value)}
-                  style={{ backgroundColor: sel ? '#E8F5E9' : '#fff', borderRadius: 10, paddingVertical: 13, paddingHorizontal: 14, marginBottom: 6, borderWidth: 1, borderColor: sel ? '#A5D6A7' : '#EEF2EE', flexDirection: 'row', justifyContent: 'space-between' }}>
+                  style={{ backgroundColor: sel ? '#EEF0FF' : '#fff', borderRadius: 10, paddingVertical: 13, paddingHorizontal: 14, marginBottom: 6, borderWidth: 1, borderColor: sel ? '#C7CBFA' : '#E2E8F0', flexDirection: 'row', justifyContent: 'space-between' }}>
                   <Text style={{ flex: 1, fontSize: 14, color: '#1e293b', fontWeight: sel ? '700' : '400' }}>{item.label}</Text>
-                  {sel && <Text style={{ color: '#2E7D32', fontWeight: 'bold' }}>✓</Text>}
+                  {sel && <Text style={{ color: '#4F46E5', fontWeight: 'bold' }}>✓</Text>}
                 </TouchableOpacity>
               );
             }}
