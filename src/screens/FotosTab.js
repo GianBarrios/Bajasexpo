@@ -7,7 +7,9 @@ import { SeccionHeader } from '../components/FormField';
 import { Text } from '../components/AppText';
 import { UI } from '../theme';
 
-export default function FotosTab({ fotos, onChange }) {
+const INFO = 'Las fotos se guardarán en la nube y se incrustarán en el archivo Excel.';
+
+export default function FotosTab({ fotos, onChange, titulo = 'FOTOS DEL EQUIPO', info = INFO }) {
   const seleccionarFoto = (numero) => {
     Alert.alert('Agregar foto', 'Elige una opción', [
       { text: '📷 Cámara', onPress: () => abrirCamara(numero) },
@@ -52,9 +54,9 @@ export default function FotosTab({ fotos, onChange }) {
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-      <SeccionHeader titulo="FOTOS DEL EQUIPO" icono="📷" />
+      <SeccionHeader titulo={titulo} icono="📷" />
       <Text style={styles.info}>
-        Las fotos se guardarán en la nube y se incrustarán en el archivo Excel.
+        {info}
       </Text>
 
       <FotoSlot

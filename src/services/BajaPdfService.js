@@ -25,7 +25,7 @@ async function descargar(url, destino) {
 }
 
 /** Devuelve la foto como archivo local, descargándola si hace falta; null si no se pudo */
-async function fotoLocal(foto, nombre) {
+export async function fotoLocal(foto, nombre) {
   if (await existe(foto.uri)) return { uri: foto.uri };
   const destino = `${FileSystem.cacheDirectory}${nombre}`;
   try {

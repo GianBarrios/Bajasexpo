@@ -77,7 +77,7 @@ function cover(page, x, y, w = 10, h = 10) {
 
 // ─── Conversión base64 → Uint8Array (para imágenes en React Native) ───────────
 
-function b64ToBytes(b64) {
+export function b64ToBytes(b64) {
   // Eliminar prefijo data:... si viene con él
   const clean = b64.includes(',') ? b64.split(',')[1] : b64;
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -101,7 +101,7 @@ function b64ToBytes(b64) {
 }
 
 /** Inserta la imagen según su tipo real (las subidas desde la web pueden ser PNG) */
-function embedImagen(pdfDoc, bytes) {
+export function embedImagen(pdfDoc, bytes) {
   const esPng = bytes[0] === 0x89 && bytes[1] === 0x50;
   return esPng ? pdfDoc.embedPng(bytes) : pdfDoc.embedJpg(bytes);
 }

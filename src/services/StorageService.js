@@ -20,7 +20,7 @@ async function ensureFotosDir() {
   }
 }
 
-async function copiarFotoSegura(uri, id, num) {
+export async function copiarFotoSegura(uri, id, num) {
   if (!uri) return null;
   try {
     await ensureFotosDir();
@@ -86,7 +86,7 @@ function rowToRegistro(row) {
  * Detecta si un error es de red (sin conexión, timeout, etc.)
  * Cubre los mensajes más comunes en React Native / Expo.
  */
-function esErrorDeRed(e) {
+export function esErrorDeRed(e) {
   const msg = (e?.message || e?.error?.message || '').toLowerCase();
   return (
     msg.includes('network request failed') ||
@@ -110,7 +110,7 @@ function esErrorDeRed(e) {
  * iniciar sesión, el registro debe poder sincronizarse — por eso NO se debe
  * descartar de la cola offline como si fuera un error de datos.
  */
-function esErrorDeAuth(e) {
+export function esErrorDeAuth(e) {
   const msg  = (e?.message || e?.error?.message || '').toLowerCase();
   const code = e?.code || e?.error?.code || e?.status || '';
   return (

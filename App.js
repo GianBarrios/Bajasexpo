@@ -3,7 +3,7 @@ import {
   View, ActivityIndicator, BackHandler,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import DrawerMenu from './src/components/DrawerMenu';
 import HomeScreen from './src/screens/HomeScreen';
 import FormScreen from './src/screens/FormScreen';
@@ -26,15 +26,12 @@ import ArticulosScreen      from './src/screens/ArticulosScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import CambiarPasswordScreen from './src/screens/CambiarPasswordScreen';
 import { supabase, obtenerPerfil, cierreSesionFueIntencional } from './src/services/SupabaseService';
-import { Text } from './src/components/AppText';
 import ProyectosScreen from './src/screens/ProyectosScreen';
-import PantallaHeader from './src/components/PantallaHeader';
+import EliminacionScreen from './src/screens/EliminacionScreen';
+import EliminacionFormScreen from './src/screens/EliminacionFormScreen';
 import AvisoActualizacion from './src/components/AvisoActualizacion';
-import { buscarModulo } from './src/constants/modulos';
-import { C } from './src/theme';
 import { useFonts } from 'expo-font';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 // Se importa cada peso por separado para no incluir en la app los que no se usan
 import { PlusJakartaSans_400Regular } from '@expo-google-fonts/plus-jakarta-sans/400Regular';
 import { PlusJakartaSans_500Medium } from '@expo-google-fonts/plus-jakarta-sans/500Medium';
@@ -43,30 +40,6 @@ import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/70
 import { PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans/800ExtraBold';
 import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono/500Medium';
 import { JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono/700Bold';
-
-// ── Pantalla genérica "Próximamente" ──────────────────────────────────────────
-function PantallaProxima({ onMenuPress, screen }) {
-  const mod = buscarModulo(screen);
-  const color = mod?.seccion.color || C.primary;
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['bottom']}>
-      <PantallaHeader titulo={mod?.label || 'Próximamente'} onMenuPress={onMenuPress} />
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 }}>
-        <View style={{ width: 96, height: 96, borderRadius: 30, backgroundColor: mod?.seccion.soft || C.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 24 }}>
-          <Ionicons name={mod?.icono || 'construct-outline'} size={44} color={color} />
-        </View>
-        <Text style={{ fontSize: 21, fontWeight: '800', color: C.t1, textAlign: 'center', marginBottom: 12 }}>{mod?.label}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: color + '18', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 7 }}>
-          <Ionicons name="time-outline" size={14} color={color} />
-          <Text style={{ fontSize: 13, color, fontWeight: '700' }}>Próximamente</Text>
-        </View>
-        <Text style={{ fontSize: 13, color: C.t3, textAlign: 'center', marginTop: 18, lineHeight: 20 }}>
-          Este módulo está en desarrollo y estará disponible pronto.
-        </Text>
-      </View>
-    </SafeAreaView>
-  );
-}
 
 // ── Pantalla de carga ─────────────────────────────────────────────────────────
 function PantallaCarga() {
@@ -99,6 +72,7 @@ export default function App() {
   const [showForm,       setShowForm]       = useState(false);
   const [registroEditar, setRegistroEditar] = useState(null); // baja a editar
   const [entregaEditar,  setEntregaEditar]  = useState(null); // entrega a editar
+  const [eliminacionEditar, setEliminacionEditar] = useState(null); // eliminación a editar
 
   // Tipografía de la app (si falla la carga, se sigue con la fuente del sistema)
   const [fuentesListas, errorFuentes] = useFonts({
@@ -202,6 +176,7 @@ export default function App() {
         setShowForm(false);
         setRegistroEditar(null);
         setEntregaEditar(null);
+        setEliminacionEditar(null);
         return true;
       }
       if (screenRef.current !== 'home') {
@@ -392,9 +367,26 @@ export default function App() {
       return <ProyectosScreen onMenuPress={abrirMenu} perfil={perfil} />;
     }
 
-    // ── Pantallas en desarrollo ──
+    // ── Eliminación de Información ──
     if (screen === 'eliminacion_info') {
-      return <PantallaProxima onMenuPress={abrirMenu} screen={screen} />;
+      if (showForm) {
+        return (
+          <EliminacionFormScreen
+            onVolver={() => { setShowForm(false); setEliminacionEditar(null); }}
+            onMenuPress={abrirMenu}
+            registroEditar={eliminacionEditar}
+            perfil={perfil}
+          />
+        );
+      }
+      return (
+        <EliminacionScreen
+          onMenuPress={abrirMenu}
+          onNueva={() => { setEliminacionEditar(null); setShowForm(true); }}
+          onEditar={(r) => { setEliminacionEditar(r); setShowForm(true); }}
+          perfil={perfil}
+        />
+      );
     }
 
     return null;

@@ -5,6 +5,7 @@ import { Text, TextInput } from './AppText';
 import { Seccion } from './ui';
 import { C, F, UI } from '../theme';
 import { aLineas, aTexto, cambiarLinea, MAX_POR_LINEA } from '../utils/textoEnLineas';
+import { cambiarRenglon } from '../utils/eliminacion';
 
 const ALTO_LINEA = 22;
 
@@ -53,10 +54,13 @@ export function CampoForm({ label, value, onChangeText, multiline = false, lines
 /**
  * Texto que el formato imprime en renglones: un campo por renglón, con su límite.
  * Guarda el mismo texto de siempre, con un salto de línea entre renglones.
+ * `limites`: máximo de cada renglón, si el formato los tiene de distinto largo.
  */
-export function CampoLineas({ label, value, onChangeText }) {
+export function CampoLineas({ label, value, onChangeText, limites }) {
   const refs   = useRef([]);
-  const lineas = aLineas(value);
+  const partes = String(value || '').split('\n');
+  const lineas = limites ? limites.map((_, i) => partes[i] || '') : aLineas(value);
+  const max    = i => (limites ? limites[i] : MAX_POR_LINEA);
 
   const cambiar = (i) => (texto) => {
     // Enter: algunos teclados lo mandan como salto de línea en vez de 'siguiente'
@@ -65,7 +69,9 @@ export function CampoLineas({ label, value, onChangeText }) {
       else refs.current[i]?.blur();
       return;
     }
-    const { lineas: nuevas, foco } = cambiarLinea(lineas, i, texto);
+    const { lineas: nuevas, foco } = limites
+      ? cambiarRenglon(lineas, i, texto, limites)
+      : cambiarLinea(lineas, i, texto);
     onChangeText(aTexto(nuevas));
     if (foco !== i) refs.current[foco]?.focus();
   };
@@ -89,8 +95,8 @@ export function CampoLineas({ label, value, onChangeText }) {
               submitBehavior={i < lineas.length - 1 ? 'submit' : 'blurAndSubmit'}
               onSubmitEditing={() => refs.current[i + 1]?.focus()}
             />
-            <Text style={[styles.lineaCuenta, linea.length >= MAX_POR_LINEA && { color: C.warning }]}>
-              {linea.length}/{MAX_POR_LINEA}
+            <Text style={[styles.lineaCuenta, linea.length >= max(i) && { color: C.warning }]}>
+              {linea.length}/{max(i)}
             </Text>
           </View>
         ))}
