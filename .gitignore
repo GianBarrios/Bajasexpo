@@ -1,0 +1,26 @@
+# Dependencias (se instalan con: npm install)
+node_modules/
+
+# Expo: estado local de cada computadora
+.expo/
+dist/
+web-build/
+
+# Carpetas nativas generadas
+/android/
+/ios/
+
+# Secretos y firmas
+.env
+.env.*
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+credentials.json
+
+# Varios
+npm-debug.*
+.DS_Store
