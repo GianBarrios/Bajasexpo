@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View, TouchableOpacity, StyleSheet, ActivityIndicator, KeyboardAvoidingView,
   Platform, Alert, StatusBar, ScrollView, Image,
@@ -6,15 +6,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { login } from '../services/SupabaseService';
+import { login, supabase } from '../services/SupabaseService';
+import { dominioDeArea } from '../utils/areas';
 import { Text, TextInput } from '../components/AppText';
 import { C, G, R } from '../theme';
 
-/* ─── Empresas: dominio que se agrega al usuario ─── */
-const OPCIONES = [
-  { label: 'Pahosa', value: '@pahosa.com' },
-  { label: 'Alamo',  value: '@alamo.com'  },
-];
+/* ─── Áreas de atención: se leen del catálogo; estas se usan si no hay conexión ─── */
+const AREAS_RESPALDO = ['PAHOSA', 'ALAMO'];
 
 /* ─── Campo con ícono ─── */
 function Campo({ icono, enfocado, children }) {
@@ -31,9 +29,15 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [cargando, setCargando] = useState(false);
   const [verPass,  setVerPass]  = useState(false);
-  const [dominio,  setDominio]  = useState(OPCIONES[0].value);
+  const [dominio,  setDominio]  = useState(dominioDeArea('PAHOSA'));
+  const [areas,    setAreas]    = useState(AREAS_RESPALDO);
   const [foco,     setFoco]     = useState(null);
   const passRef = useRef(null);
+
+  useEffect(() => {
+    supabase.from('areas_atencion').select('nombre').order('nombre')
+      .then(({ data }) => { if (data?.length) setAreas(data.map(a => a.nombre)); }, () => {});
+  }, []);
 
   const handleLogin = async () => {
     if (!usuario.trim() || !password.trim()) {
@@ -77,14 +81,15 @@ export default function LoginScreen() {
               <Text style={s.cardTitulo}>Iniciar sesión</Text>
               <Text style={s.cardSub}>Usa tus credenciales corporativas</Text>
 
-              <Text style={s.label}>Empresa</Text>
+              <Text style={s.label}>Área de atención</Text>
               <View style={s.segmento}>
-                {OPCIONES.map(o => {
-                  const activo = o.value === dominio;
+                {areas.map(nombre => {
+                  const valor  = dominioDeArea(nombre);
+                  const activo = valor === dominio;
                   return (
-                    <TouchableOpacity key={o.value} style={[s.segBtn, activo && s.segBtnActivo]}
-                      onPress={() => setDominio(o.value)} activeOpacity={0.8}>
-                      <Text style={[s.segTxt, activo && s.segTxtActivo]}>{o.label}</Text>
+                    <TouchableOpacity key={nombre} style={[s.segBtn, activo && s.segBtnActivo]}
+                      onPress={() => setDominio(valor)} activeOpacity={0.8}>
+                      <Text style={[s.segTxt, activo && s.segTxtActivo]} numberOfLines={1}>{nombre}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -190,10 +195,10 @@ const s = StyleSheet.create({
   label: { fontSize: 12, fontWeight: '700', color: C.t2, marginBottom: 8, marginTop: 4 },
 
   segmento: {
-    flexDirection: 'row', backgroundColor: C.bg, borderRadius: 14,
+    flexDirection: 'row', flexWrap: 'wrap', backgroundColor: C.bg, borderRadius: 14,
     padding: 4, marginBottom: 14, borderWidth: 1, borderColor: C.borderL,
   },
-  segBtn:       { flex: 1, paddingVertical: 10, borderRadius: 11, alignItems: 'center' },
+  segBtn:       { flexGrow: 1, flexBasis: '46%', paddingVertical: 10, paddingHorizontal: 6, borderRadius: 11, alignItems: 'center' },
   segBtnActivo: {
     backgroundColor: C.surface,
     shadowColor: '#0F172A', shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2,
