@@ -5,6 +5,7 @@ import {
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { CampoForm, SeccionHeader, CasillaCheck } from '../components/FormField';
 import { Text } from '../components/AppText';
+import { UI } from '../theme';
 
 export default function BajasTab({ data, onChange }) {
   const [mostrarFecha, setMostrarFecha] = useState(false);
@@ -127,56 +128,38 @@ export default function BajasTab({ data, onChange }) {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: '#F5F5F5' },
+  scroll: { flex: 1, backgroundColor: '#F1F5F9' },
   content: { padding: 16 },
-  label: { fontSize: 13, color: '#444', marginBottom: 4, fontWeight: '500' },
-  dateBtn: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    backgroundColor: '#fff',
-    marginBottom: 12,
-  },
-  dateBtnText: { fontSize: 14, color: '#333' },
+  label: { ...UI.etiqueta, marginBottom: 4 },
+  dateBtn: { ...UI.campoFila },
+  dateBtnText: { fontSize: 14, color: '#0F172A' },
   dateIcon: { fontSize: 18 },
-  radioHint: { fontSize: 11, color: '#888', marginBottom: 8, fontStyle: 'italic' },
+  radioHint: { fontSize: 11, color: '#64748B', marginBottom: 8, fontStyle: 'italic' },
   motivoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  motivoBtn: {
-    flexDirection: 'row', alignItems: 'center',
-    borderWidth: 1.5, borderColor: '#ccc', borderRadius: 8,
-    paddingHorizontal: 12, paddingVertical: 8, backgroundColor: '#fff',
-  },
-  motivoBtnActivo: { borderColor: '#2E7D32', backgroundColor: '#E8F5E9' },
+  motivoBtn: { ...UI.opcion, flexDirection: 'row', alignItems: 'center' },
+  motivoBtnActivo: { ...UI.opcionActiva },
   motivoCircle: {
     width: 16, height: 16, borderRadius: 8,
-    borderWidth: 2, borderColor: '#aaa', marginRight: 6,
+    borderWidth: 2, borderColor: '#94A3B8', marginRight: 6,
   },
-  motivoCircleActivo: { borderColor: '#2E7D32', backgroundColor: '#2E7D32' },
-  motivoLabel: { fontSize: 13, color: '#555' },
-  motivoLabelActivo: { color: '#1B5E20', fontWeight: 'bold' },
+  motivoCircleActivo: { borderColor: '#4F46E5', backgroundColor: '#4F46E5' },
+  motivoLabel: { ...UI.opcionTxt },
+  motivoLabelActivo: { ...UI.opcionTxtActiva },
   estadoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  estadoBtn: {
-    borderWidth: 1.5, borderColor: '#ccc', borderRadius: 8,
-    paddingHorizontal: 14, paddingVertical: 8, backgroundColor: '#fff',
-  },
-  estadoBtnActivo: { borderColor: '#1B5E20', backgroundColor: '#E8F5E9' },
-  estadoBtnTxt: { fontSize: 13, color: '#555' },
-  estadoBtnTxtActivo: { color: '#1B5E20', fontWeight: 'bold' },
+  estadoBtn: { ...UI.opcion },
+  estadoBtnActivo: { ...UI.opcionActiva },
+  estadoBtnTxt: { ...UI.opcionTxt },
+  estadoBtnTxtActivo: { ...UI.opcionTxtActiva },
   radioRow: { flexDirection: 'row', marginBottom: 12 },
-  radioBtn: { flexDirection: 'row', alignItems: 'center', marginRight: 24 },
+  radioBtn: { ...UI.opcion, flexDirection: 'row', alignItems: 'center', marginRight: 24 },
   radioCircle: {
     width: 20,
     height: 20,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: '#2E7D32',
+    borderColor: '#4F46E5',
     marginRight: 6,
   },
-  radioActivo: { backgroundColor: '#2E7D32' },
-  radioLabel: { fontSize: 15, color: '#333' },
+  radioActivo: { backgroundColor: '#4F46E5' },
+  radioLabel: { ...UI.opcionTxt },
 });

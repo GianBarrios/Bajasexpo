@@ -14,17 +14,18 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   View, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIndicator, Modal, KeyboardAvoidingView, Platform, Switch, Image,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/Pantalla';
 import { buscarEquipoPorActivo }                                 from '../services/InventarioService';
 import { guardarEntrega, actualizarEntrega }                      from '../services/EntregaService';
 import { supabase }                                              from '../services/SupabaseService';
 import { generarEntregaPDF, compartirPDFEntrega }                from '../services/PdfEntregaService';
 import { obtenerPerfil }                                         from '../services/SupabaseService';
 import { WebView }                                              from 'react-native-webview';
-import { C, T, R, SH, SHARED }                                  from '../theme';
+import { C, T, R, SH, SHARED, UI } from '../theme';
 import { FOTOS_EQUIPO, getSrcByKey }                             from '../constants/fotosEquipo';
 import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
+import { sinIconos } from '../constants/iconos';
 
 // ─── Canvas de firma (mismo que FirmaTab) ─────────────────────────────────────
 const HTML_FIRMA = `
@@ -33,10 +34,10 @@ const HTML_FIRMA = `
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;}
-  body{background:#f9fafb;display:flex;flex-direction:column;
+  body{background:#F8FAFC;display:flex;flex-direction:column;
     align-items:center;justify-content:center;
     height:100vh;overflow:hidden;touch-action:none;}
-  #wrap{border:2px dashed #9ca3af;border-radius:12px;overflow:hidden;background:#fff;}
+  #wrap{border:2px dashed #94A3B8;border-radius:12px;overflow:hidden;background:#fff;}
   #canvas{display:block;cursor:crosshair;touch-action:none;}
 </style></head><body>
 <div id="wrap"><canvas id="canvas"></canvas></div>
@@ -50,8 +51,8 @@ const HTML_FIRMA = `
     const W=canvas.width,H=canvas.height,guiaY=Math.round(H*0.55);
     ctx.save();
     ctx.beginPath();ctx.moveTo(W*0.06,guiaY);ctx.lineTo(W*0.94,guiaY);
-    ctx.strokeStyle='#b0b0b0';ctx.lineWidth=1.5;ctx.stroke();
-    ctx.font='13px sans-serif';ctx.fillStyle='#b0b0b0';
+    ctx.strokeStyle='#94A3B8';ctx.lineWidth=1.5;ctx.stroke();
+    ctx.font='13px sans-serif';ctx.fillStyle='#94A3B8';
     ctx.fillText('Firme aquí',W*0.06,guiaY-6);
     ctx.restore();
   }
@@ -184,7 +185,7 @@ function Campo({ label, value, onChange, keyboardType = 'default',
         value={value}
         onChangeText={onChange}
         placeholder={readonly ? '—' : placeholder}
-        placeholderTextColor="#B0B8B0"
+        placeholderTextColor="#94A3B8"
         keyboardType={keyboardType}
         autoCapitalize={keyboardType === 'default' ? 'characters' : 'none'}
         multiline={multiline}
@@ -199,15 +200,15 @@ function FilaSwitch({ label, value, onChange }) {
     <View style={st.filaSwitch}>
       <Text style={st.filaSwitchLabel}>{label}</Text>
       <View style={st.filaSwitchRight}>
-        <Text style={[st.filaSwitchVal, { color: value ? '#1B5E20' : '#9E9E9E' }]}>
+        <Text style={[st.filaSwitchVal, { color: value ? '#4338CA' : '#94A3B8' }]}>
           {value ? 'SI' : 'NO'}
         </Text>
         <Switch
           value={value}
           onValueChange={onChange}
-          trackColor={{ false: '#E0E0E0', true: '#A5D6A7' }}
-          thumbColor={value ? '#2E7D32' : '#9E9E9E'}
-          ios_backgroundColor="#E0E0E0"
+          trackColor={{ false: '#E2E8F0', true: '#C7D2FE' }}
+          thumbColor={value ? '#4F46E5' : '#94A3B8'}
+          ios_backgroundColor="#E2E8F0"
         />
       </View>
     </View>
@@ -341,7 +342,7 @@ function TabEquipo({ datos, onChange, onValidado, onFotoEquipo, modoEdicion }) {
               value={datos.no_activo}
               onChangeText={(v) => set('no_activo')(v.replace(/[^0-9]/g, ''))}
               placeholder="Ej: 12345"
-              placeholderTextColor="#B0B8B0"
+              placeholderTextColor="#94A3B8"
               keyboardType="numeric"
               autoCapitalize="none"
               onBlur={() => buscarEnInventario(datos.no_activo)}
@@ -556,7 +557,7 @@ function TabEntrega({ datos, onChange, fotoEquipo, onFotoChange, modelosCustom =
         <TextInput
           style={st.fotoBuscadorInput}
           placeholder="Buscar equipo..."
-          placeholderTextColor="#9E9E9E"
+          placeholderTextColor="#94A3B8"
           value={busqFoto}
           onChangeText={t => { setBusqFoto(t); setListaAbierta(true); }}
           onFocus={() => setListaAbierta(true)}
@@ -833,7 +834,7 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress, entrega
             style={[st.tab, tabActiva === i && st.tabActiva]}
             onPress={() => setTabActiva(i)}
           >
-            <Text style={[st.tabTxt, tabActiva === i && st.tabTxtActivo]}>{tab.label}</Text>
+            <Text style={[st.tabTxt, tabActiva === i && st.tabTxtActivo]}>{sinIconos(tab.label)}</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -910,31 +911,29 @@ const st = StyleSheet.create({
   container: { flex: 1, backgroundColor: C.bg },
 
   // ── Header ──
-  header:       { ...SHARED.header },
-  headerBtn:    { ...SHARED.headerIconBtn },
-  headerBtnTxt: { ...SHARED.headerIconTxt, fontSize: T.sm },
-  headerTitle:  { ...SHARED.headerTitle },
+  header:       { ...UI.cabecera },
+  headerBtn:    { ...UI.cabeceraBoton },
+  headerTitle:  { ...UI.cabeceraTitulo },
   volverBtn:    { ...SHARED.headerBackBtn },
   volverTxt:    { ...SHARED.headerBackTxt },
 
   // ── Tabs ──
-  tabBar:      { ...SHARED.tabBar },
-  tab:         { ...SHARED.tab },
-  tabActiva:   { ...SHARED.tabActiva },
-  tabTxt:      { ...SHARED.tabTxt },
-  tabTxtActivo:{ ...SHARED.tabTxtActivo },
+  tabBar:      { ...UI.pestanas },
+  tab:         { ...UI.pestana },
+  tabActiva:   { ...UI.pestanaActiva },
+  tabTxt:      { ...UI.pestanaTxt },
+  tabTxtActivo:{ ...UI.pestanaTxtActiva },
 
   tabContent: { padding: 14, paddingBottom: 24 },
 
   // ── Sección título ──
-  seccionTitulo: { ...SHARED.sectionTitle, marginBottom: 10 },
+  seccionTitulo: { ...UI.tituloSeccion, marginBottom: 10 },
 
   // ── Campo de formulario ──
   campo:              { marginBottom: 12 },
-  campoLabel:         { ...SHARED.inputLabel },
-  campoInput:         { ...SHARED.input },
-  campoInputReadonly: { ...SHARED.input, ...SHARED.inputReadonly },
-  fila2: { flexDirection: 'row' },
+  campoLabel:         { ...UI.etiqueta },
+  campoInput:         { ...UI.campo },
+  campoInputReadonly: { ...UI.campoLectura },
 
   // ── Activo + botón buscar ──
   activoRow:       { flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginBottom: 8 },
@@ -943,18 +942,15 @@ const st = StyleSheet.create({
   activoReadonlyLabel: { fontSize: T.xs, fontWeight: '700', color: '#6B7280', textTransform: 'uppercase', marginBottom: 4, letterSpacing: 0.3 },
   activoReadonlyVal:   { fontSize: T.xl, fontWeight: '800', color: '#111827', letterSpacing: 0.5 },
   buscarBtn: {
-    backgroundColor: C.primary, borderRadius: R.md,
-    width: 46, height: 46, marginBottom: 2,
-    alignItems: 'center', justifyContent: 'center', ...SH.card,
+    width: 48, height: 48, borderRadius: 10, backgroundColor: C.primary,
+    alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-end',
   },
   buscarBtnDis: { backgroundColor: C.disabled },
-  buscarBtnTxt: { fontSize: 18 },
+  buscarBtnTxt: { fontSize: 18, color: C.white },
 
   // ── Badges de estado ──
   badge:    { borderRadius: R.sm, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 12, borderWidth: 1 },
   badgeOk:  { backgroundColor: C.successBg, borderColor: C.accent },
-  badgeWarn:{ backgroundColor: C.warningBg, borderColor: '#FCD34D' },
-  badgeErr: { backgroundColor: C.errorBg,   borderColor: '#FCA5A5' },
   badgeTxt: { fontSize: T.sm, fontWeight: '600', color: C.t1 },
 
   // ── Panel hint ──
@@ -984,30 +980,16 @@ const st = StyleSheet.create({
   bloqueErrorPasoTxt: { flex: 1, fontSize: T.sm, color: C.t1, lineHeight: 18, paddingTop: 2 },
 
   // ── Grid de info del inventario ──
-  infoGrid: {
-    backgroundColor: C.surface2, borderRadius: R.md,
-    borderWidth: 1, borderColor: C.border,
-    overflow: 'hidden', marginBottom: 4,
-  },
+  infoGrid: { ...UI.panel, overflow: 'hidden', marginBottom: 4 },
   infoItem: {
     borderBottomWidth: 1, borderBottomColor: C.borderL,
     paddingHorizontal: 12, paddingVertical: 9,
   },
-  infoLabel: {
-    fontSize: T.xs, fontWeight: '700', color: C.t2,
-    textTransform: 'uppercase', marginBottom: 3, letterSpacing: 0.3,
-  },
-  infoInput: {
-    fontSize: T.base, color: C.t1, fontWeight: '500',
-    paddingVertical: 0, backgroundColor: 'transparent',
-  },
+  infoLabel: { ...UI.etiqueta, marginBottom: 3 },
+  infoInput: { ...UI.campo },
 
   // ── Checklist ──
-  checklistBox: {
-    backgroundColor: C.surface, borderRadius: R.lg,
-    borderWidth: 1, borderColor: C.borderL,
-    overflow: 'hidden', marginBottom: 4,
-  },
+  checklistBox: { ...UI.panel, overflow: 'hidden', marginBottom: 4 },
   filaSwitch: {
     flexDirection: 'row', alignItems: 'center',
     paddingHorizontal: 14, paddingVertical: 10,
@@ -1020,24 +1002,15 @@ const st = StyleSheet.create({
 
   // ── Estado físico ──
   estadoRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  estadoBtn: {
-    borderWidth: 1.5, borderColor: C.border, borderRadius: R.md,
-    paddingHorizontal: 10, paddingVertical: 7, backgroundColor: C.surface,
-  },
-  estadoBtnActivo:    { borderColor: C.primary, backgroundColor: C.successBg },
-  estadoBtnTxt:       { fontSize: T.xs, color: C.t3, fontWeight: '600' },
-  estadoBtnTxtActivo: { color: C.primary, fontWeight: '800' },
+  estadoBtn: { ...UI.opcion },
+  estadoBtnActivo:    { ...UI.opcionActiva },
+  estadoBtnTxt:       { ...UI.opcionTxt },
+  estadoBtnTxtActivo: { ...UI.opcionTxtActiva },
 
   // ── Botón guardar ──
-  guardarBtn: {
-    backgroundColor: C.primary,
-    marginHorizontal: 16, marginTop: 8, marginBottom: 12,
-    borderRadius: R.lg, paddingVertical: 15, alignItems: 'center', ...SH.fab,
-  },
-  guardarBtnDis: { backgroundColor: C.disabled, elevation: 0, shadowOpacity: 0,
-                   marginHorizontal: 16, marginTop: 8, marginBottom: 12,
-                   borderRadius: R.lg, paddingVertical: 15, alignItems: 'center' },
-  guardarBtnTxt: { color: C.white, fontSize: T.md, fontWeight: '700' },
+  guardarBtn: { ...UI.boton, marginHorizontal: 16, marginTop: 8, marginBottom: 12 },
+  guardarBtnDis: { ...UI.botonInactivo },
+  guardarBtnTxt: { ...UI.botonTxt },
 
   // ── Modal éxito ──
   modalOverlay: { flex: 1, backgroundColor: C.overlay, justifyContent: 'center', alignItems: 'center' },
@@ -1057,10 +1030,6 @@ const st = StyleSheet.create({
   modalBtnIco:      { fontSize: 28 },
   modalBtnTxt:      { fontSize: T.base, fontWeight: '700' },
   modalBtnSub:      { fontSize: T.xs, color: C.t3, marginTop: 1 },
-  modalBtnAmbos:    { backgroundColor: C.primary, borderRadius: R.md,
-                      paddingVertical: 12, paddingHorizontal: 20,
-                      marginBottom: 10, width: '100%', alignItems: 'center' },
-  modalBtnAmbosTxt: { color: C.white, fontSize: T.base, fontWeight: '700' },
   modalCerrar:      { paddingVertical: 10, paddingHorizontal: 20 },
   modalCerrarTxt:   { color: C.t3, fontSize: T.base },
 
@@ -1103,11 +1072,6 @@ const st = StyleSheet.create({
   tecnicoReadOnlyTxt: { fontSize: T.md, color: C.t2, fontWeight: '600' },
 
   // ── Firma ──
-  firmaCanvasWrap: {
-    borderWidth: 1.5, borderColor: C.border, borderRadius: R.md,
-    overflow: 'hidden', marginTop: 4, backgroundColor: C.surface,
-  },
-  firmaHint: { position: 'absolute', top: 8, left: 12, fontSize: T.xs, color: C.disabled, zIndex: 1 },
   firmaAbrirBtn: {
     marginTop: 4, paddingVertical: 20, borderRadius: R.md,
     borderWidth: 2, borderColor: C.primary, borderStyle: 'dashed',
@@ -1125,7 +1089,6 @@ const st = StyleSheet.create({
   },
   firmaCancelarBtn: { alignItems: 'center', paddingVertical: 12 },
   firmaCancelarTxt: { color: C.t3, fontSize: T.base },
-  firmaCanvas:      { height: 180 },
   firmaBotonesRow:  { flexDirection: 'row', gap: 10, marginTop: 10 },
   firmaLimpiarBtn: {
     flex: 1, paddingVertical: 11, borderRadius: R.md,

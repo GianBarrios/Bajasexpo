@@ -63,6 +63,8 @@ export const F = {
   semibold:  'PlusJakartaSans_600SemiBold',
   bold:      'PlusJakartaSans_700Bold',
   extrabold: 'PlusJakartaSans_800ExtraBold',
+  mono:      'JetBrainsMono_500Medium',   // datos técnicos: códigos, series, IP
+  monoBold:  'JetBrainsMono_700Bold',
 };
 
 // ─── Tamaños de letra ────────────────────────────────────────────────────────
@@ -285,4 +287,79 @@ export const SHARED = {
   emptyIco:    { fontSize: 40 },
   emptyTitle:  { fontSize: T.md, fontWeight: '700', color: C.t1, textAlign: 'center', marginBottom: 8 },
   emptySub:    { fontSize: T.sm, color: C.t3, textAlign: 'center', lineHeight: 20, marginBottom: 28 },
+};
+
+// ─── Estilos de módulos ("ficha técnica") ────────────────────────────────────
+// Los usan las hojas de estilo de cada pantalla: { ...UI.campo, marginBottom: 8 }.
+// Bordes finos, sin sombras y esquinas de 10: se prioriza leer datos.
+const fila = { flexDirection: 'row', alignItems: 'center' };
+const bordeCampo = '#CBD5E1';
+export const UI = {
+  // Tarjetas y paneles
+  tarjeta: { backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, marginBottom: 10 },
+  panel:   { backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 14, marginBottom: 12 },
+  tituloPanel: { fontSize: 13, fontWeight: '800', color: C.t1, marginBottom: 8 },
+
+  // Pares etiqueta–valor
+  dato:         { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: C.borderL },
+  datoEtiqueta: { width: '40%', fontSize: 12.5, color: C.t3 },
+  datoValor:    { flex: 1, fontSize: 13, fontWeight: '600', color: C.t1, lineHeight: 18 },
+
+  // Campos de formulario
+  etiqueta:     { fontSize: 12.5, fontWeight: '600', color: C.t2, marginBottom: 6 },
+  campo:        { backgroundColor: C.surface, borderWidth: 1, borderColor: bordeCampo, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 14, color: C.t1 },
+  campoFila:    { ...fila, justifyContent: 'space-between', backgroundColor: C.surface, borderWidth: 1, borderColor: bordeCampo, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12 },
+  campoLectura: { backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12 },
+  tituloSeccion:{ fontSize: 13, fontWeight: '800', color: C.primary, marginTop: 8, marginBottom: 12, letterSpacing: 0.2 },
+
+  // Opciones (chips y botones de selección)
+  opcion:          { paddingHorizontal: 12, paddingVertical: 10, borderRadius: 8, borderWidth: 1, borderColor: bordeCampo, backgroundColor: C.surface },
+  opcionActiva:    { backgroundColor: C.primary, borderColor: C.primary },
+  opcionTxt:       { fontSize: 13, fontWeight: '600', color: C.t2 },
+  opcionTxtActiva: { color: C.white, fontWeight: '700' },
+
+  // Botones
+  boton:           { backgroundColor: C.primary, borderRadius: 10, paddingVertical: 14, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  botonTxt:        { color: C.white, fontSize: 14.5, fontWeight: '700' },
+  botonInactivo:   { opacity: 0.5 },
+  botonSecundario: { backgroundColor: C.surface, borderWidth: 1, borderColor: C.primary, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  botonSecundarioTxt: { color: C.primary, fontSize: 13.5, fontWeight: '700' },
+
+  // Encabezado de módulo
+  cabecera:       { ...fila, backgroundColor: C.headerBg, paddingHorizontal: 14, paddingVertical: 12, gap: 12 },
+  cabeceraTitulo: { flex: 1, color: C.white, fontSize: 17, fontWeight: '800', textAlign: 'left', letterSpacing: -0.2 },
+  cabeceraSub:    { color: 'rgba(255,255,255,0.6)', fontSize: 12, marginTop: 1 },
+  cabeceraBoton:  { width: 38, height: 38, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
+  cabeceraAccion: { ...fila, justifyContent: 'center', minHeight: 38, minWidth: 38, borderRadius: 10, backgroundColor: C.primary, paddingHorizontal: 12 },
+  cabeceraAccionTxt: { color: C.white, fontSize: 13, fontWeight: '700' },
+
+  // Hojas inferiores (formularios y detalle)
+  hoja:         { backgroundColor: C.bg, borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: 'hidden' },
+  hojaCabecera: { backgroundColor: C.surface, paddingHorizontal: 16, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: C.border },
+  hojaPastilla: { width: 36, height: 4, borderRadius: 2, backgroundColor: bordeCampo },
+  hojaTitulo:   { fontSize: 17, fontWeight: '800', color: C.t1, letterSpacing: -0.2 },
+  hojaSub:      { fontSize: 12.5, color: C.t3, marginTop: 2 },
+  hojaCerrar:   { width: 34, height: 34, borderRadius: 8, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' },
+  hojaCerrarTxt:{ color: C.t2, fontSize: 16, fontWeight: '700' },
+  hojaPie:      { backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.border, paddingHorizontal: 16, paddingVertical: 12 },
+
+  // Indicadores
+  kpi:         { backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 10, alignItems: 'flex-start' },
+  kpiValor:    { fontFamily: F.monoBold, fontSize: 18, color: C.t1 },
+  kpiEtiqueta: { fontSize: 11, color: C.t3, marginTop: 2 },
+
+  // Buscador
+  buscador:    { ...fila, gap: 8, backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, borderColor: C.border, paddingHorizontal: 12 },
+  buscadorTxt: { flex: 1, paddingVertical: 11, fontSize: 14, color: C.t1 },
+
+  // Pestañas
+  pestanas:         { flexDirection: 'row', gap: 4, backgroundColor: C.headerBg, paddingHorizontal: 12, paddingBottom: 10 },
+  pestana:          { flex: 1, paddingVertical: 9, paddingHorizontal: 4, alignItems: 'center', borderRadius: 8 },
+  pestanaActiva:    { backgroundColor: 'rgba(255,255,255,0.14)' },
+  pestanaTxt:       { color: 'rgba(255,255,255,0.65)', fontSize: 12.5, fontWeight: '600' },
+  pestanaTxtActiva: { color: C.white, fontWeight: '700' },
+
+  // Lista vacía
+  vacioTitulo: { fontSize: 15, fontWeight: '700', color: C.t1, textAlign: 'center' },
+  vacioTxt:    { fontSize: 13, color: C.t3, textAlign: 'center', marginTop: 4, lineHeight: 19 },
 };

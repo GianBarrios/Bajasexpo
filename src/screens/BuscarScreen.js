@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View, TouchableOpacity, StyleSheet, FlatList, Modal, Alert, ActivityIndicator, Image, ScrollView, StatusBar,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/Pantalla';
 import {
   obtenerRegistros, buscarRegistros,
   eliminarRegistro,
@@ -12,9 +12,10 @@ import {
 import { contarBajasPendientes as contarPendientes, eliminarDeColaOffline } from '../services/OfflineService';
 import { compartirPDF } from '../services/PdfService';
 import { regenerarPdfBaja } from '../services/BajaPdfService';
-import { C, T, R, SH, SHARED } from '../theme';
+import { C, T, R, SH, SHARED, UI } from '../theme';
 import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
+import { Estado, Ficha, Fila as FilaUi, Marca, PanelDatos } from '../components/ui';
 
 // ─── Utilidades ───────────────────────────────────────────────────────────────
 
@@ -40,16 +41,7 @@ const ESTADO_CFG = {
 };
 
 function BadgeEstado({ estado, size = 'sm' }) {
-  const cfg = ESTADO_CFG[estado] || { bg:'#F5F5F5', txt:'#616161', dot:'#9E9E9E', border:'#E0E0E0' };
-  const pad = size === 'lg' ? { paddingHorizontal: 12, paddingVertical: 6 } : { paddingHorizontal: 8, paddingVertical: 4 };
-  return (
-    <View style={[styles.badge, { backgroundColor: cfg.bg, borderColor: cfg.border }, pad]}>
-      <View style={[styles.badgeDot, { backgroundColor: cfg.dot }]} />
-      <Text style={[styles.badgeTxt, { color: cfg.txt }, size === 'lg' && { fontSize: 12 }]}>
-        {estado}
-      </Text>
-    </View>
-  );
+  return <Estado texto={estado} grande={size === 'lg'} />;
 }
 
 // ─── Tarjeta de registro ──────────────────────────────────────────────────────
@@ -58,57 +50,22 @@ function TarjetaRegistro({ item, onPress }) {
   const d      = item.diagnostico || {};
   const b      = item.bajas       || {};
   const estado = b.estado || 'Pendiente de firmar';
-  const esOffline = item._offline === true;
-
   const tieneArchivos = item.archivos?.xlsx || item.archivos?.pdf;
-  const tieneFortos   = item.fotos?.foto1 || item.fotos?.foto2;
+  const tieneFotos    = item.fotos?.foto1 || item.fotos?.foto2;
 
   return (
-    <TouchableOpacity
-      style={[styles.tarjeta, esOffline && styles.tarjetaOffline]}
-      onPress={() => onPress(item)}
-      activeOpacity={0.75}
-    >
-      {/* Franja superior de color */}
-      <View style={[styles.tarjetaStripe, { backgroundColor: esOffline ? '#D97706' : (ESTADO_CFG[estado]?.dot || '#9E9E9E') }]} />
-
-      <View style={styles.tarjetaBody}>
-        {/* Fila: código + estado */}
-        <View style={styles.tarjetaTop}>
-          <View style={styles.codigoBadge}>
-            <Text style={styles.codigoTxt}>{val(d.codigoActivo)}</Text>
-          </View>
-          <BadgeEstado estado={estado} />
-        </View>
-
-        {/* Nombre */}
-        <Text style={styles.tarjetaNombre} numberOfLines={1}>{val(d.nombre)}</Text>
-
-        {/* Empresa · equipo */}
-        <Text style={styles.tarjetaSub} numberOfLines={1}>
-          {[d.empresa, d.equipo].filter(v => v?.trim()).join('  ·  ') || '—'}
-        </Text>
-
-        {/* Marca / modelo */}
-        {d.marcaModelo?.trim() ? (
-          <Text style={styles.tarjetaMeta} numberOfLines={1}>{d.marcaModelo}</Text>
-        ) : null}
-
-        {/* Footer */}
-        <View style={styles.tarjetaFoot}>
-          <Text style={styles.tarjetaFecha}>{formatFecha(item.fechaCreacion)}</Text>
-          <View style={styles.tarjetaPills}>
-            {esOffline && (
-              <View style={[styles.pill, styles.pillOffline]}>
-                <Text style={styles.pillTxtOffline}>📴 Sin sync</Text>
-              </View>
-            )}
-            {tieneFortos   && <View style={styles.pill}><Text style={styles.pillTxt}>📷 Fotos</Text></View>}
-            {tieneArchivos && <View style={[styles.pill, styles.pillArchivo]}><Text style={styles.pillTxt}>📎 Archivos</Text></View>}
-          </View>
-        </View>
-      </View>
-    </TouchableOpacity>
+    <Ficha modulo="bajas" onPress={() => onPress(item)}
+      id={val(d.codigoActivo)} estado={estado}
+      titulo={val(d.nombre)} subtitulo={d.empresa}
+      datos={[['Equipo', d.equipo], ['Marca / modelo', d.marcaModelo]]}
+      fecha={formatFecha(item.fechaCreacion)}
+      pie={(
+        <>
+          {item._offline === true && <Marca icono="cloud-offline-outline" texto="Sin sincronizar" tono="alerta" />}
+          {tieneFotos    && <Marca icono="image-outline" texto="Fotos" />}
+          {tieneArchivos && <Marca icono="document-outline" texto="PDF" />}
+        </>
+      )} />
   );
 }
 
@@ -217,7 +174,7 @@ function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, 
     try {
       const fotosActualizadas = await resubirFotos(registro);
       if (fotosActualizadas) {
-        Alert.alert('✓ Fotos subidas', 'Las fotos se subieron a Drive y ya serán visibles en el dashboard web.');
+        Alert.alert('Fotos subidas', 'Las fotos se subieron a Drive y ya serán visibles en el dashboard web.');
         onFotosResübidas?.(registro.id, fotosActualizadas);
       } else {
         Alert.alert('Sin cambios', 'No se encontraron fotos pendientes de subir.');
@@ -229,26 +186,9 @@ function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, 
     }
   };
 
-  function Fila({ label, valor }) {
-    return (
-      <View style={styles.detalleRow}>
-        <Text style={styles.detalleLabel}>{label}</Text>
-        <Text style={styles.detalleValor}>{val(valor)}</Text>
-      </View>
-    );
-  }
+  const Fila = ({ label, valor }) => <FilaUi label={label} valor={val(valor)} />;
 
-  function Seccion({ titulo, children }) {
-    return (
-      <View style={styles.detalleSeccion}>
-        <View style={styles.detalleSeccionHeader}>
-          <View style={styles.detalleSeccionDot} />
-          <Text style={styles.detalleSeccionTitulo}>{titulo}</Text>
-        </View>
-        {children}
-      </View>
-    );
-  }
+  const Seccion = PanelDatos;
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -306,19 +246,19 @@ function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, 
                   key={op}
                   style={[
                     styles.estadoOpBtn,
-                    { borderColor: activo ? cfg.dot : '#E0E0E0' },
+                    { borderColor: activo ? cfg.dot : '#E2E8F0' },
                     activo && { backgroundColor: cfg.bg },
                   ]}
                   onPress={() => handleCambiarEstado(op)}
                   disabled={guardandoEstado}
                 >
-                  <View style={[styles.estadoOpDot, { backgroundColor: activo ? cfg.dot : '#D0D0D0' }]} />
+                  <View style={[styles.estadoOpDot, { backgroundColor: activo ? cfg.dot : '#CBD5E1' }]} />
                   <Text style={[styles.estadoOpTxt, activo && { color: cfg.txt, fontWeight: '700' }]}>{op}</Text>
                 </TouchableOpacity>
               );
             })}
           </ScrollView>
-          {guardandoEstado && <ActivityIndicator size="small" color="#2E7D32" style={{ position:'absolute', right:16, top:32 }} />}
+          {guardandoEstado && <ActivityIndicator size="small" color="#4F46E5" style={{ position:'absolute', right:16, top:32 }} />}
         </View>
         )}
 
@@ -434,7 +374,7 @@ function ModalDetalle({ registro, visible, onClose, onEliminado, onActualizado, 
 
             {compartiendo && (
               <View style={styles.compartirLoading}>
-                <ActivityIndicator color="#2E7D32" size="small" />
+                <ActivityIndicator color="#4F46E5" size="small" />
                 <Text style={styles.compartirLoadingTxt}>Preparando archivo...</Text>
               </View>
             )}
@@ -611,8 +551,8 @@ export default function BuscarScreen({ onMenuPress, onNuevo, onEditar }) {
             style={[styles.dropdownItem, !filtroEstado && styles.dropdownItemActivo]}
             onPress={() => { setFiltroEstado(''); setDropdownVisible(false); }}
           >
-            <View style={[styles.dropdownDot, { backgroundColor: '#9E9E9E' }]} />
-            <Text style={[styles.dropdownTxt, !filtroEstado && { color:'#1B5E20', fontWeight:'bold' }]}>Todos los estados</Text>
+            <View style={[styles.dropdownDot, { backgroundColor: '#94A3B8' }]} />
+            <Text style={[styles.dropdownTxt, !filtroEstado && { color:'#4338CA', fontWeight:'bold' }]}>Todos los estados</Text>
             {!filtroEstado && <Text style={styles.dropdownCheck}>✓</Text>}
           </TouchableOpacity>
           {ESTADOS.map(estado => {
@@ -671,7 +611,7 @@ export default function BuscarScreen({ onMenuPress, onNuevo, onEditar }) {
         <TextInput
           style={styles.buscador}
           placeholder="Código activo, nombre, empresa, modelo..."
-          placeholderTextColor="#B0BAC0"
+          placeholderTextColor="#94A3B8"
           value={query}
           onChangeText={setQuery}
           returnKeyType="search"
@@ -701,7 +641,7 @@ export default function BuscarScreen({ onMenuPress, onNuevo, onEditar }) {
       {/* ── Lista ── */}
       {cargando ? (
         <View style={styles.loadingWrap}>
-          <ActivityIndicator color="#1B5E20" size="large" />
+          <ActivityIndicator color="#4338CA" size="large" />
           <Text style={styles.loadingTxt}>Cargando registros...</Text>
         </View>
       ) : (
@@ -756,37 +696,20 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: C.bg },
 
   // ── Header ──
-  header: {
-    backgroundColor: C.headerBg,
-    flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: 14, paddingVertical: 13,
-    gap: 8, elevation: 4,
-    shadowColor: '#000', shadowOpacity: 0.18,
-    shadowOffset: { width: 0, height: 2 }, shadowRadius: 4,
-  },
+  header: { ...UI.cabecera, flexDirection: 'row' },
   headerBtn: {},
-  headerBtnInner: {
-    width: 36, height: 36, borderRadius: R.md,
-    backgroundColor: 'rgba(255,255,255,0.13)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  headerBtnIco: { color: C.white, fontSize: 18 },
-  headerTitle: {
-    flex: 1, color: C.white, fontSize: T.lg, fontWeight: '700',
-    textAlign: 'center', letterSpacing: 0.3,
-  },
+  headerBtnInner: { ...UI.cabeceraBoton },
+  headerTitle: { ...UI.cabeceraTitulo, flex: 1 },
   headerRight: { flexDirection: 'row', gap: 8 },
   headerBtn2: {
+    minHeight: 38, alignItems: 'center', justifyContent: 'center',
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)',
     borderRadius: R.md, paddingHorizontal: 10, paddingVertical: 6,
   },
   headerBtn2Active: { backgroundColor: C.accent, borderColor: C.accent },
   headerBtn2Txt:    { color: C.white, fontSize: T.sm, fontWeight: '600' },
-  nuevoBtn: {
-    backgroundColor: C.accent, borderRadius: R.md,
-    paddingHorizontal: 12, paddingVertical: 6,
-  },
-  nuevoBtnTxt: { color: C.white, fontSize: T.sm, fontWeight: '700' },
+  nuevoBtn: { ...UI.cabeceraAccion },
+  nuevoBtnTxt: { ...UI.cabeceraAccionTxt },
 
   // ── Dropdown ──
   dropdown: {
@@ -808,14 +731,9 @@ const styles = StyleSheet.create({
   dropdownCheck: { fontSize: T.sm, color: C.primary, marginLeft: 6, fontWeight: '700' },
 
   // ── Buscador ──
-  buscadorWrap: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: C.surface, margin: 12,
-    borderRadius: R.lg, borderWidth: 1, borderColor: C.borderL,
-    paddingHorizontal: 12, ...SH.card,
-  },
+  buscadorWrap: { ...UI.buscador, margin: 12 },
   buscadorIco: { fontSize: 16, marginRight: 8, color: C.t3 },
-  buscador:    { flex: 1, paddingVertical: 11, fontSize: T.base, color: C.t1 },
+  buscador:    { ...UI.buscadorTxt, flex: 1 },
   clearBtn:    { padding: 4 },
   clearTxt:    { color: C.disabled, fontSize: 15 },
 
@@ -837,48 +755,11 @@ const styles = StyleSheet.create({
   loadingTxt:  { fontSize: T.sm, color: C.disabled },
 
   // ── Tarjeta ──
-  tarjeta: {
-    backgroundColor: C.surface, borderRadius: R.lg,
-    marginBottom: 10, overflow: 'hidden', ...SH.card,
-  },
-  tarjetaStripe: { height: 3 },
-  tarjetaBody:   { padding: 14 },
-  tarjetaTop:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
 
   // Badge código
-  codigoBadge: {
-    backgroundColor: C.successBg, borderRadius: R.sm,
-    paddingHorizontal: 10, paddingVertical: 4,
-    borderWidth: 1, borderColor: C.accent,
-  },
-  codigoTxt: { color: C.success, fontSize: T.sm, fontWeight: '700' },
 
   // Badge estado
-  badge: {
-    flexDirection: 'row', alignItems: 'center',
-    borderRadius: 20, borderWidth: 1, gap: 5,
-  },
-  badgeDot: { width: 6, height: 6, borderRadius: 3 },
-  badgeTxt: { fontSize: 10.5, fontWeight: '600' },
 
-  tarjetaNombre: { fontSize: T.md, fontWeight: '700', color: C.t1, marginBottom: 3 },
-  tarjetaSub:    { fontSize: T.sm, color: C.t2, marginBottom: 2 },
-  tarjetaMeta:   { fontSize: T.sm, color: C.t3, marginBottom: 6 },
-
-  tarjetaFoot: {
-    flexDirection: 'row', justifyContent: 'space-between',
-    alignItems: 'center', marginTop: 8,
-    paddingTop: 8, borderTopWidth: 1, borderTopColor: C.borderL,
-  },
-  tarjetaFecha: { fontSize: T.xs, color: C.t3 },
-  tarjetaPills: { flexDirection: 'row', gap: 6 },
-  pill: {
-    backgroundColor: C.surface2, borderRadius: 20,
-    paddingHorizontal: 8, paddingVertical: 3,
-    borderWidth: 1, borderColor: C.borderL,
-  },
-  pillArchivo: { backgroundColor: C.successBg, borderColor: C.accent },
-  pillTxt:     { fontSize: T.xs, color: C.t2, fontWeight: '500' },
 
   // ── Vacío ──
   vacio:       { alignItems: 'center', paddingTop: 60, paddingHorizontal: 32 },
@@ -889,40 +770,23 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   vacioIco:    { fontSize: 40 },
-  vacioTitulo: { fontSize: T.lg, fontWeight: '700', color: C.t1, marginBottom: 8, textAlign: 'center' },
-  vacioSub:    { fontSize: T.base, color: C.t3, textAlign: 'center', lineHeight: 20, marginBottom: 28 },
-  vacioBtnNuevo: {
-    backgroundColor: C.primary, borderRadius: R.lg,
-    paddingHorizontal: 28, paddingVertical: 13, ...SH.fab,
-  },
-  vacioBtnTxt: { color: C.white, fontSize: T.base, fontWeight: '700' },
+  vacioTitulo: { ...UI.vacioTitulo, marginBottom: 8 },
+  vacioSub:    { ...UI.vacioTxt, textAlign: 'center', marginBottom: 28 },
+  vacioBtnNuevo: { ...UI.boton },
+  vacioBtnTxt: { ...UI.botonTxt },
 
   // ── Modal detalle (pantalla completa) ──
   detalleContainer: { flex: 1, backgroundColor: C.bg },
-  detalleHeader: {
-    backgroundColor: C.headerBg,
-    flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: 12, paddingVertical: 13, gap: 10,
-    elevation: 4, shadowColor: '#000', shadowOpacity: 0.18,
-    shadowOffset: { width: 0, height: 2 }, shadowRadius: 4,
-  },
+  detalleHeader: { ...UI.cabecera, flexDirection: 'row' },
   detalleBtnBack: {},
-  detalleBtnBackInner: {
-    width: 36, height: 36, borderRadius: R.md,
-    backgroundColor: 'rgba(255,255,255,0.13)',
-    alignItems: 'center', justifyContent: 'center',
-  },
+  detalleBtnBackInner: { ...UI.cabeceraBoton },
   detalleBtnBackTxt: { color: C.white, fontSize: 18, fontWeight: '700' },
   detalleTituloWrap: { flex: 1 },
-  detalleTitulo:     { color: C.white, fontSize: T.lg, fontWeight: '700' },
-  detalleSubtitulo:  { color: 'rgba(255,255,255,0.55)', fontSize: T.xs, marginTop: 1 },
+  detalleTitulo:     { ...UI.cabeceraTitulo },
+  detalleSubtitulo:  { ...UI.cabeceraSub, marginTop: 1 },
   detalleBtnDelete:  {},
-  detalleBtnDeleteInner: {
-    width: 36, height: 36, borderRadius: R.md,
-    backgroundColor: 'rgba(239,68,68,0.2)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  detalleBtnDeleteTxt: { fontSize: 16 },
+  detalleBtnDeleteInner: { ...UI.cabeceraBoton },
+  detalleBtnDeleteTxt: { fontSize: 16, color: C.white },
 
   // Selector de estado
   estadoPanel: {
@@ -935,14 +799,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16, marginBottom: 10,
   },
   estadoPanelScroll: { paddingHorizontal: 12, gap: 8, flexDirection: 'row' },
-  estadoOpBtn: {
-    flexDirection: 'row', alignItems: 'center',
-    borderWidth: 1.5, borderRadius: 20,
-    paddingHorizontal: 12, paddingVertical: 7,
-    backgroundColor: C.surface, gap: 6,
-  },
+  estadoOpBtn: { ...UI.opcion, flexDirection: 'row', alignItems: 'center', gap: 6 },
   estadoOpDot: { width: 7, height: 7, borderRadius: 4 },
-  estadoOpTxt: { fontSize: T.sm, color: C.t3 },
+  estadoOpTxt: { ...UI.opcionTxt },
 
   // Detalle scroll
   detalleScroll: { padding: 14, paddingBottom: 40 },
@@ -953,28 +812,10 @@ const styles = StyleSheet.create({
   detalleFecha: { fontSize: T.xs, color: C.t3 },
 
   // Secciones detalle
-  detalleSeccion: {
-    backgroundColor: C.surface, borderRadius: R.lg,
-    padding: 14, marginBottom: 10, ...SH.card,
-  },
-  detalleSeccionHeader: {
-    flexDirection: 'row', alignItems: 'center',
-    marginBottom: 12, gap: 8,
-    paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.borderL,
-  },
-  detalleSeccionDot: { width: 4, height: 16, borderRadius: 2, backgroundColor: C.primary },
-  detalleSeccionTitulo: { fontSize: T.base, fontWeight: '700', color: C.t1 },
-  detalleRow: {
-    flexDirection: 'row', paddingVertical: 6,
-    borderBottomWidth: 1, borderBottomColor: C.borderL,
-  },
-  detalleLabel: { width: '42%', fontSize: T.sm, color: C.t3, fontWeight: '500' },
-  detalleValor: { flex: 1, fontSize: T.sm, color: C.t1, lineHeight: 17 },
 
   // Bloque texto
   bloqueTexto: {
     backgroundColor: C.surface2, borderRadius: R.md, padding: 10, marginBottom: 8,
-    borderLeftWidth: 3, borderLeftColor: C.accent,
   },
   bloqueTxtLabel: { fontSize: T.xs, color: C.t3, fontWeight: '700', marginBottom: 4, textTransform: 'uppercase' },
   bloqueTxt:      { fontSize: T.sm, color: C.t1, lineHeight: 19 },
@@ -982,25 +823,18 @@ const styles = StyleSheet.create({
   // Fotos
   fotosRow: { flexDirection: 'row', gap: 10 },
   fotoMini: { flex: 1, height: 130, borderRadius: R.md, backgroundColor: C.bg },
-  resubirBtn: {
-    marginTop: 12, backgroundColor: C.info, borderRadius: R.md,
-    paddingVertical: 11, paddingHorizontal: 16,
-    alignItems: 'center', justifyContent: 'center', flexDirection: 'row',
-  },
-  resubirBtnTxt: { color: C.white, fontSize: T.sm, fontWeight: '700' },
+  resubirBtn: { ...UI.boton, marginTop: 12 },
+  resubirBtnTxt: { ...UI.botonTxt },
 
   // Editar
   editarBtn: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#EEF7EE', borderRadius: R.lg,
-    padding: 14, borderWidth: 1, borderColor: '#A5D6A7',
-    marginHorizontal: 16, marginBottom: 12, gap: 12, ...SH.card,
+    ...UI.tarjeta, flexDirection: 'row', alignItems: 'center', padding: 12, gap: 12,
   },
-  editarBtnIco:  { fontSize: 22 },
+  editarBtnIco:  { fontSize: 20, color: C.primary },
   editarTxts:    { flex: 1 },
-  editarTitulo:  { fontSize: T.base, fontWeight: '700', color: '#1B5E20' },
-  editarSub:     { fontSize: T.xs, color: '#4CAF50', marginTop: 2 },
-  editarArrow:   { fontSize: 22, color: '#4CAF50', fontWeight: '300' },
+  editarTitulo:  { fontSize: T.base, fontWeight: '700', color: C.t1 },
+  editarSub:     { fontSize: 12, color: C.t3, marginTop: 1 },
+  editarArrow:   { fontSize: 18, color: C.t4 },
 
   // Compartir
   compartirSection: { marginTop: 4 },
@@ -1015,30 +849,20 @@ const styles = StyleSheet.create({
   },
   compartirLoadingTxt: { fontSize: T.sm, color: C.t3 },
   shareBtn: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: C.surface, borderRadius: R.lg,
-    padding: 12, marginBottom: 10,
-    borderWidth: 1, gap: 12, ...SH.card,
+    ...UI.tarjeta, flexDirection: 'row', alignItems: 'center', padding: 12, gap: 12,
   },
-  shareBtnExcel: { borderColor: C.accent },
-  shareBtnPdf:   { borderColor: '#FCA5A5' },
+  shareBtnPdf:   {},
   shareBtnDis:   { opacity: 0.4 },
   shareIcoWrap: {
     width: 42, height: 42, borderRadius: R.md,
     alignItems: 'center', justifyContent: 'center',
   },
-  shareIco:    { fontSize: 22 },
+  shareIco:    { fontSize: 20, color: C.error },
   shareTxts:   { flex: 1 },
   shareTitulo: { fontSize: T.base, fontWeight: '700', color: C.t1 },
   shareSub:    { fontSize: T.xs, color: C.t3, marginTop: 1 },
-  shareArrow:  { fontSize: 22, color: C.border, fontWeight: '300' },
+  shareArrow:  { fontSize: 18, color: C.t4 },
 
-  shareBtnAmbos: {
-    backgroundColor: C.primary, borderRadius: R.lg,
-    paddingVertical: 14, paddingHorizontal: 20,
-    alignItems: 'center', marginBottom: 10, ...SH.fab,
-  },
-  shareBtnAmbosTxt: { color: C.white, fontSize: T.base, fontWeight: '700' },
 
   // ── Banner de sincronización ──
   syncBanner: {
@@ -1056,9 +880,6 @@ const styles = StyleSheet.create({
   syncBannerArrow:  { color: '#FEF3C7', fontSize: T.sm, fontWeight: '700', marginLeft: 8 },
 
   // ── Tarjeta offline ──
-  tarjetaOffline:    { borderWidth: 1.5, borderColor: '#FCD34D' },
-  pillOffline:       { backgroundColor: C.warningBg, borderWidth: 1, borderColor: '#FCD34D' },
-  pillTxtOffline:    { fontSize: T.xs, color: C.warning, fontWeight: '700' },
 
   // ── Banner offline en modal detalle ──
   offlineDetallePanel: {

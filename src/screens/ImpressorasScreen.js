@@ -2,14 +2,16 @@ import React, { useState, useCallback, useEffect } from 'react';
 import {
   View, TouchableOpacity, FlatList, StyleSheet, Modal, ScrollView, ActivityIndicator, Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/Pantalla';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../services/SupabaseService';
 import KeyboardAwareSheet from '../components/KeyboardAwareSheet';
 import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
+import { BotonIcono, CampoLabel, Ficha, Seccion } from '../components/ui';
+import { UI } from '../theme';
 
-const ACCENT = '#6D28D9';
+const ACCENT = '#4F46E5';
 
 const ESTADOS = ['Activo', 'En mantenimiento', 'Fuera de servicio', 'Baja'];
 
@@ -19,18 +21,7 @@ const VACIO = {
 };
 
 /* ── Helpers ─────────────────────────────────────────────────────────────────── */
-function CampoLabel({ label }) {
-  return <Text style={s.campoLabel}>{label}</Text>;
-}
-function Seccion({ label }) {
-  return (
-    <View style={s.seccion}>
-      <View style={s.seccionLinea} />
-      <Text style={s.seccionLabel}>{label}</Text>
-      <View style={s.seccionLinea} />
-    </View>
-  );
-}
+
 
 /* ── Modal formulario ────────────────────────────────────────────────────────── */
 function ModalForm({ visible, onClose, registro, onGuardado }) {
@@ -80,7 +71,7 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
       <KeyboardAwareSheet onClose={onClose}>
         <View style={sh.sheet}>
           {/* Header */}
-          <View style={[sh.header, { backgroundColor: ACCENT }]}>
+          <View style={sh.header}>
             <View style={sh.dragArea}><View style={sh.dragPill} /></View>
             <View style={sh.titleRow}>
               <View style={{ flex: 1 }}>
@@ -166,7 +157,7 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
           <View style={sh.footer}>
             {error ? <Text style={sh.errorTxt}>{error}</Text> : null}
             <TouchableOpacity
-              style={[sh.btnGuardar, { backgroundColor: ACCENT }, guardando && sh.btnDis]}
+              style={[sh.btnGuardar, guardando && sh.btnDis]}
               onPress={guardar} disabled={guardando} activeOpacity={0.85}>
               {guardando
                 ? <ActivityIndicator color="#fff" size="small" />
@@ -185,35 +176,11 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
 /* ── Tarjeta ─────────────────────────────────────────────────────────────────── */
 function TarjetaImpresora({ item, onPress, onEliminar }) {
   return (
-    <TouchableOpacity style={tc.tarjeta} onPress={() => onPress(item)} activeOpacity={0.75}>
-      <View style={[tc.barra, { backgroundColor: ACCENT }]} />
-      <View style={tc.cuerpo}>
-        <View style={tc.top}>
-          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flex: 1 }}>
-            {item.activo ? (
-              <View style={tc.activoBadge}>
-                <Text style={tc.activoTxt}>#{item.activo}</Text>
-              </View>
-            ) : null}
-            {item.estado ? (
-              <View style={[tc.estadoBadge, item.estado !== 'Activo' && { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}>
-                <Text style={[tc.estadoTxt, item.estado !== 'Activo' && { color: '#92400E' }]}>{item.estado}</Text>
-              </View>
-            ) : null}
-          </View>
-          <TouchableOpacity onPress={() => onEliminar(item.id)} style={tc.elimBtn}>
-            <Text style={{ fontSize: 15 }}>🗑</Text>
-          </TouchableOpacity>
-        </View>
-
-        <Text style={tc.modelo}>{item.modelo || '—'}</Text>
-        {item.empresa  ? <Text style={tc.meta}>🏢 {item.empresa}</Text>  : null}
-        {item.ubicacion? <Text style={tc.meta}>📍 {item.ubicacion}</Text>: null}
-        {item.serie    ? <Text style={tc.meta}>🔢 {item.serie}</Text>    : null}
-        {item.ip       ? <Text style={tc.meta}>🌐 {item.ip}</Text>       : null}
-        {item.modelo_toner ? <Text style={tc.toner}>🖨️ Tóner: {item.modelo_toner}</Text> : null}
-      </View>
-    </TouchableOpacity>
+    <Ficha modulo="inventario_impresoras" onPress={() => onPress(item)}
+      id={item.activo ? `#${item.activo}` : ''} estado={item.estado}
+      titulo={item.modelo} subtitulo={item.empresa}
+      datos={[['IP', item.ip], ['Serie', item.serie], ['Ubicación', item.ubicacion], ['Tóner', item.modelo_toner]]}
+      acciones={<BotonIcono icono="trash-outline" peligro etiqueta="Eliminar" onPress={() => onEliminar(item.id)} />} />
   );
 }
 
@@ -274,17 +241,17 @@ export default function ImpressorasScreen({ onMenuPress }) {
 
       {/* KPI */}
       <View style={s.kpiRow}>
-        <View style={[s.kpi, { backgroundColor: '#EDE9FE', borderColor: '#DDD6FE' }]}>
+        <View style={s.kpi}>
           <Text style={[s.kpiNum, { color: ACCENT }]}>{lista.length}</Text>
           <Text style={s.kpiLabel}>Total</Text>
         </View>
-        <View style={[s.kpi, { backgroundColor: '#EDE9FE', borderColor: '#DDD6FE' }]}>
+        <View style={s.kpi}>
           <Text style={[s.kpiNum, { color: ACCENT }]}>
             {lista.filter(r => r.ip).length}
           </Text>
           <Text style={s.kpiLabel}>Con IP</Text>
         </View>
-        <View style={[s.kpi, { backgroundColor: '#EDE9FE', borderColor: '#DDD6FE' }]}>
+        <View style={s.kpi}>
           <Text style={[s.kpiNum, { color: ACCENT }]}>
             {lista.filter(r => r.modelo_toner).length}
           </Text>
@@ -328,7 +295,6 @@ export default function ImpressorasScreen({ onMenuPress }) {
             <TarjetaImpresora item={item} onPress={abrirEditar} onEliminar={confirmarEliminar} />
           )}
           contentContainerStyle={{ padding: 14, paddingBottom: insets.bottom + 20 }}
-          ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
           showsVerticalScrollIndicator={false}
         />
       )}
@@ -346,65 +312,48 @@ export default function ImpressorasScreen({ onMenuPress }) {
 /* ── Estilos pantalla ────────────────────────────────────────────────────────── */
 const s = StyleSheet.create({
   screen:       { flex: 1, backgroundColor: '#F8FAFC' },
-  header:       { backgroundColor: '#0B1020', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 },
-  menuBtn:      { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
-  headerTitulo: { flex: 1, color: '#fff', fontSize: 17, fontWeight: '800', textAlign: 'center', marginHorizontal: 8 },
-  fabBtn:       { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  header:       { ...UI.cabecera, flexDirection: 'row' },
+  menuBtn:      { ...UI.cabeceraBoton },
+  headerTitulo: { ...UI.cabeceraTitulo, flex: 1, marginHorizontal: 8 },
+  fabBtn:       { ...UI.cabeceraAccion },
 
   kpiRow:   { flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
-  kpi:      { flex: 1, borderRadius: 14, borderWidth: 1.5, paddingVertical: 10, alignItems: 'center' },
-  kpiNum:   { fontSize: 22, fontWeight: '900' },
-  kpiLabel: { fontSize: 10, color: '#64748B', marginTop: 2, fontWeight: '600' },
+  kpi:      { ...UI.kpi, flex: 1 },
+  kpiNum:   { ...UI.kpiValor },
+  kpiLabel: { ...UI.kpiEtiqueta },
 
-  searchWrap:  { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', marginHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: '#E2E8F0', paddingHorizontal: 12, paddingVertical: 10, gap: 8, marginBottom: 4 },
-  searchInput: { flex: 1, fontSize: 14, color: '#1E293B' },
+  searchWrap:  { ...UI.buscador, marginHorizontal: 14, gap: 8, marginBottom: 4 },
+  searchInput: { ...UI.buscadorTxt, flex: 1 },
 
   centrado: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 60 },
-  emptyTxt: { fontSize: 16, fontWeight: '700', color: '#334155' },
-  emptySub: { fontSize: 13, color: '#94A3B8', marginTop: 4, textAlign: 'center' },
+  emptyTxt: { ...UI.vacioTitulo },
+  emptySub: { ...UI.vacioTxt, marginTop: 4, textAlign: 'center' },
 
   // Form inputs
-  input:        { backgroundColor: '#F8FAFC', borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: '#1E293B' },
-  campoLabel:   { fontSize: 12, fontWeight: '700', color: '#475569', marginTop: 14, marginBottom: 6 },
-  seccion:      { flexDirection: 'row', alignItems: 'center', marginTop: 20, marginBottom: 4 },
-  seccionLinea: { flex: 1, height: 1, backgroundColor: '#E2E8F0' },
-  seccionLabel: { fontSize: 10, fontWeight: '800', color: '#94A3B8', marginHorizontal: 10, letterSpacing: 1 },
+  input:        { ...UI.campo },
   chipRow:      { flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 4 },
-  chip:         { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, borderWidth: 1.5, borderColor: '#E2E8F0', backgroundColor: '#F8FAFC' },
-  chipTxt:      { fontSize: 13, fontWeight: '700', color: '#475569' },
+  chip:         { ...UI.opcion },
+  chipTxt:      { ...UI.opcionTxt },
 });
 
 /* ── Estilos tarjeta ─────────────────────────────────────────────────────────── */
-const tc = StyleSheet.create({
-  tarjeta:    { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#E2E8F0', flexDirection: 'row', overflow: 'hidden', elevation: 2, shadowColor: '#000', shadowOpacity: 0.06, shadowOffset: { width: 0, height: 2 }, shadowRadius: 6 },
-  barra:      { width: 4 },
-  cuerpo:     { flex: 1, padding: 13 },
-  top:        { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-  activoBadge:{ backgroundColor: '#EDE9FE', borderRadius: 20, borderWidth: 1, borderColor: '#DDD6FE', paddingHorizontal: 10, paddingVertical: 3 },
-  activoTxt:  { fontSize: 11, fontWeight: '800', color: ACCENT },
-  estadoBadge:{ backgroundColor: '#D1FAE5', borderRadius: 20, borderWidth: 1, borderColor: '#A7F3D0', paddingHorizontal: 10, paddingVertical: 3 },
-  estadoTxt:  { fontSize: 11, fontWeight: '700', color: '#065F46' },
-  elimBtn:    { width: 32, height: 32, borderRadius: 8, backgroundColor: '#FFF1F1', alignItems: 'center', justifyContent: 'center' },
-  modelo:     { fontSize: 15, fontWeight: '700', color: '#1E293B', marginBottom: 5 },
-  meta:       { fontSize: 12, color: '#64748B', marginBottom: 2 },
-  toner:      { fontSize: 11, color: '#94A3B8', marginTop: 4 },
-});
+
 
 /* ── Estilos sheet formulario ────────────────────────────────────────────────── */
 const sh = StyleSheet.create({
-  sheet:      { height: '85%', backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
-  header:     { paddingTop: 4, paddingBottom: 16, paddingHorizontal: 16 },
+  sheet:      { ...UI.hoja },
+  header:     { ...UI.hojaCabecera },
   dragArea:   { alignItems: 'center', paddingTop: 8, paddingBottom: 10 },
-  dragPill:   { width: 36, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)' },
+  dragPill:   { ...UI.hojaPastilla },
   titleRow:   { flexDirection: 'row', alignItems: 'center' },
-  titulo:     { color: '#fff', fontSize: 17, fontWeight: '800' },
-  sub:        { color: 'rgba(255,255,255,0.75)', fontSize: 12, marginTop: 2 },
-  closeBtn:   { width: 32, height: 32, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
-  closeTxt:   { color: '#fff', fontSize: 16, fontWeight: '700' },
+  titulo:     { ...UI.hojaTitulo },
+  sub:        { ...UI.hojaSub, marginTop: 2 },
+  closeBtn:   { ...UI.hojaCerrar },
+  closeTxt:   { ...UI.hojaCerrarTxt },
   body:       { flex: 1, paddingHorizontal: 16 },
-  footer:     { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, borderTopWidth: 1, borderTopColor: '#F1F5F9' },
-  btnGuardar: { borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
-  btnDis:     { opacity: 0.5 },
-  btnTxt:     { color: '#fff', fontSize: 15, fontWeight: '800' },
+  footer:     { ...UI.hojaPie },
+  btnGuardar: { ...UI.boton },
+  btnDis:     { ...UI.botonInactivo },
+  btnTxt:     { ...UI.botonTxt },
   errorTxt:   { color: '#DC2626', fontSize: 12, marginBottom: 8, textAlign: 'center' },
 });

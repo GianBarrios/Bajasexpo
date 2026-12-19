@@ -5,6 +5,7 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { SeccionHeader } from '../components/FormField';
 import { Text } from '../components/AppText';
+import { UI } from '../theme';
 
 export default function FotosTab({ fotos, onChange }) {
   const seleccionarFoto = (numero) => {
@@ -110,23 +111,13 @@ function FotoSlot({ numero, foto, onSeleccionar, onEliminar }) {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: '#F5F5F5' },
+  scroll: { flex: 1, backgroundColor: '#F1F5F9' },
   content: { padding: 16 },
   info: {
-    fontSize: 13, color: '#666', marginBottom: 16,
+    fontSize: 13, color: '#64748B', marginBottom: 16,
     lineHeight: 18, textAlign: 'center',
   },
-  slot: {
-    marginBottom: 20,
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 16,
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowOffset: { width: 0, height: 1 },
-    shadowRadius: 4,
-  },
+  slot: { ...UI.panel, marginBottom: 20 },
   slotHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -134,34 +125,34 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   slotTitulo: {
-    fontSize: 14, fontWeight: 'bold', color: '#1B5E20',
+    fontSize: 14, fontWeight: 'bold', color: '#4338CA',
   },
   badge: {
-    backgroundColor: '#2E7D32',
+    backgroundColor: '#4F46E5',
     borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2,
   },
   badgePending: {
-    backgroundColor: '#F57F17',
+    backgroundColor: '#B45309',
   },
   badgeTxt: {
     color: '#fff', fontSize: 11, fontWeight: '600',
   },
   btnAgregar: {
-    borderWidth: 2, borderColor: '#A5D6A7',
+    borderWidth: 2, borderColor: '#C7D2FE',
     borderStyle: 'dashed', borderRadius: 10,
     paddingVertical: 30, alignItems: 'center',
   },
   icono: { fontSize: 36, marginBottom: 8 },
-  btnAgregarTxt: { fontSize: 15, color: '#2E7D32', fontWeight: '600' },
-  btnAgregarSub: { fontSize: 12, color: '#aaa', marginTop: 4 },
+  btnAgregarTxt: { fontSize: 15, color: '#4F46E5', fontWeight: '600' },
+  btnAgregarSub: { fontSize: 12, color: '#94A3B8', marginTop: 4 },
   preview: {
     width: '100%', height: 220,
-    borderRadius: 8, backgroundColor: '#f0f0f0',
+    borderRadius: 8, backgroundColor: '#F1F5F9',
   },
   btnEliminar: {
     marginTop: 10, padding: 10,
-    backgroundColor: '#FFEBEE', borderRadius: 8,
+    backgroundColor: '#FEF2F2', borderRadius: 8,
     alignItems: 'center',
   },
-  btnEliminarTxt: { color: '#C62828', fontSize: 14 },
+  btnEliminarTxt: { color: '#DC2626', fontSize: 14 },
 });

@@ -18,7 +18,7 @@ import { supabase } from '../services/SupabaseService';
 import { Text, TextInput } from '../components/AppText';
 import PantallaHeader from '../components/PantallaHeader';
 import SelectorLista from '../components/SelectorLista';
-import { C, G, R, SH } from '../theme';
+import { C, G, R } from '../theme';
 
 const ESTADOS = ['Iniciado', 'En proceso', 'Pausado', 'Finalizado'];
 const AREAS_RESPALDO = ['Pahosa', 'Alamo'];
@@ -491,12 +491,12 @@ const s = StyleSheet.create({
   vacioTxt:    { fontSize: 13, color: C.t3, textAlign: 'center', marginTop: 4 },
 
   tarjeta: {
-    backgroundColor: C.surface, borderRadius: R.xl, padding: 16,
-    borderWidth: 1, borderColor: C.borderL, ...SH.card,
+    backgroundColor: C.surface, borderRadius: 12, padding: 14,
+    borderWidth: 1, borderColor: C.border,
   },
   tarjetaTop:    { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   tarjetaNombre: { flex: 1, fontSize: 15, fontWeight: '800', color: C.t1, lineHeight: 20 },
-  insignia:      { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 20, paddingHorizontal: 9, paddingVertical: 4 },
+  insignia:      { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 6, paddingHorizontal: 9, paddingVertical: 4 },
   insigniaTxt:   { fontSize: 11, fontWeight: '700' },
 
   metaFila: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
@@ -526,8 +526,8 @@ const s = StyleSheet.create({
 
   // Formulario
   panel: {
-    backgroundColor: C.surface, borderRadius: R.xl, padding: 16, marginBottom: 12,
-    borderWidth: 1, borderColor: C.borderL, ...SH.card,
+    backgroundColor: C.surface, borderRadius: 12, padding: 14, marginBottom: 12,
+    borderWidth: 1, borderColor: C.border,
   },
   label: { fontSize: 12, fontWeight: '700', color: C.t2, marginBottom: 7 },
   input: {

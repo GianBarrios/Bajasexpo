@@ -2,7 +2,8 @@ import React, { useState, useCallback, useEffect } from 'react';
 import {
   View, TouchableOpacity, FlatList, StyleSheet, Modal, ScrollView, ActivityIndicator, Alert,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/Pantalla';
 import KeyboardAwareSheet from '../components/KeyboardAwareSheet';
 import {
   obtenerControlDesechos, guardarControlDesechos, actualizarControlDesechos,
@@ -12,8 +13,10 @@ import { generarControlDesechosExcel, compartirExcelControlDesechos } from '../s
 import { CONTROL_DESECHOS_MAX_REGISTROS, registroVacio } from '../constants/controlDesechosConstantes';
 import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
+import { BotonIcono, CampoLabel, Ficha, Seccion } from '../components/ui';
+import { UI } from '../theme';
 
-const ACCENT = '#0D9488';
+const ACCENT = '#4F46E5';
 
 const VACIO = {
   empresa: '', area: '', observaciones: '', responsable: '', reviso: '',
@@ -21,18 +24,7 @@ const VACIO = {
 };
 
 /* ── Helpers visuales ────────────────────────────────────────────────────── */
-function CampoLabel({ label }) {
-  return <Text style={s.campoLabel}>{label}</Text>;
-}
-function Seccion({ label }) {
-  return (
-    <View style={s.seccion}>
-      <View style={s.seccionLinea} />
-      <Text style={s.seccionLabel}>{label}</Text>
-      <View style={s.seccionLinea} />
-    </View>
-  );
-}
+
 
 /* ── Fila de registro ─────────────────────────────────────────────────────── */
 function FilaRegistro({ item, index, onChange, onEliminar, permiteEliminar }) {
@@ -154,7 +146,7 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAwareSheet onClose={onClose}>
         <View style={sh.sheet}>
-          <View style={[sh.header, { backgroundColor: ACCENT }]}>
+          <View style={sh.header}>
             <View style={sh.dragArea}><View style={sh.dragPill} /></View>
             <View style={sh.titleRow}>
               <View style={{ flex: 1 }}>
@@ -213,12 +205,12 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
           <View style={sh.footer}>
             {error ? <Text style={sh.errorTxt}>{error}</Text> : null}
             <TouchableOpacity
-              style={[sh.btnGuardar, { backgroundColor: ACCENT }, guardando && sh.btnDis]}
+              style={[sh.btnGuardar, guardando && sh.btnDis]}
               onPress={guardar} disabled={guardando} activeOpacity={0.85}>
               {guardando
                 ? <ActivityIndicator color="#fff" size="small" />
                 : <Text style={sh.btnTxt}>
-                    {esNuevo ? '🗑️  Guardar Ficha' : '💾  Guardar cambios'}
+                    {esNuevo ? '💾  Guardar Ficha' : '💾  Guardar cambios'}
                   </Text>
               }
             </TouchableOpacity>
@@ -232,25 +224,16 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
 /* ── Tarjeta ─────────────────────────────────────────────────────────────── */
 function TarjetaFicha({ item, onPress, onEliminar, onCompartir, compartiendo }) {
   return (
-    <TouchableOpacity style={tc.tarjeta} onPress={() => onPress(item)} activeOpacity={0.75}>
-      <View style={[tc.barra, { backgroundColor: ACCENT }]} />
-      <View style={tc.cuerpo}>
-        <View style={tc.top}>
-          <Text style={tc.empresa} numberOfLines={1}>{item.empresa || '—'}</Text>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            <TouchableOpacity onPress={() => onCompartir(item)} style={tc.accionBtn} disabled={compartiendo}>
-              {compartiendo ? <ActivityIndicator size="small" color={ACCENT} /> : <Text style={{ fontSize: 15 }}>📄</Text>}
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => onEliminar(item.id)} style={tc.elimBtn}>
-              <Text style={{ fontSize: 15 }}>🗑</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-        {item.area ? <Text style={tc.meta}>📍 {item.area}</Text> : null}
-        <Text style={tc.meta}>📦 {item.registros?.length || 0} registro(s)</Text>
-        {item._offline ? <Text style={[tc.meta, { color: '#B45309' }]}>📴 Sin conexión</Text> : null}
-      </View>
-    </TouchableOpacity>
+    <Ficha modulo="control_desechos" onPress={() => onPress(item)}
+      id="GAMS-F-213" estado={item._offline ? 'Sin sincronizar' : ''} tono="alerta"
+      titulo={item.empresa}
+      datos={[['Área', item.area], ['Registros', String(item.registros?.length || 0)]]}
+      acciones={(
+        <>
+          <BotonIcono icono="document-outline" etiqueta="Compartir Excel" cargando={compartiendo} onPress={() => onCompartir(item)} />
+          <BotonIcono icono="trash-outline" peligro etiqueta="Eliminar" onPress={() => onEliminar(item.id)} />
+        </>
+      )} />
   );
 }
 
@@ -366,7 +349,6 @@ export default function ControlDesechosScreen({ onMenuPress }) {
             />
           )}
           contentContainerStyle={{ padding: 14, paddingBottom: insets.bottom + 20 }}
-          ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
           showsVerticalScrollIndicator={false}
         />
       )}
@@ -384,66 +366,53 @@ export default function ControlDesechosScreen({ onMenuPress }) {
 /* ── Estilos pantalla ────────────────────────────────────────────────────── */
 const s = StyleSheet.create({
   screen:       { flex: 1, backgroundColor: '#F8FAFC' },
-  header:       { backgroundColor: '#0B1020', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 },
-  menuBtn:      { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
-  headerTitulo: { flex: 1, color: '#fff', fontSize: 16, fontWeight: '800', textAlign: 'center', marginHorizontal: 8 },
-  fabBtn:       { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  header:       { ...UI.cabecera, flexDirection: 'row' },
+  menuBtn:      { ...UI.cabeceraBoton },
+  headerTitulo: { ...UI.cabeceraTitulo, flex: 1, marginHorizontal: 8 },
+  fabBtn:       { ...UI.cabeceraAccion },
 
-  searchWrap:  { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', marginHorizontal: 14, marginTop: 12, borderRadius: 14, borderWidth: 1.5, borderColor: '#E2E8F0', paddingHorizontal: 12, paddingVertical: 10, gap: 8, marginBottom: 4 },
-  searchInput: { flex: 1, fontSize: 14, color: '#1E293B' },
+  searchWrap:  { ...UI.buscador, marginHorizontal: 14, marginTop: 12, gap: 8, marginBottom: 4 },
+  searchInput: { ...UI.buscadorTxt, flex: 1 },
 
   centrado: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 60 },
-  emptyTxt: { fontSize: 16, fontWeight: '700', color: '#334155' },
-  emptySub: { fontSize: 13, color: '#94A3B8', marginTop: 4, textAlign: 'center' },
+  emptyTxt: { ...UI.vacioTitulo },
+  emptySub: { ...UI.vacioTxt, marginTop: 4, textAlign: 'center' },
 
-  input:        { backgroundColor: '#F8FAFC', borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: '#1E293B' },
+  input:        { ...UI.campo },
   multiline:    { minHeight: 80 },
-  campoLabel:   { fontSize: 12, fontWeight: '700', color: '#475569', marginTop: 14, marginBottom: 6 },
-  seccion:      { flexDirection: 'row', alignItems: 'center', marginTop: 20, marginBottom: 4 },
-  seccionLinea: { flex: 1, height: 1, backgroundColor: '#E2E8F0' },
-  seccionLabel: { fontSize: 10, fontWeight: '800', color: '#94A3B8', marginHorizontal: 10, letterSpacing: 1 },
 
-  filaRegistro:        { backgroundColor: '#F8FAFC', borderRadius: 14, borderWidth: 1.5, borderColor: '#E2E8F0', padding: 12, marginBottom: 12 },
+  filaRegistro:        { ...UI.panel, marginBottom: 12 },
   filaRegistroHeader:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   filaRegistroTitulo:  { fontSize: 12, fontWeight: '800', color: ACCENT, textTransform: 'uppercase', letterSpacing: 0.5 },
-  filaRegistroElim:    { width: 28, height: 28, borderRadius: 8, backgroundColor: '#FFF1F1', alignItems: 'center', justifyContent: 'center' },
+  filaRegistroElim:    { width: 28, height: 28, borderRadius: 8, backgroundColor: '#FEF2F2', alignItems: 'center', justifyContent: 'center' },
 
   gridKg:   { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
   kgItem:   { width: '31%' },
-  kgLabel:  { fontSize: 10, color: '#64748B', marginBottom: 3 },
-  inputKg:  { backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 8, fontSize: 13, color: '#1E293B', textAlign: 'center' },
+  kgLabel:  { ...UI.etiqueta, marginBottom: 3 },
+  inputKg:  { ...UI.campo, textAlign: 'center' },
 
-  btnAgregar:    { borderWidth: 1.5, borderColor: ACCENT, borderStyle: 'dashed', borderRadius: 12, paddingVertical: 12, alignItems: 'center', marginBottom: 10 },
-  btnAgregarTxt: { color: ACCENT, fontWeight: '800', fontSize: 13 },
+  btnAgregar:    { ...UI.botonSecundario, marginBottom: 10 },
+  btnAgregarTxt: { ...UI.botonSecundarioTxt },
 });
 
 /* ── Estilos tarjeta ─────────────────────────────────────────────────────── */
-const tc = StyleSheet.create({
-  tarjeta:    { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#E2E8F0', flexDirection: 'row', overflow: 'hidden', elevation: 2, shadowColor: '#000', shadowOpacity: 0.06, shadowOffset: { width: 0, height: 2 }, shadowRadius: 6 },
-  barra:      { width: 4 },
-  cuerpo:     { flex: 1, padding: 13 },
-  top:        { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 8 },
-  empresa:    { fontSize: 15, fontWeight: '700', color: '#1E293B', flex: 1 },
-  accionBtn:  { width: 32, height: 32, borderRadius: 8, backgroundColor: '#F0FDFA', alignItems: 'center', justifyContent: 'center' },
-  elimBtn:    { width: 32, height: 32, borderRadius: 8, backgroundColor: '#FFF1F1', alignItems: 'center', justifyContent: 'center' },
-  meta:       { fontSize: 12, color: '#64748B', marginBottom: 2 },
-});
+
 
 /* ── Estilos sheet formulario ────────────────────────────────────────────── */
 const sh = StyleSheet.create({
-  sheet:      { height: '90%', backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
-  header:     { paddingTop: 4, paddingBottom: 16, paddingHorizontal: 16 },
+  sheet:      { ...UI.hoja },
+  header:     { ...UI.hojaCabecera },
   dragArea:   { alignItems: 'center', paddingTop: 8, paddingBottom: 10 },
-  dragPill:   { width: 36, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)' },
+  dragPill:   { ...UI.hojaPastilla },
   titleRow:   { flexDirection: 'row', alignItems: 'center' },
-  titulo:     { color: '#fff', fontSize: 16, fontWeight: '800' },
-  sub:        { color: 'rgba(255,255,255,0.75)', fontSize: 12, marginTop: 2 },
-  closeBtn:   { width: 32, height: 32, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
-  closeTxt:   { color: '#fff', fontSize: 16, fontWeight: '700' },
+  titulo:     { ...UI.hojaTitulo },
+  sub:        { ...UI.hojaSub, marginTop: 2 },
+  closeBtn:   { ...UI.hojaCerrar },
+  closeTxt:   { ...UI.hojaCerrarTxt },
   body:       { flex: 1, paddingHorizontal: 16 },
-  footer:     { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, borderTopWidth: 1, borderTopColor: '#F1F5F9' },
-  btnGuardar: { borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
-  btnDis:     { opacity: 0.5 },
-  btnTxt:     { color: '#fff', fontSize: 15, fontWeight: '800' },
+  footer:     { ...UI.hojaPie },
+  btnGuardar: { ...UI.boton },
+  btnDis:     { ...UI.botonInactivo },
+  btnTxt:     { ...UI.botonTxt },
   errorTxt:   { color: '#DC2626', fontSize: 12, marginBottom: 8, textAlign: 'center' },
 });

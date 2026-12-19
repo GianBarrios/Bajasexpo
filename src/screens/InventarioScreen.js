@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   View, TouchableOpacity, FlatList, StyleSheet, Alert, Modal, ScrollView, ActivityIndicator, StatusBar, KeyboardAvoidingView, Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/Pantalla';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { CampoForm, SeccionHeader } from '../components/FormField';
 import SelectorUbicacion from '../components/SelectorUbicacion';
@@ -11,9 +11,10 @@ import {
   obtenerEquipos,
 } from '../services/InventarioService';
 import { exportarInventarioExcel, filtrarEquipos } from '../services/ReporteInventarioService';
-import { C, T, R, SH, SHARED } from '../theme';
+import { C, T, R, SH, SHARED, UI } from '../theme';
 import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
+import { BotonIcono, Ficha } from '../components/ui';
 
 // ─── Estado inicial del formulario ───────────────────────────────────────────
 
@@ -39,9 +40,9 @@ function CampoFecha({ label, value, onChangeText }) {
     `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
   return (
     <View style={{ marginBottom: 12 }}>
-      <Text style={{ fontSize: 12, color: '#64748b', marginBottom: 4, fontWeight: '500' }}>{label}</Text>
+      <Text style={UI.etiqueta}>{label}</Text>
       <TouchableOpacity
-        style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+        style={UI.campoFila}
         onPress={() => setShow(true)} activeOpacity={0.7}>
         <Text style={{ fontSize: 14, color: value ? '#1e293b' : '#94a3b8' }}>
           {value || 'Seleccionar fecha'}
@@ -76,7 +77,7 @@ const ESTADOS_INV = [
 function SelectorEstado({ value, onChange }) {
   return (
     <View style={{ marginBottom: 12 }}>
-      <Text style={{ fontSize: 12, color: '#64748b', marginBottom: 8, fontWeight: '500' }}>Estado</Text>
+      <Text style={UI.etiqueta}>Estado</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {ESTADOS_INV.map(e => {
           const sel = value === e.label;
@@ -111,7 +112,7 @@ function SelectorEstadoFiltro({ value, onChange }) {
   const opciones = [{ label: 'Todos', color: '#475569', bg: '#F1F5F9', border: '#CBD5E1' }, ...ESTADOS_INV];
   return (
     <View style={{ marginBottom: 12 }}>
-      <Text style={{ fontSize: 12, color: '#64748b', marginBottom: 8, fontWeight: '500' }}>Estado</Text>
+      <Text style={UI.etiqueta}>Estado</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {opciones.map(e => {
           const sel = (value === e.label) || (e.label === 'Todos' && !value);
@@ -144,55 +145,14 @@ function SelectorEstadoFiltro({ value, onChange }) {
 
 function TarjetaEquipo({ equipo, onVer, onEliminar }) {
   return (
-    <TouchableOpacity style={styles.tarjeta} onPress={() => onVer(equipo)} activeOpacity={0.75}>
-      {/* Franja de color superior — naranja si está offline */}
-      <View style={{ height: 3, backgroundColor: equipo._offline ? '#F59E0B' : '#2E7D32' }} />
-
-      <View style={{ padding: 14 }}>
-        <View style={styles.tarjetaTop}>
-          <View style={styles.badge}>
-            <Text style={styles.badgeTxt}>{equipo.activo || '—'}</Text>
-          </View>
-          {equipo._offline && (
-            <View style={styles.offlineBadge}>
-              <Text style={styles.offlineBadgeTxt}>⏳ Pendiente de sync</Text>
-            </View>
-          )}
-          {!equipo._offline && !!equipo.estado && (
-            <View style={styles.estadoBadge}>
-              <Text style={styles.estadoTxt}>{equipo.estado}</Text>
-            </View>
-          )}
-        </View>
-
-        <Text style={styles.tarjetaTitulo}>
-          {[equipo.marca, equipo.modelo].filter(Boolean).join(' ') || 'Sin descripción'}
-        </Text>
-        <Text style={styles.tarjetaSub}>
-          {[equipo.tipo, equipo.serie && `S/N: ${equipo.serie}`].filter(Boolean).join('  ·  ')}
-        </Text>
-        <Text style={styles.tarjetaMeta}>
-          {[equipo.empresa, equipo.responsableActivo].filter(Boolean).join('  ·  ')}
-        </Text>
-        {(equipo.host || equipo.ip) ? (
-          <Text style={styles.tarjetaRed}>
-            {[equipo.host && `Host: ${equipo.host}`, equipo.ip && `IP: ${equipo.ip}`].filter(Boolean).join('   ')}
-          </Text>
-        ) : null}
-
-        <View style={styles.tarjetaFoot}>
-          <Text style={styles.tarjetaFecha}>{equipo.fecha || ''}</Text>
-          <TouchableOpacity
-            onPress={() => onEliminar(equipo.id)}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: '#FFF1F1', alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={styles.eliminarIco}>🗑</Text>
-            </View>
-          </TouchableOpacity>
-        </View>
-      </View>
-    </TouchableOpacity>
+    <Ficha modulo="inventario_computo" onPress={() => onVer(equipo)}
+      id={equipo.activo || '—'}
+      estado={equipo._offline ? 'Sin sincronizar' : equipo.estado} tono={equipo._offline ? 'alerta' : undefined}
+      titulo={[equipo.marca, equipo.modelo].filter(Boolean).join(' ') || 'Sin descripción'}
+      subtitulo={[equipo.empresa, equipo.responsableActivo].filter(Boolean).join('  ·  ')}
+      datos={[['Tipo', equipo.tipo], ['Serie', equipo.serie], ['Host', equipo.host], ['IP', equipo.ip]]}
+      fecha={equipo.fecha}
+      acciones={<BotonIcono icono="trash-outline" peligro etiqueta="Eliminar" onPress={() => onEliminar(equipo.id)} />} />
   );
 }
 
@@ -251,8 +211,8 @@ function FormularioEquipo({ visible, inicial, nombreTecnico, onGuardar, onCerrar
           <CampoFecha label="Fecha"              value={datos.fecha}             onChangeText={set('fecha')} />
           {/* Técnico se asigna automáticamente desde el perfil del usuario logueado */}
           <View style={{ marginBottom: 12 }}>
-            <Text style={{ fontSize: 12, color: '#64748b', marginBottom: 4, fontWeight: '500' }}>Técnico</Text>
-            <View style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={UI.etiqueta}>Técnico</Text>
+            <View style={[UI.campoLectura, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
               <Text style={{ fontSize: 14, color: '#94a3b8' }}>👤  </Text>
               <Text style={{ fontSize: 14, color: '#64748b' }}>{datos.tecnico || 'Se asigna automáticamente'}</Text>
             </View>
@@ -472,7 +432,7 @@ export default function InventarioScreen({ onMenuPress }) {
       cargar(query);
       if (resultado?._offline) {
         Alert.alert(
-          '⚠️ Guardado sin internet',
+          'Guardado sin internet',
           'El equipo se guardó en el dispositivo y se sincronizará automáticamente cuando recuperes la conexión.',
           [{ text: 'Entendido' }]
         );
@@ -532,7 +492,7 @@ export default function InventarioScreen({ onMenuPress }) {
         <TextInput
           style={styles.buscador}
           placeholder="Buscar por activo, marca, serie, IP..."
-          placeholderTextColor="#B0BAC0"
+          placeholderTextColor="#94A3B8"
           value={query}
           onChangeText={handleBuscar}
           autoCapitalize="characters"
@@ -555,7 +515,7 @@ export default function InventarioScreen({ onMenuPress }) {
 
       {/* Contenido */}
       {cargando ? (
-        <ActivityIndicator color="#2E7D32" size="large" style={{ marginTop: 40 }} />
+        <ActivityIndicator color="#4F46E5" size="large" style={{ marginTop: 40 }} />
       ) : equipos.length === 0 ? (
         <View style={styles.vacio}>
           <Text style={styles.vacioIco}>🖥️</Text>
@@ -608,46 +568,19 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: C.bg },
 
   // ── Header ──
-  header: {
-    backgroundColor: C.headerBg,
-    flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14, paddingVertical: 13,
-    elevation: 4, shadowColor: '#000', shadowOpacity: 0.18,
-    shadowOffset: { width: 0, height: 2 }, shadowRadius: 4,
-  },
-  menuBtn: {},
-  menuIco: {
-    color: C.white, fontSize: 18,
-    width: 36, height: 36, borderRadius: R.md,
-    backgroundColor: 'rgba(255,255,255,0.13)',
-    textAlign: 'center', lineHeight: 36, overflow: 'hidden',
-  },
-  headerTitulo: {
-    color: C.white, fontSize: T.lg, fontWeight: '700',
-    flex: 1, textAlign: 'center', letterSpacing: 0.3,
-  },
+  header: { ...UI.cabecera, flexDirection: 'row' },
+  menuBtn: { ...UI.cabeceraBoton },
+  headerTitulo: { ...UI.cabeceraTitulo, flex: 1 },
   headerBtns: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  reporteBtn: {
-    width: 36, height: 36, borderRadius: R.md,
-    backgroundColor: 'rgba(255,255,255,0.13)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  reporteBtnTxt: { fontSize: 17 },
-  nuevoBtn: {
-    backgroundColor: C.accent, borderRadius: R.md,
-    paddingHorizontal: 12, paddingVertical: 6,
-  },
-  nuevoBtnTxt: { color: C.white, fontSize: T.sm, fontWeight: '700' },
+  reporteBtn: { ...UI.cabeceraBoton },
+  reporteBtnTxt: { fontSize: 17, color: C.white },
+  nuevoBtn: { ...UI.cabeceraAccion },
+  nuevoBtnTxt: { ...UI.cabeceraAccionTxt },
 
   // ── Buscador ──
-  buscadorWrap: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: C.surface, margin: 12, borderRadius: R.lg,
-    borderWidth: 1, borderColor: C.borderL, paddingHorizontal: 12, ...SH.card,
-  },
+  buscadorWrap: { ...UI.buscador, margin: 12 },
   buscadorIco: { fontSize: 16, marginRight: 8, color: C.t3 },
-  buscador:    { flex: 1, paddingVertical: 11, fontSize: T.base, color: C.t1 },
+  buscador:    { ...UI.buscadorTxt, flex: 1 },
   clearTxt:    { color: C.disabled, fontSize: 15, paddingLeft: 8 },
 
   // ── Contador ──
@@ -658,68 +591,22 @@ const styles = StyleSheet.create({
   lista: { paddingHorizontal: 12, paddingBottom: 30 },
 
   // ── Tarjeta ──
-  tarjeta: {
-    backgroundColor: C.surface, borderRadius: R.lg,
-    overflow: 'hidden', marginBottom: 10, ...SH.card,
-  },
-  tarjetaTop:   { flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 8 },
-  badge: {
-    backgroundColor: C.successBg, borderRadius: R.sm,
-    paddingHorizontal: 10, paddingVertical: 4,
-    borderWidth: 1, borderColor: C.accent,
-  },
-  badgeTxt: { color: C.success, fontSize: T.sm, fontWeight: '700' },
-  estadoBadge: {
-    backgroundColor: C.surface2, borderRadius: 20,
-    paddingHorizontal: 8, paddingVertical: 3,
-    borderWidth: 1, borderColor: C.borderL,
-  },
-  estadoTxt:    { color: C.t2, fontSize: 10.5, fontWeight: '600' },
-  offlineBadge: {
-    backgroundColor: '#FEF3C7', borderRadius: 20,
-    paddingHorizontal: 8, paddingVertical: 3,
-    borderWidth: 1, borderColor: '#F59E0B',
-  },
-  offlineBadgeTxt: { color: '#92400E', fontSize: 10.5, fontWeight: '600' },
-  tarjetaTitulo:{ fontSize: T.md, fontWeight: '700', color: C.t1, marginBottom: 3 },
-  tarjetaSub:   { fontSize: T.sm, color: C.t2, marginBottom: 2 },
-  tarjetaMeta:  { fontSize: T.sm, color: C.t3, marginBottom: 2 },
-  tarjetaRed:   { fontSize: T.xs, color: C.primary, marginBottom: 4, fontWeight: '600' },
-  tarjetaFoot: {
-    flexDirection: 'row', justifyContent: 'space-between',
-    alignItems: 'center', marginTop: 8, paddingTop: 8,
-    borderTopWidth: 1, borderTopColor: C.borderL,
-  },
-  tarjetaFecha: { fontSize: T.xs, color: C.t3 },
-  eliminarIco:  { fontSize: 18 },
 
   // ── Estado vacío ──
   vacio: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
   vacioIco: { fontSize: 52, marginBottom: 16 },
-  vacioTxt: { fontSize: T.md, color: C.t3, textAlign: 'center', marginBottom: 28, lineHeight: 22 },
-  vacioBtnNuevo: {
-    backgroundColor: C.primary, borderRadius: R.lg,
-    paddingHorizontal: 28, paddingVertical: 13, ...SH.fab,
-  },
-  vacioBtnTxt: { color: C.white, fontSize: T.base, fontWeight: '700' },
+  vacioTxt: { ...UI.vacioTitulo, marginBottom: 28 },
+  vacioBtnNuevo: { ...UI.boton },
+  vacioBtnTxt: { ...UI.botonTxt },
 
   // ── Modal formulario y reporte ──
   modalContainer: { flex: 1, backgroundColor: C.bg },
-  modalHeader: {
-    backgroundColor: C.headerBg, flexDirection: 'row',
-    alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 14, paddingVertical: 13,
-    elevation: 4, shadowColor: '#000', shadowOpacity: 0.18,
-    shadowOffset: { width: 0, height: 2 }, shadowRadius: 4,
-  },
+  modalHeader: { ...UI.cabecera, flexDirection: 'row' },
   modalCancelar:    { paddingHorizontal: 4, paddingVertical: 6 },
   modalCancelarTxt: { color: 'rgba(255,255,255,0.7)', fontSize: T.sm },
-  modalTitulo:      { color: C.white, fontSize: T.base, fontWeight: '700', flex: 1, textAlign: 'center' },
-  modalGuardar: {
-    backgroundColor: C.accent, borderRadius: R.md,
-    paddingHorizontal: 14, paddingVertical: 7,
-  },
-  modalGuardarTxt: { color: C.white, fontSize: T.sm, fontWeight: '700' },
+  modalTitulo:      { ...UI.cabeceraTitulo, flex: 1 },
+  modalGuardar: { ...UI.cabeceraAccion },
+  modalGuardarTxt: { ...UI.cabeceraAccionTxt },
   modalLimpiar:    { paddingHorizontal: 4, paddingVertical: 6 },
   modalLimpiarTxt: { color: 'rgba(255,255,255,0.8)', fontSize: T.sm },
   formScroll:      { flex: 1 },
@@ -728,11 +615,7 @@ const styles = StyleSheet.create({
   // ── Reportería ──
   rowDoble: { flexDirection: 'row' },
   mitad: { flex: 1 },
-  contadorReporte: {
-    backgroundColor: C.successBg, borderRadius: R.lg,
-    padding: 18, alignItems: 'center', marginBottom: 10,
-    borderWidth: 1, borderColor: C.accent,
-  },
+  contadorReporte: { ...UI.panel, alignItems: 'center', paddingVertical: 16 },
   contadorReporteNum: { fontSize: 44, fontWeight: '800', color: C.primary },
   contadorReporteLbl: { fontSize: T.sm, color: C.primary, marginTop: 2 },
   notaWrap: {
@@ -740,11 +623,8 @@ const styles = StyleSheet.create({
     padding: 12, marginTop: 8, borderWidth: 1, borderColor: '#FCD34D',
   },
   notaTxt: { fontSize: T.sm, color: C.warning, lineHeight: 19 },
-  btnExportar: {
-    backgroundColor: C.primary, borderRadius: R.lg,
-    paddingVertical: 16, alignItems: 'center', ...SH.fab,
-  },
-  btnExportarDis: { backgroundColor: C.disabled, elevation: 0, shadowOpacity: 0 },
-  btnExportarTxt: { color: C.white, fontSize: T.lg, fontWeight: '700', letterSpacing: 0.5 },
+  btnExportar: { ...UI.boton },
+  btnExportarDis: { ...UI.botonInactivo },
+  btnExportarTxt: { ...UI.botonTxt },
   btnRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

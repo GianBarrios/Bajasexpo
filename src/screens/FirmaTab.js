@@ -4,6 +4,7 @@ import {
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Text } from '../components/AppText';
+import { UI } from '../theme';
 
 // ── HTML interno del canvas de firma ─────────────────────────────────────────
 const HTML_FIRMA = `
@@ -15,14 +16,14 @@ const HTML_FIRMA = `
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
   body {
-    background:#f9fafb;
+    background:#F8FAFC;
     display:flex; flex-direction:column;
     align-items:center; justify-content:center;
     height:100vh; overflow:hidden;
     touch-action:none;
   }
   #wrap {
-    border:2px dashed #9ca3af;
+    border:2px dashed #94A3B8;
     border-radius:12px;
     overflow:hidden;
     background:#fff;
@@ -57,12 +58,12 @@ const HTML_FIRMA = `
     ctx.beginPath();
     ctx.moveTo(W * 0.06, guiaY);
     ctx.lineTo(W * 0.94, guiaY);
-    ctx.strokeStyle = '#b0b0b0';
+    ctx.strokeStyle = '#94A3B8';
     ctx.lineWidth   = 1.5;
     ctx.stroke();
     // Etiqueta
     ctx.font      = '13px sans-serif';
-    ctx.fillStyle = '#b0b0b0';
+    ctx.fillStyle = '#94A3B8';
     ctx.fillText('Firme aquí ↓', W * 0.06, guiaY - 6);
     ctx.restore();
   }
@@ -237,12 +238,12 @@ export default function FirmaTab({ firma, onChange }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#F1F5F9',
     padding: 12,
   },
   instruccion: {
     textAlign: 'center',
-    color: '#555',
+    color: '#475569',
     fontSize: 13,
     marginBottom: 8,
   },
@@ -266,7 +267,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   okTxt: {
-    color: '#2E7D32',
+    color: '#4F46E5',
     fontWeight: 'bold',
     fontSize: 13,
   },
@@ -289,16 +290,6 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 14,
   },
-  btnGuardar: {
-    flex: 2,
-    backgroundColor: '#2E7D32',
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  btnGuardarTxt: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
+  btnGuardar: { ...UI.boton, flex: 2 },
+  btnGuardarTxt: { ...UI.botonTxt },
 });

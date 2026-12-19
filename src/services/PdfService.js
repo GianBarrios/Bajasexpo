@@ -11,6 +11,7 @@
 
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { dibujarFirma } from '../utils/firmaPdf';
+import { ajustarAlPdf } from '../utils/textoEnLineas';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { Asset } from 'expo-asset';
@@ -22,6 +23,9 @@ const WHITE = rgb(1, 1, 1);
 // ─── Tamaños de fuente ────────────────────────────────────────────────────────
 const FS      = 8;   // campos normales
 const FS_SM   = 7;   // texto de firma (nombre responsable)
+
+// Renglones de los cuadros de la hoja 1 (medidos en template_pdf.pdf: x 72–510.7)
+const ANCHO_CUADRO = 438;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -49,42 +53,12 @@ function txtC(page, value, xStart, xEnd, y, font, size = FS) {
   page.drawText(text, { x, y, size, font, color: BLACK });
 }
 
-/**
- * Dibuja texto multilínea: split por \n y limita a maxLines.
- * yStart = baseline de la primera línea (va bajando con lineH).
- */
-function multi(page, value, x, yStart, font, maxLines = 8, lineH = 10, size = FS) {
-  const lines = s(value).split('\n');
-  for (let i = 0; i < Math.min(lines.length, maxLines); i++) {
-    if (lines[i].trim()) {
-      page.drawText(lines[i], { x, y: yStart - i * lineH, size, font, color: BLACK });
-    }
-  }
-}
-
-/**
- * Prepara líneas de texto para la zona de explicación (P2):
- * - Elimina líneas vacías (no deja huecos entre filas)
- * - Hace word-wrap para que cada línea quepa en maxWidth puntos
- */
-function prepLines(value, maxWidth, font, size = FS) {
-  const result = [];
-  for (const raw of s(value).split('\n')) {
-    if (!raw.trim()) continue;
-    const words = raw.split(' ');
-    let cur = '';
-    for (const word of words) {
-      const test = cur ? cur + ' ' + word : word;
-      if (font.widthOfTextAtSize(test, size) <= maxWidth) {
-        cur = test;
-      } else {
-        if (cur) result.push(cur);
-        cur = word;
-      }
-    }
-    if (cur) result.push(cur);
-  }
-  return result;
+/** Escribe un texto en los renglones de un cuadro (nunca se sale del ancho) */
+function multi(page, value, caja, font) {
+  const { lineas, size } = ajustarAlPdf([s(value)], { ancho: ANCHO_CUADRO, max: caja.lines, font, size: FS });
+  lineas.forEach((linea, i) => {
+    if (linea) page.drawText(linea, { x: caja.x, y: caja.y - i * caja.lh, size, font, color: BLACK });
+  });
 }
 
 /**
@@ -156,10 +130,11 @@ const P1 = {
   discoLibre:       { xStart: 468, xEnd: 511, y: 565 },
 
   // DIAGNÓSTICO — multi-línea: solo usan x de inicio
-  descFalla:     { x: 72, y: 525, lines: 8, lh: 13 },
-  causaFalla:    { x: 72, y: 455, lines: 5, lh: 13 },
-  solucion:      { x: 72, y: 385, lines: 5, lh: 13 },
-  observaciones: { x: 72, y: 315, lines: 8, lh: 13 },
+  // Cada cuadro tiene 4 renglones impresos
+  descFalla:     { x: 72, y: 525, lines: 4, lh: 13.2 },
+  causaFalla:    { x: 72, y: 455, lines: 4, lh: 13.2 },
+  solucion:      { x: 72, y: 385, lines: 4, lh: 13.2 },
+  observaciones: { x: 72, y: 315, lines: 4, lh: 13.2 },
 
   // FIRMAS
   // Medido en template_pdf.pdf, fila del Responsable del AF (línea en y 232):
@@ -196,12 +171,13 @@ const P2 = {
   colaborador: { xStart: 162, xEnd: 416, y: 518 },
   codColab:    { xStart: 449, xEnd: 515, y: 518 },
 
-  // Explicación del motivo — 9 líneas continuas (desc + causa + solución fluyen juntas)
-  explicacion: [
-    { x: 86, y: 479 }, { x: 86, y: 462 }, { x: 86, y: 445 },
-    { x: 86, y: 428 }, { x: 86, y: 411 }, { x: 86, y: 394 },
-    { x: 86, y: 377 }, { x: 86, y: 360 }, { x: 86, y: 343 },
-  ],
+  // Explicación del motivo: cuadro con 5 renglones impresos, uno cada 16.9 pt.
+  // Si el texto ocupa más de 5 líneas se escriben dos por renglón, con letra menor.
+  explicacion: {
+    x: 86, ancho: 416,
+    normal:   { y: 479,   lh: 16.9, max: 5,  size: 8 },
+    compacta: { y: 485.4, lh: 8.45, max: 10, size: 6.5 },
+  },
 
   // DOCUMENTOS QUE ACOMPAÑAN — checkboxes SI/NO
   denuncia:    { xSi: 177, xNo: 197, y: 353 },
@@ -281,10 +257,10 @@ export async function generarPDF(diagnostico, bajas, fotos, firma, carpeta = Fil
   txtC(p1, d.discoUsado,       P1.discoUsado.xStart,       P1.discoUsado.xEnd,       P1.discoUsado.y,       font);
   txtC(p1, d.discoLibre,       P1.discoLibre.xStart,       P1.discoLibre.xEnd,       P1.discoLibre.y,       font);
 
-  multi(p1, d.descripcionFalla, P1.descFalla.x, P1.descFalla.y, font, P1.descFalla.lines, P1.descFalla.lh);
-  multi(p1, d.causaFalla,       P1.causaFalla.x, P1.causaFalla.y, font, P1.causaFalla.lines, P1.causaFalla.lh);
-  multi(p1, d.solucion,         P1.solucion.x, P1.solucion.y, font, P1.solucion.lines, P1.solucion.lh);
-  multi(p1, d.observaciones,    P1.observaciones.x, P1.observaciones.y, font, P1.observaciones.lines, P1.observaciones.lh);
+  multi(p1, d.descripcionFalla, P1.descFalla, font);
+  multi(p1, d.causaFalla, P1.causaFalla, font);
+  multi(p1, d.solucion, P1.solucion, font);
+  multi(p1, d.observaciones, P1.observaciones, font);
 
   // Nombre del Responsable en la fila de firmas
   // Nombre centrado en su línea; si es muy largo se reduce la letra para que quepa
@@ -325,16 +301,13 @@ export async function generarPDF(diagnostico, bajas, fotos, firma, carpeta = Fil
   txtC(p2, b.colaboradorCobrar, P2.colaborador.xStart, P2.colaborador.xEnd, P2.colaborador.y, font);
   txtC(p2, b.codigoColaborador, P2.codColab.xStart,    P2.codColab.xEnd,    P2.codColab.y,    font);
 
-  // Explicación: las 9 líneas se llenan en orden con desc+causa+solución sin huecos
-  const EXP_MAX = 418;
-  const expLines = [
-    ...prepLines(d.descripcionFalla, EXP_MAX, font),
-    ...prepLines(d.causaFalla,       EXP_MAX, font),
-    ...prepLines(d.solucion,         EXP_MAX, font),
-  ];
-  for (let i = 0; i < Math.min(expLines.length, P2.explicacion.length); i++) {
-    txt(p2, expLines[i], P2.explicacion[i].x, P2.explicacion[i].y, font);
-  }
+  // Explicación: descripción, causa y solución seguidas, siempre dentro del cuadro
+  const { x: expX, ancho: expAncho, normal, compacta } = P2.explicacion;
+  const textosExp = [s(d.descripcionFalla), s(d.causaFalla), s(d.solucion)];
+  const acomodar  = modo => ajustarAlPdf(textosExp, { ancho: expAncho, max: modo.max, font, size: modo.size, sinVacias: true });
+  let modoExp = normal, exp = acomodar(normal);
+  if (exp.size < normal.size) { modoExp = compacta; exp = acomodar(compacta); }
+  exp.lineas.forEach((linea, i) => txt(p2, linea, expX, modoExp.y - i * modoExp.lh, font, exp.size));
 
   // Documentos que acompañan (Si / No)
   const doc = (pg, field, val) => {

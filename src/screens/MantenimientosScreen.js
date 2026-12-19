@@ -7,12 +7,14 @@ import React, { useState, useCallback, useEffect } from 'react';
 import {
   View, TouchableOpacity, FlatList, StyleSheet, Modal, ScrollView, ActivityIndicator, Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/Pantalla';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { supabase } from '../services/SupabaseService';
 import KeyboardAwareSheet from '../components/KeyboardAwareSheet';
 import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
+import { CampoLabel, Ficha, Seccion } from '../components/ui';
+import { UI, C } from '../theme';
 
 /* ── Tipos de mantenimiento ──────────────────────────────────────────────────── */
 const TIPOS_MANT = [
@@ -100,14 +102,14 @@ function ModalSelectorTipo({ visible, onClose, onSeleccionar }) {
             {lista.map(t => (
               <TouchableOpacity
                 key={t.key}
-                style={[st.tipoCard, { backgroundColor: t.bg, borderColor: t.borde }]}
+                style={st.tipoCard}
                 onPress={() => presionar(t)}
                 activeOpacity={0.8}>
-                <View style={[st.tipoIcoWrap, { backgroundColor: t.borde }]}>
-                  <Text style={st.tipoEmoji}>{t.emoji}</Text>
+                <View style={[st.tipoIcoWrap, { backgroundColor: t.bg }]}>
+                  <Text style={[st.tipoEmoji, { color: t.color }]}>{t.emoji}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[st.tipoLabel, { color: t.color }]}>{t.key}</Text>
+                  <Text style={st.tipoLabel}>{t.key}</Text>
                   <Text style={st.tipoDesc}>{t.desc}</Text>
                 </View>
                 <Text style={st.tipoArrow}>{t.tieneSubtipos ? '›' : '›'}</Text>
@@ -297,7 +299,7 @@ function ModalForm({ visible, onClose, tipoKey, registro, onGuardado }) {
       <KeyboardAwareSheet onClose={onClose}>
         <View style={sh.sheet}>
           {/* Header */}
-          <View style={[sh.header, { backgroundColor: tipo.color }]}>
+          <View style={sh.header}>
             <View style={sh.dragArea}><View style={sh.dragPill} /></View>
             <View style={sh.titleRow}>
               <View style={{ flex: 1 }}>
@@ -325,7 +327,7 @@ function ModalForm({ visible, onClose, tipoKey, registro, onGuardado }) {
                 <CampoLabel label={`🔋 UPS${Object.keys(form.ups_sel).length > 0 ? ` (${Object.keys(form.ups_sel).length} seleccionados)` : ' *'}`} />
                 <MultiSelectorUps
                   upsSel={form.ups_sel} listaUps={listaUps}
-                  onToggle={toggleUps} onObs={setUpsObs} color={tipo.color}
+                  onToggle={toggleUps} onObs={setUpsObs} color={C.primary}
                 />
               </>
             ) : (
@@ -335,7 +337,7 @@ function ModalForm({ visible, onClose, tipoKey, registro, onGuardado }) {
                   equipos={form.equipos}
                   onAdd={e => setForm(f => ({ ...f, equipos: [...f.equipos, e] }))}
                   onRemove={i => setForm(f => ({ ...f, equipos: f.equipos.filter((_, j) => j !== i) }))}
-                  color={tipo.color}
+                  color={C.primary}
                 />
 
                 <CampoLabel label="👤 Técnico responsable" />
@@ -365,7 +367,7 @@ function ModalForm({ visible, onClose, tipoKey, registro, onGuardado }) {
                 const activo = form.estado === e;
                 return (
                   <TouchableOpacity key={e}
-                    style={[fs.chip, activo && { backgroundColor: tipo.color, borderColor: tipo.color }]}
+                    style={[fs.chip, activo && { backgroundColor: C.primary, borderColor: C.primary }]}
                     onPress={() => set('estado')(e)} activeOpacity={0.7}>
                     <Text style={[fs.chipTxt, activo && { color: '#fff' }]}>{e}</Text>
                   </TouchableOpacity>
@@ -389,7 +391,7 @@ function ModalForm({ visible, onClose, tipoKey, registro, onGuardado }) {
           <View style={sh.footer}>
             {error ? <Text style={sh.errorTxt}>{error}</Text> : null}
             <TouchableOpacity
-              style={[sh.btnGuardar, { backgroundColor: tipo.color }, guardando && sh.btnDisabled]}
+              style={[sh.btnGuardar, guardando && sh.btnDisabled]}
               onPress={guardar} disabled={guardando} activeOpacity={0.85}>
               {guardando
                 ? <ActivityIndicator color="#fff" size="small" />
@@ -407,51 +409,22 @@ function ModalForm({ visible, onClose, tipoKey, registro, onGuardado }) {
 
 /* ── Tarjeta de mantenimiento ────────────────────────────────────────────────── */
 function TarjetaMant({ item, onPress }) {
-  const tipo = tipoInfo(item.tipo);
-  const est  = COLOR_ESTADO[item.estado] || { bg: '#F1F5F9', txt: '#64748B', borde: '#CBD5E1' };
-
   return (
-    <TouchableOpacity style={s.tarjeta} onPress={() => onPress(item)} activeOpacity={0.75}>
-      <View style={[s.barra, { backgroundColor: tipo.color }]} />
-      <View style={s.cuerpo}>
-        {/* Top row: tipo + estado */}
-        <View style={s.top}>
-          <View style={[s.tipoChip, { backgroundColor: tipo.bg, borderColor: tipo.borde }]}>
-            <Text style={s.tipoEmoji}>{tipo.emoji}</Text>
-            <Text style={[s.tipoLabel, { color: tipo.color }]}>{tipo.key}</Text>
-          </View>
-          <View style={[s.estadoBadge, { backgroundColor: est.bg, borderColor: est.borde }]}>
-            <Text style={[s.estadoTxt, { color: est.txt }]}>{item.estado}</Text>
-          </View>
-        </View>
-
-        {/* Descripción */}
-        <Text style={s.desc} numberOfLines={2}>{item.descripcion || '—'}</Text>
-
-        {/* Meta */}
-        {item.equipo           ? <Text style={s.meta}>🔧 {item.equipo}</Text>           : null}
-        {item.tecnico_asignado ? <Text style={s.meta}>👤 {item.tecnico_asignado}</Text> : null}
-
-        {/* Fecha */}
-        <Text style={s.fecha}>{fmtFecha(item.fecha)}</Text>
-      </View>
-    </TouchableOpacity>
+    <Ficha modulo="mantenimientos" icono={ICONO_TIPO[item.tipo]} onPress={() => onPress(item)}
+      id={tipoInfo(item.tipo).key.toUpperCase()} estado={item.estado}
+      titulo={item.descripcion}
+      datos={[['Equipo', item.equipo], ['Técnico', item.tecnico_asignado]]}
+      fecha={fmtFecha(item.fecha)} />
   );
 }
+
+const ICONO_TIPO = {
+  Computadoras: 'laptop-outline', Aires: 'snow-outline', UPS: 'battery-charging-outline',
+  Ricoh: 'print-outline', Canella: 'print-outline', Xerox: 'print-outline',
+};
 
 /* ── Componentes de apoyo ────────────────────────────────────────────────────── */
-function Seccion({ label }) {
-  return (
-    <View style={fs.seccion}>
-      <View style={fs.seccionLinea} />
-      <Text style={fs.seccionLabel}>{label}</Text>
-      <View style={fs.seccionLinea} />
-    </View>
-  );
-}
-function CampoLabel({ label }) {
-  return <Text style={fs.campoLabel}>{label}</Text>;
-}
+
 
 function CampoFecha({ label, value, onChange }) {
   const [show, setShow] = useState(false);
@@ -549,15 +522,15 @@ export default function MantenimientosScreen({ onMenuPress }) {
 
       {/* KPIs */}
       <View style={s.kpiRow}>
-        <View style={[s.kpi, { backgroundColor: '#F1F5F9', borderColor: '#CBD5E1' }]}>
+        <View style={s.kpi}>
           <Text style={[s.kpiNum, { color: '#334155' }]}>{total}</Text>
           <Text style={s.kpiLabel}>Total</Text>
         </View>
-        <View style={[s.kpi, { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}>
+        <View style={s.kpi}>
           <Text style={[s.kpiNum, { color: '#92400E' }]}>{pendientes}</Text>
           <Text style={s.kpiLabel}>Pendientes</Text>
         </View>
-        <View style={[s.kpi, { backgroundColor: '#D1FAE5', borderColor: '#A7F3D0' }]}>
+        <View style={s.kpi}>
           <Text style={[s.kpiNum, { color: '#065F46' }]}>{completados}</Text>
           <Text style={s.kpiLabel}>Completados</Text>
         </View>
@@ -597,7 +570,6 @@ export default function MantenimientosScreen({ onMenuPress }) {
           keyExtractor={item => item.id}
           renderItem={({ item }) => <TarjetaMant item={item} onPress={abrirEditar} />}
           contentContainerStyle={{ padding: 14, paddingBottom: 100 }}
-          ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
           showsVerticalScrollIndicator={false}
         />
       )}
@@ -623,117 +595,86 @@ export default function MantenimientosScreen({ onMenuPress }) {
 /* ── Estilos pantalla ────────────────────────────────────────────────────────── */
 const s = StyleSheet.create({
   screen:       { flex: 1, backgroundColor: '#F8FAFC' },
-  header:       { backgroundColor: '#0B1020', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 },
-  menuBtn:      { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
-  headerTitulo: { flex: 1, color: '#fff', fontSize: 17, fontWeight: '800', textAlign: 'center', marginHorizontal: 8 },
-  fabBtn:       { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  header:       { ...UI.cabecera, flexDirection: 'row' },
+  menuBtn:      { ...UI.cabeceraBoton },
+  headerTitulo: { ...UI.cabeceraTitulo, flex: 1, marginHorizontal: 8 },
+  fabBtn:       { ...UI.cabeceraAccion },
 
   kpiRow:    { flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
-  kpi:       { flex: 1, borderRadius: 14, borderWidth: 1.5, paddingVertical: 10, alignItems: 'center' },
-  kpiNum:    { fontSize: 22, fontWeight: '900' },
-  kpiLabel:  { fontSize: 10, color: '#64748B', marginTop: 2, fontWeight: '600' },
+  kpi:       { ...UI.kpi, flex: 1 },
+  kpiNum:    { ...UI.kpiValor },
+  kpiLabel:  { ...UI.kpiEtiqueta },
 
-  searchWrap:  { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', marginHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: '#E2E8F0', paddingHorizontal: 12, paddingVertical: 10, gap: 8, marginBottom: 4 },
-  searchInput: { flex: 1, fontSize: 14, color: '#1E293B' },
+  searchWrap:  { ...UI.buscador, marginHorizontal: 14, gap: 8, marginBottom: 4 },
+  searchInput: { ...UI.buscadorTxt, flex: 1 },
 
   centrado:  { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 60 },
-  emptyTxt:  { fontSize: 16, fontWeight: '700', color: '#334155' },
-  emptySub:  { fontSize: 13, color: '#94A3B8', marginTop: 4, textAlign: 'center' },
+  emptyTxt:  { ...UI.vacioTitulo },
+  emptySub:  { ...UI.vacioTxt, marginTop: 4, textAlign: 'center' },
 
   // Tarjeta
-  tarjeta:     { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#E2E8F0', flexDirection: 'row', overflow: 'hidden', elevation: 2, shadowColor: '#000', shadowOpacity: 0.06, shadowOffset: { width: 0, height: 2 }, shadowRadius: 6 },
-  barra:       { width: 4 },
-  cuerpo:      { flex: 1, padding: 13 },
-  top:         { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 7 },
-  tipoChip:    { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 20, borderWidth: 1, paddingHorizontal: 9, paddingVertical: 4 },
-  tipoEmoji:   { fontSize: 13 },
-  tipoLabel:   { fontSize: 11, fontWeight: '800' },
-  estadoBadge: { borderRadius: 20, borderWidth: 1, paddingHorizontal: 9, paddingVertical: 4 },
-  estadoTxt:   { fontSize: 10, fontWeight: '700' },
-  desc:        { fontSize: 14, fontWeight: '700', color: '#1E293B', marginBottom: 5, lineHeight: 20 },
-  meta:        { fontSize: 12, color: '#64748B', marginBottom: 2 },
-  fecha:       { fontSize: 11, color: '#94A3B8', marginTop: 5 },
 });
 
 /* ── Estilos selector de tipo (mismo patrón que Incidencias) ─────────────────── */
 const st = StyleSheet.create({
-  sheet: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 24, borderTopRightRadius: 24,
-  },
-  sheetHeader: {
-    backgroundColor: '#0B1020',
-    paddingHorizontal: 20, paddingTop: 0, paddingBottom: 16,
-    borderTopLeftRadius: 24, borderTopRightRadius: 24,
-  },
+  sheet: { ...UI.hoja },
+  sheetHeader: { ...UI.hojaCabecera },
   dragArea:    { alignItems: 'center', paddingTop: 10, marginBottom: 8 },
-  dragPill:    { width: 36, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.3)' },
+  dragPill:    { ...UI.hojaPastilla },
   titleRow:    { flexDirection: 'row', alignItems: 'center' },
-  sheetTitulo: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
-  sheetSub:    { color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: 2 },
-  closeBtn: {
-    width: 32, height: 32, borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  closeTxt:   { color: '#fff', fontSize: 14, fontWeight: 'bold' },
+  sheetTitulo: { ...UI.hojaTitulo },
+  sheetSub:    { ...UI.hojaSub, marginTop: 2 },
+  closeBtn: { ...UI.hojaCerrar },
+  closeTxt:   { ...UI.hojaCerrarTxt },
   tipoCard: {
-    flexDirection: 'row', alignItems: 'center',
-    borderRadius: 16, padding: 16, gap: 14, borderWidth: 1.5,
+    flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12,
+    backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12,
   },
   tipoIcoWrap: {
-    width: 52, height: 52, borderRadius: 14,
+    width: 42, height: 42, borderRadius: 10,
     alignItems: 'center', justifyContent: 'center',
   },
-  tipoEmoji: { fontSize: 26 },
-  tipoLabel: { fontSize: 15, fontWeight: '800' },
-  tipoDesc:  { fontSize: 12, color: '#64748B', marginTop: 2 },
+  tipoEmoji: { fontSize: 20 },
+  tipoLabel: { fontSize: 14.5, fontWeight: '700', color: C.t1 },
+  tipoDesc:  { fontSize: 12.5, color: C.t3, marginTop: 1 },
   tipoArrow: { color: '#94A3B8', fontSize: 22, fontWeight: '300' },
 });
 
 /* ── Estilos hoja formulario ─────────────────────────────────────────────────── */
 const sh = StyleSheet.create({
-  sheet:      { height: '85%', backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
-  header:     { paddingTop: 4, paddingBottom: 16, paddingHorizontal: 16 },
+  sheet:      { ...UI.hoja },
+  header:     { ...UI.hojaCabecera },
   dragArea:   { alignItems: 'center', paddingTop: 8, paddingBottom: 10 },
-  dragPill:   { width: 36, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)' },
+  dragPill:   { ...UI.hojaPastilla },
   titleRow:   { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  titulo:     { color: '#fff', fontSize: 17, fontWeight: '800' },
-  sub:        { color: 'rgba(255,255,255,0.75)', fontSize: 12, marginTop: 2 },
-  closeBtn:   { width: 32, height: 32, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
-  closeTxt:   { color: '#fff', fontSize: 16, fontWeight: '700' },
+  titulo:     { ...UI.hojaTitulo },
+  sub:        { ...UI.hojaSub, marginTop: 2 },
+  closeBtn:   { ...UI.hojaCerrar },
+  closeTxt:   { ...UI.hojaCerrarTxt },
   body:       { flex: 1, paddingHorizontal: 16 },
-  footer:     { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, borderTopWidth: 1, borderTopColor: '#F1F5F9' },
-  btnGuardar: { borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
-  btnDisabled:{ opacity: 0.5 },
-  btnGuardarTxt: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  footer:     { ...UI.hojaPie },
+  btnGuardar: { ...UI.boton },
+  btnDisabled:{ ...UI.botonInactivo },
+  btnGuardarTxt: { ...UI.botonTxt },
   errorTxt:   { color: '#DC2626', fontSize: 12, marginBottom: 8, textAlign: 'center' },
 });
 
 /* ── Estilos campos formulario ───────────────────────────────────────────────── */
 const fs = StyleSheet.create({
-  input:       { backgroundColor: '#F8FAFC', borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: '#1E293B' },
+  input:       { ...UI.campo },
   textarea:    { minHeight: 80, textAlignVertical: 'top' },
-  campoLabel:  { fontSize: 12, fontWeight: '700', color: '#475569', marginTop: 14, marginBottom: 6 },
   chipRow:     { flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 4 },
-  chip:        { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, borderWidth: 1.5, borderColor: '#E2E8F0', backgroundColor: '#F8FAFC' },
-  chipTxt:     { fontSize: 13, fontWeight: '700', color: '#475569' },
-  seccion:     { flexDirection: 'row', alignItems: 'center', marginTop: 20, marginBottom: 4 },
-  seccionLinea:{ flex: 1, height: 1, backgroundColor: '#E2E8F0' },
-  seccionLabel:{ fontSize: 10, fontWeight: '800', color: '#94A3B8', marginHorizontal: 10, letterSpacing: 1 },
-  dropdown:    { backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 12, marginTop: 4, overflow: 'hidden' },
-  dropItem:    { paddingHorizontal: 14, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
+  chip:        { ...UI.opcion },
+  chipTxt:     { ...UI.opcionTxt },
   dropTxt:     { fontSize: 14, color: '#1E293B', fontWeight: '600' },
   dropSub:     { fontSize: 11, color: '#94A3B8', marginTop: 2 },
   dropEmpty:   { padding: 14, fontSize: 13, color: '#94A3B8', textAlign: 'center' },
   multiSelectWrap:       { borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 12, overflow: 'hidden' },
-  multiSelectItem:       { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: '#F1F5F9', gap: 12 },
   multiSelectItemActive: { backgroundColor: '#ECFDF5' },
   multiUpsItem:          { paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
   multiUpsRow:           { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  upsObsInput:           { marginTop: 8, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 13, color: '#1E293B', minHeight: 56 },
+  upsObsInput:           { ...UI.campo, marginTop: 8 },
   multiCheckbox:         { width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: '#CBD5E1', alignItems: 'center', justifyContent: 'center' },
-  multiCheckboxActive:   { backgroundColor: '#059669', borderColor: '#059669' },
   multiCheckmark:        { color: '#fff', fontSize: 13, fontWeight: '800' },
   multiChipRow:          { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 },
   multiChip:             { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20, borderWidth: 1.5, backgroundColor: '#F8FAFC', gap: 4 },

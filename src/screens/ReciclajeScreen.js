@@ -2,7 +2,8 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View, TouchableOpacity, FlatList, StyleSheet, Modal, ScrollView, ActivityIndicator, Alert,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/Pantalla';
 import KeyboardAwareSheet from '../components/KeyboardAwareSheet';
 import {
   obtenerReciclajes, guardarReciclaje, actualizarReciclaje,
@@ -12,8 +13,10 @@ import { generarReciclajeExcel, compartirExcelReciclaje } from '../services/Exce
 import { RECICLAJE_MAX_EQUIPOS, MOTIVOS_RECICLAJE, equipoVacio } from '../constants/reciclajeConstantes';
 import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
+import { BotonIcono, CampoLabel, Ficha, Seccion } from '../components/ui';
+import { UI } from '../theme';
 
-const ACCENT = '#16A34A';
+const ACCENT = '#4F46E5';
 
 const VACIO = {
   fecha: new Date().toISOString().slice(0, 10),
@@ -24,18 +27,7 @@ const VACIO = {
 };
 
 /* ── Helpers visuales ────────────────────────────────────────────────────── */
-function CampoLabel({ label }) {
-  return <Text style={s.campoLabel}>{label}</Text>;
-}
-function Seccion({ label }) {
-  return (
-    <View style={s.seccion}>
-      <View style={s.seccionLinea} />
-      <Text style={s.seccionLabel}>{label}</Text>
-      <View style={s.seccionLinea} />
-    </View>
-  );
-}
+
 
 /* ── Fila de equipo (con búsqueda por código de activo) ─────────────────── */
 function FilaEquipo({ item, index, onChange, onEliminar, permiteEliminar }) {
@@ -187,7 +179,7 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAwareSheet onClose={onClose}>
         <View style={sh.sheet}>
-          <View style={[sh.header, { backgroundColor: ACCENT }]}>
+          <View style={sh.header}>
             <View style={sh.dragArea}><View style={sh.dragPill} /></View>
             <View style={sh.titleRow}>
               <View style={{ flex: 1 }}>
@@ -270,7 +262,7 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
           <View style={sh.footer}>
             {error ? <Text style={sh.errorTxt}>{error}</Text> : null}
             <TouchableOpacity
-              style={[sh.btnGuardar, { backgroundColor: ACCENT }, guardando && sh.btnDis]}
+              style={[sh.btnGuardar, guardando && sh.btnDis]}
               onPress={guardar} disabled={guardando} activeOpacity={0.85}>
               {guardando
                 ? <ActivityIndicator color="#fff" size="small" />
@@ -289,37 +281,17 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
 /* ── Tarjeta ─────────────────────────────────────────────────────────────── */
 function TarjetaReciclaje({ item, onPress, onEliminar, onCompartir, compartiendo }) {
   return (
-    <TouchableOpacity style={tc.tarjeta} onPress={() => onPress(item)} activeOpacity={0.75}>
-      <View style={[tc.barra, { backgroundColor: ACCENT }]} />
-      <View style={tc.cuerpo}>
-        <View style={tc.top}>
-          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flex: 1 }}>
-            {item.numero ? (
-              <View style={tc.numeroBadge}>
-                <Text style={tc.numeroTxt}>No. {item.numero}</Text>
-              </View>
-            ) : item._offline ? (
-              <View style={[tc.numeroBadge, { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}>
-                <Text style={[tc.numeroTxt, { color: '#92400E' }]}>📴 Sin conexión</Text>
-              </View>
-            ) : null}
-            <Text style={tc.fecha}>{item.fecha}</Text>
-          </View>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            <TouchableOpacity onPress={() => onCompartir(item)} style={tc.accionBtn} disabled={compartiendo}>
-              {compartiendo ? <ActivityIndicator size="small" color={ACCENT} /> : <Text style={{ fontSize: 15 }}>📄</Text>}
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => onEliminar(item.id)} style={tc.elimBtn}>
-              <Text style={{ fontSize: 15 }}>🗑</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        <Text style={tc.empresa}>{item.destinatarioEmpresa || '—'}</Text>
-        {item.destinatarioNombre ? <Text style={tc.meta}>👤 {item.destinatarioNombre}</Text> : null}
-        <Text style={tc.meta}>📦 {item.equipos?.length || 0} equipo(s)</Text>
-      </View>
-    </TouchableOpacity>
+    <Ficha modulo="reciclaje" onPress={() => onPress(item)}
+      id={item.numero ? `No. ${item.numero}` : ''} estado={!item.numero && item._offline ? 'Sin sincronizar' : ''} tono="alerta"
+      titulo={item.destinatarioEmpresa}
+      datos={[['Destinatario', item.destinatarioNombre], ['Equipos', String(item.equipos?.length || 0)]]}
+      fecha={item.fecha}
+      acciones={(
+        <>
+          <BotonIcono icono="document-outline" etiqueta="Compartir Excel" cargando={compartiendo} onPress={() => onCompartir(item)} />
+          <BotonIcono icono="trash-outline" peligro etiqueta="Eliminar" onPress={() => onEliminar(item.id)} />
+        </>
+      )} />
   );
 }
 
@@ -440,7 +412,6 @@ export default function ReciclajeScreen({ onMenuPress }) {
             />
           )}
           contentContainerStyle={{ padding: 14, paddingBottom: insets.bottom + 20 }}
-          ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
           showsVerticalScrollIndicator={false}
         />
       )}
@@ -458,76 +429,60 @@ export default function ReciclajeScreen({ onMenuPress }) {
 /* ── Estilos pantalla ────────────────────────────────────────────────────── */
 const s = StyleSheet.create({
   screen:       { flex: 1, backgroundColor: '#F8FAFC' },
-  header:       { backgroundColor: '#0B1020', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 },
-  menuBtn:      { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
-  headerTitulo: { flex: 1, color: '#fff', fontSize: 17, fontWeight: '800', textAlign: 'center', marginHorizontal: 8 },
-  fabBtn:       { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  header:       { ...UI.cabecera, flexDirection: 'row' },
+  menuBtn:      { ...UI.cabeceraBoton },
+  headerTitulo: { ...UI.cabeceraTitulo, flex: 1, marginHorizontal: 8 },
+  fabBtn:       { ...UI.cabeceraAccion },
 
-  searchWrap:  { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', marginHorizontal: 14, marginTop: 12, borderRadius: 14, borderWidth: 1.5, borderColor: '#E2E8F0', paddingHorizontal: 12, paddingVertical: 10, gap: 8, marginBottom: 4 },
-  searchInput: { flex: 1, fontSize: 14, color: '#1E293B' },
+  searchWrap:  { ...UI.buscador, marginHorizontal: 14, marginTop: 12, gap: 8, marginBottom: 4 },
+  searchInput: { ...UI.buscadorTxt, flex: 1 },
 
   centrado: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 60 },
-  emptyTxt: { fontSize: 16, fontWeight: '700', color: '#334155' },
-  emptySub: { fontSize: 13, color: '#94A3B8', marginTop: 4, textAlign: 'center' },
+  emptyTxt: { ...UI.vacioTitulo },
+  emptySub: { ...UI.vacioTxt, marginTop: 4, textAlign: 'center' },
 
-  input:        { backgroundColor: '#F8FAFC', borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: '#1E293B' },
+  input:        { ...UI.campo },
   multiline:    { minHeight: 80 },
-  campoLabel:   { fontSize: 12, fontWeight: '700', color: '#475569', marginTop: 14, marginBottom: 6 },
-  seccion:      { flexDirection: 'row', alignItems: 'center', marginTop: 20, marginBottom: 4 },
-  seccionLinea: { flex: 1, height: 1, backgroundColor: '#E2E8F0' },
-  seccionLabel: { fontSize: 10, fontWeight: '800', color: '#94A3B8', marginHorizontal: 10, letterSpacing: 1 },
   row:          { flexDirection: 'row', gap: 10 },
   col:          { flex: 1 },
 
   buscandoWrap: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
-  buscandoTxt:  { fontSize: 11, color: '#888' },
+  buscandoTxt:  { fontSize: 11, color: '#64748B' },
 
-  filaEquipo:        { backgroundColor: '#F8FAFC', borderRadius: 14, borderWidth: 1.5, borderColor: '#E2E8F0', padding: 12, marginBottom: 12 },
+  filaEquipo:        { ...UI.panel, marginBottom: 12 },
   filaEquipoHeader:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   filaEquipoTitulo:  { fontSize: 12, fontWeight: '800', color: ACCENT, textTransform: 'uppercase', letterSpacing: 0.5 },
-  filaEquipoElim:    { width: 28, height: 28, borderRadius: 8, backgroundColor: '#FFF1F1', alignItems: 'center', justifyContent: 'center' },
+  filaEquipoElim:    { width: 28, height: 28, borderRadius: 8, backgroundColor: '#FEF2F2', alignItems: 'center', justifyContent: 'center' },
 
-  btnAgregarEquipo:    { borderWidth: 1.5, borderColor: ACCENT, borderStyle: 'dashed', borderRadius: 12, paddingVertical: 12, alignItems: 'center', marginBottom: 10 },
-  btnAgregarEquipoTxt: { color: ACCENT, fontWeight: '800', fontSize: 13 },
+  btnAgregarEquipo:    { ...UI.botonSecundario, marginBottom: 10 },
+  btnAgregarEquipoTxt: { ...UI.botonSecundarioTxt },
 
   motivosWrap:      { gap: 6 },
-  motivoChip:       { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#F8FAFC', borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12 },
-  motivoChipActivo: { backgroundColor: '#ECFDF5', borderColor: ACCENT },
+  motivoChip:       { ...UI.opcion, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  motivoChipActivo: { ...UI.opcionActiva },
   motivoCheck:      { fontSize: 15, color: '#94A3B8' },
-  motivoTxt:        { fontSize: 13, color: '#475569', flex: 1 },
-  motivoTxtActivo:  { color: ACCENT, fontWeight: '700' },
+  motivoTxt:        { ...UI.opcionTxt, flex: 1 },
+  motivoTxtActivo:  { ...UI.opcionTxtActiva },
 });
 
 /* ── Estilos tarjeta ─────────────────────────────────────────────────────── */
-const tc = StyleSheet.create({
-  tarjeta:    { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#E2E8F0', flexDirection: 'row', overflow: 'hidden', elevation: 2, shadowColor: '#000', shadowOpacity: 0.06, shadowOffset: { width: 0, height: 2 }, shadowRadius: 6 },
-  barra:      { width: 4 },
-  cuerpo:     { flex: 1, padding: 13 },
-  top:        { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-  numeroBadge:{ backgroundColor: '#ECFDF5', borderRadius: 20, borderWidth: 1, borderColor: '#A7F3D0', paddingHorizontal: 10, paddingVertical: 3 },
-  numeroTxt:  { fontSize: 11, fontWeight: '800', color: ACCENT },
-  fecha:      { fontSize: 11, color: '#64748B', fontWeight: '600' },
-  accionBtn:  { width: 32, height: 32, borderRadius: 8, backgroundColor: '#ECFDF5', alignItems: 'center', justifyContent: 'center' },
-  elimBtn:    { width: 32, height: 32, borderRadius: 8, backgroundColor: '#FFF1F1', alignItems: 'center', justifyContent: 'center' },
-  empresa:    { fontSize: 15, fontWeight: '700', color: '#1E293B', marginBottom: 5 },
-  meta:       { fontSize: 12, color: '#64748B', marginBottom: 2 },
-});
+
 
 /* ── Estilos sheet formulario ────────────────────────────────────────────── */
 const sh = StyleSheet.create({
-  sheet:      { height: '90%', backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
-  header:     { paddingTop: 4, paddingBottom: 16, paddingHorizontal: 16 },
+  sheet:      { ...UI.hoja },
+  header:     { ...UI.hojaCabecera },
   dragArea:   { alignItems: 'center', paddingTop: 8, paddingBottom: 10 },
-  dragPill:   { width: 36, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)' },
+  dragPill:   { ...UI.hojaPastilla },
   titleRow:   { flexDirection: 'row', alignItems: 'center' },
-  titulo:     { color: '#fff', fontSize: 16, fontWeight: '800' },
-  sub:        { color: 'rgba(255,255,255,0.75)', fontSize: 12, marginTop: 2 },
-  closeBtn:   { width: 32, height: 32, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
-  closeTxt:   { color: '#fff', fontSize: 16, fontWeight: '700' },
+  titulo:     { ...UI.hojaTitulo },
+  sub:        { ...UI.hojaSub, marginTop: 2 },
+  closeBtn:   { ...UI.hojaCerrar },
+  closeTxt:   { ...UI.hojaCerrarTxt },
   body:       { flex: 1, paddingHorizontal: 16 },
-  footer:     { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, borderTopWidth: 1, borderTopColor: '#F1F5F9' },
-  btnGuardar: { borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
-  btnDis:     { opacity: 0.5 },
-  btnTxt:     { color: '#fff', fontSize: 15, fontWeight: '800' },
+  footer:     { ...UI.hojaPie },
+  btnGuardar: { ...UI.boton },
+  btnDis:     { ...UI.botonInactivo },
+  btnTxt:     { ...UI.botonTxt },
   errorTxt:   { color: '#DC2626', fontSize: 12, marginBottom: 8, textAlign: 'center' },
 });

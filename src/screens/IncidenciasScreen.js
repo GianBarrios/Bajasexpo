@@ -10,14 +10,17 @@ import {
   View, TouchableOpacity, FlatList, StyleSheet, Modal, ScrollView, Alert, ActivityIndicator,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/Pantalla';
 import { supabase } from '../services/SupabaseService';
 import KeyboardAwareSheet from '../components/KeyboardAwareSheet';
 import SelectorLista from '../components/SelectorLista';
 import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
+import { Ficha, Seccion } from '../components/ui';
+import { C, UI } from '../theme';
 
-const ACCENT = '#0B1020';
+const ACCENT = '#4F46E5';
 
 /* ── Fecha local (evita desfase UTC) ────────────────────────────────────────── */
 function fechaHoy() {
@@ -148,15 +151,15 @@ function ModalTipoSelector({ visible, onClose, onSelect }) {
             {TIPOS_INCIDENCIA.map(t => (
               <TouchableOpacity
                 key={t.key}
-                style={[st.tipoCard, { backgroundColor: t.bg, borderColor: t.borde }]}
+                style={st.tipoCard}
                 onPress={() => onSelect(t.key)}
                 activeOpacity={0.8}
               >
-                <View style={[st.tipoIcoWrap, { backgroundColor: t.borde }]}>
-                  <Text style={st.tipoEmoji}>{t.emoji}</Text>
+                <View style={[st.tipoIcoWrap, { backgroundColor: t.bg }]}>
+                  <Text style={[st.tipoEmoji, { color: t.color }]}>{t.emoji}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[st.tipoLabel, { color: t.color }]}>{t.label}</Text>
+                  <Text style={st.tipoLabel}>{t.label}</Text>
                   <Text style={st.tipoDesc}>{t.desc}</Text>
                 </View>
                 <Text style={st.tipoArrow}>›</Text>
@@ -236,7 +239,7 @@ function CampoFecha({ value, onChange }) {
   const [show, setShow] = useState(false);
   return (
     <View style={sf.campo}>
-      <Text style={sf.campoLabel}>📅 Fecha</Text>
+      <Text style={sf.campoLabel}>Fecha</Text>
       <TouchableOpacity style={sf.pickerBtn} onPress={() => setShow(true)} activeOpacity={0.75}>
         <Text style={value ? sf.pickerBtnTxt : sf.pickerBtnPlaceholder}>
           {value ? fmtFecha(value) : 'Seleccionar fecha'}
@@ -341,18 +344,14 @@ function ModalEnergia({ visible, onClose, registro, onGuardado }) {
 
             {/* ── Localidad ── */}
             <View style={sf.campo}>
-              <Text style={sf.campoLabel}>📍 Localidad / Finca</Text>
+              <Text style={sf.campoLabel}>Localidad / Finca</Text>
               <TextInput style={sf.input} value={form.localidad} onChangeText={set('localidad')}
                 placeholder="Ej: Finca Central" placeholderTextColor="#94A3B8"
                 autoCapitalize="characters" />
             </View>
 
             {/* ── Corte de energía ── */}
-            <View style={sf.seccionHeader}>
-              <View style={sf.seccionLinea} />
-              <Text style={sf.seccionLabel}>⚡ CORTE DE ENERGÍA</Text>
-              <View style={sf.seccionLinea} />
-            </View>
+            <Seccion label="⚡ CORTE DE ENERGÍA" />
 
             <View style={sf.filaHoras}>
               <CampoHora label="Inicio del corte" value={form.inicio_corte} onChange={set('inicio_corte')} />
@@ -373,7 +372,7 @@ function ModalEnergia({ visible, onClose, registro, onGuardado }) {
             {/* ── Toggle servidores ── */}
             <View style={sf.toggleRow}>
               <View style={{ flex: 1 }}>
-                <Text style={sf.campoLabel}>🖥 ¿Se apagaron los servidores?</Text>
+                <Text style={sf.campoLabel}>¿Se apagaron los servidores?</Text>
               </View>
               <View style={sf.toggleBtns}>
                 <TouchableOpacity
@@ -396,11 +395,7 @@ function ModalEnergia({ visible, onClose, registro, onGuardado }) {
             {/* ── Apagado de servidores ── */}
             {form.servidores_apagados && (
               <>
-                <View style={sf.seccionHeader}>
-                  <View style={sf.seccionLinea} />
-                  <Text style={sf.seccionLabel}>🖥 APAGADO DE SERVIDORES</Text>
-                  <View style={sf.seccionLinea} />
-                </View>
+                <Seccion label="🖥 APAGADO DE SERVIDORES" />
 
                 <View style={sf.filaHoras}>
                   <CampoHora label="Inicio apagado" value={form.inicio_apagado} onChange={set('inicio_apagado')} />
@@ -453,46 +448,17 @@ function ModalEnergia({ visible, onClose, registro, onGuardado }) {
 
 /* ── Tarjeta de incidencia de energía ──────────────────────────────────────── */
 function TarjetaEnergia({ item, onEditar }) {
+  const hay = v => v !== null && v !== undefined;
   return (
-    <TouchableOpacity style={s.tarjeta} onPress={() => onEditar(item)} activeOpacity={0.75}>
-      <View style={s.tarjetaBarra} />
-      <View style={s.tarjetaCuerpo}>
-
-        {/* Fila top: tipo + badge servidor */}
-        <View style={s.tarjetaTop}>
-          <Text style={s.tarjetaTipo}>⚡ Energía Eléctrica</Text>
-          {item.servidores_apagados && (
-            <View style={s.badgeServidor}>
-              <Text style={s.badgeServidorTxt}>🖥 Servidores</Text>
-            </View>
-          )}
-          <Text style={s.tarjetaFecha}>{fmtFecha(item.fecha)}</Text>
-        </View>
-
-        {/* Localidad */}
-        <Text style={s.tarjetaLocalidad} numberOfLines={1}>{item.localidad || '—'}</Text>
-
-        {/* Tiempos */}
-        <View style={s.tarjetaTiempos}>
-          {item.inicio_corte && item.fin_corte ? (
-            <Text style={s.tarjetaHorario}>
-              {fmt12h(item.inicio_corte)} → {fmt12h(item.fin_corte)}
-            </Text>
-          ) : null}
-          {item.minutos_corte_energia !== null && item.minutos_corte_energia !== undefined ? (
-            <View style={s.tiempoChip}>
-              <Text style={s.tiempoChipTxt}>⚡ {fmtMinutos(item.minutos_corte_energia)}</Text>
-            </View>
-          ) : null}
-          {item.minutos_corte_red !== null && item.minutos_corte_red !== undefined ? (
-            <View style={[s.tiempoChip, s.tiempoChipRed]}>
-              <Text style={[s.tiempoChipTxt, s.tiempoChipTxtRed]}>🌐 {fmtMinutos(item.minutos_corte_red)}</Text>
-            </View>
-          ) : null}
-        </View>
-
-      </View>
-    </TouchableOpacity>
+    <Ficha modulo="incidencias" icono="flash-outline" onPress={() => onEditar(item)}
+      id="ENERGÍA" estado={item.servidores_apagados ? 'Servidores apagados' : ''} tono="error"
+      titulo={item.localidad}
+      datos={[
+        ['Corte', item.inicio_corte && item.fin_corte ? `${fmt12h(item.inicio_corte)} → ${fmt12h(item.fin_corte)}` : '', true],
+        ['Sin energía', hay(item.minutos_corte_energia) ? fmtMinutos(item.minutos_corte_energia) : ''],
+        ['Sin red', hay(item.minutos_corte_red) ? fmtMinutos(item.minutos_corte_red) : ''],
+      ]}
+      fecha={fmtFecha(item.fecha)} />
   );
 }
 
@@ -538,7 +504,7 @@ function ModalRed({ visible, onClose, onGuardado }) {
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAwareSheet onClose={onClose}>
         <View style={sf.sheet}>
-          <View style={[sf.sheetHeader, { backgroundColor: '#1E40AF' }]}>
+          <View style={sf.sheetHeader}>
             <View style={sf.dragArea}><View style={sf.dragPill} /></View>
             <View style={sf.titleRow}>
               <View style={{ flex: 1 }}>
@@ -559,7 +525,7 @@ function ModalRed({ visible, onClose, onGuardado }) {
 
             {/* Ticket */}
             <View style={sf.campo}>
-              <Text style={sf.campoLabel}>🎫 Número de ticket</Text>
+              <Text style={sf.campoLabel}>Número de ticket</Text>
               <TextInput style={sf.input} value={form.numero_ticket}
                 onChangeText={set('numero_ticket')}
                 placeholder="Ej: TKT-12345" placeholderTextColor="#94A3B8" />
@@ -567,7 +533,7 @@ function ModalRed({ visible, onClose, onGuardado }) {
 
             {/* Tipo de caída */}
             <View style={sf.campo}>
-              <Text style={sf.campoLabel}>📡 Tipo de caída</Text>
+              <Text style={sf.campoLabel}>Tipo de caída</Text>
               <View style={sr.tipoRow}>
                 <TouchableOpacity
                   style={[sr.tipoChip, form.tipo === 'claro' && sr.tipoChipActivo]}
@@ -590,7 +556,7 @@ function ModalRed({ visible, onClose, onGuardado }) {
           </ScrollView>
 
           <View style={sf.footer}>
-            <TouchableOpacity style={[sf.btnGuardar, { backgroundColor: '#1E40AF' }, guardando && sf.btnDisabled]}
+            <TouchableOpacity style={[sf.btnGuardar, guardando && sf.btnDisabled]}
               onPress={guardar} disabled={guardando} activeOpacity={0.85}>
               {guardando
                 ? <ActivityIndicator color="#fff" size="small" />
@@ -669,7 +635,7 @@ function ModalFinalizarRed({ visible, onClose, registro, onGuardado }) {
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAwareSheet onClose={onClose}>
         <View style={sf.sheet}>
-          <View style={[sf.sheetHeader, { backgroundColor: abierto ? '#1E40AF' : '#166534' }]}>
+          <View style={sf.sheetHeader}>
             <View style={sf.dragArea}><View style={sf.dragPill} /></View>
             <View style={sf.titleRow}>
               <View style={{ flex: 1 }}>
@@ -691,28 +657,24 @@ function ModalFinalizarRed({ visible, onClose, registro, onGuardado }) {
             <View style={sr.infoBox}>
               {registro.numero_ticket ? (
                 <View style={sr.infoFila}>
-                  <Text style={sr.infoLabel}>🎫 Ticket</Text>
+                  <Text style={sr.infoLabel}>Ticket</Text>
                   <Text style={sr.infoVal}>{registro.numero_ticket}</Text>
                 </View>
               ) : null}
               <View style={sr.infoFila}>
-                <Text style={sr.infoLabel}>📅 Inicio</Text>
+                <Text style={sr.infoLabel}>Inicio</Text>
                 <Text style={sr.infoVal}>{fmtFecha(registro.fecha_inicio)}</Text>
               </View>
               {registro.hora_inicio ? (
                 <View style={sr.infoFila}>
-                  <Text style={sr.infoLabel}>🕐 Hora inicio</Text>
+                  <Text style={sr.infoLabel}>Hora inicio</Text>
                   <Text style={sr.infoVal}>{fmt12h(registro.hora_inicio)}</Text>
                 </View>
               ) : null}
             </View>
 
             {/* Avances */}
-            <View style={sf.seccionHeader}>
-              <View style={sf.seccionLinea} />
-              <Text style={sf.seccionLabel}>💬 AVANCES</Text>
-              <View style={sf.seccionLinea} />
-            </View>
+            <Seccion label="💬 AVANCES" />
 
             {comentarios.length === 0 ? (
               <View style={se.emptyComents}>
@@ -741,10 +703,10 @@ function ModalFinalizarRed({ visible, onClose, registro, onGuardado }) {
                   placeholderTextColor="#94A3B8"
                   multiline
                   numberOfLines={3}
-                  style={[se.textarea, { marginTop: 8 }]}
+                  style={[sf.input, se.textarea, { marginBottom: 8 }]}
                 />
                 <TouchableOpacity
-                  style={[se.addCommentBtn, { backgroundColor: '#1E40AF' }, guardandoCom && sf.btnDisabled]}
+                  style={[se.addCommentBtn, guardandoCom && sf.btnDisabled]}
                   onPress={agregarComentario} disabled={guardandoCom || !nuevoComentario.trim()} activeOpacity={0.85}>
                   {guardandoCom
                     ? <ActivityIndicator color="#fff" size="small" />
@@ -757,11 +719,7 @@ function ModalFinalizarRed({ visible, onClose, registro, onGuardado }) {
             {/* Cerrar caso */}
             {abierto && (
               <>
-                <View style={sf.seccionHeader}>
-                  <View style={sf.seccionLinea} />
-                  <Text style={sf.seccionLabel}>✅ CERRAR INCIDENCIA</Text>
-                  <View style={sf.seccionLinea} />
-                </View>
+                <Seccion label="✅ CERRAR INCIDENCIA" />
 
                 {!modoFinalizar ? (
                   <TouchableOpacity style={se.btnFinalizarOutline} onPress={() => setModoFinalizar(true)} activeOpacity={0.8}>
@@ -774,7 +732,7 @@ function ModalFinalizarRed({ visible, onClose, registro, onGuardado }) {
                       <CampoHora label="🕐 Hora de cierre" value={formFin.hora_fin} onChange={v => setFormFin(f => ({ ...f, hora_fin: v }))} />
                     </View>
                     <TouchableOpacity
-                      style={[sf.btnGuardar, { backgroundColor: '#166534' }, guardandoFin && sf.btnDisabled]}
+                      style={[sf.btnGuardar, { backgroundColor: C.success }, guardandoFin && sf.btnDisabled]}
                       onPress={finalizar} disabled={guardandoFin} activeOpacity={0.85}>
                       {guardandoFin
                         ? <ActivityIndicator color="#fff" size="small" />
@@ -789,21 +747,17 @@ function ModalFinalizarRed({ visible, onClose, registro, onGuardado }) {
             {/* Info cierre (si ya cerrado) */}
             {!abierto && (registro.fecha_fin || registro.hora_fin) && (
               <>
-                <View style={sf.seccionHeader}>
-                  <View style={sf.seccionLinea} />
-                  <Text style={sf.seccionLabel}>✅ CIERRE DEL CASO</Text>
-                  <View style={sf.seccionLinea} />
-                </View>
+                <Seccion label="✅ CIERRE DEL CASO" />
                 <View style={[sr.infoBox, { backgroundColor: '#DCFCE7', borderColor: '#BBF7D0' }]}>
                   {registro.fecha_fin ? (
                     <View style={sr.infoFila}>
-                      <Text style={[sr.infoLabel, { color: '#166534' }]}>📅 Fecha cierre</Text>
+                      <Text style={[sr.infoLabel, { color: '#166534' }]}>Fecha cierre</Text>
                       <Text style={sr.infoVal}>{fmtFecha(registro.fecha_fin)}</Text>
                     </View>
                   ) : null}
                   {registro.hora_fin ? (
                     <View style={sr.infoFila}>
-                      <Text style={[sr.infoLabel, { color: '#166534' }]}>🕐 Hora cierre</Text>
+                      <Text style={[sr.infoLabel, { color: '#166534' }]}>Hora cierre</Text>
                       <Text style={sr.infoVal}>{fmt12h(registro.hora_fin)}</Text>
                     </View>
                   ) : null}
@@ -822,41 +776,14 @@ function ModalFinalizarRed({ visible, onClose, registro, onGuardado }) {
 function TarjetaRed({ item, onEditar }) {
   const abierto = item.estado === 'abierto';
   return (
-    <TouchableOpacity style={s.tarjeta} onPress={() => onEditar(item)} activeOpacity={0.75}>
-      <View style={[s.tarjetaBarra, { backgroundColor: abierto ? '#EF4444' : '#22C55E' }]} />
-      <View style={s.tarjetaCuerpo}>
-
-        {/* Top row */}
-        <View style={s.tarjetaTop}>
-          <Text style={[s.tarjetaTipo, { color: '#1E40AF' }]}>🌐 Caída de Red</Text>
-          <View style={[s.badgeServidor, { backgroundColor: abierto ? '#FEE2E2' : '#DCFCE7' }]}>
-            <Text style={[s.badgeServidorTxt, { color: abierto ? '#DC2626' : '#16A34A' }]}>
-              {abierto ? '🔴 Abierta' : '✅ Cerrada'}
-            </Text>
-          </View>
-          <Text style={s.tarjetaFecha}>{fmtFecha(item.fecha_inicio)}</Text>
-        </View>
-
-        {/* Ticket + tipo */}
-        <Text style={s.tarjetaLocalidad} numberOfLines={1}>
-          {item.numero_ticket ? `Ticket: ${item.numero_ticket}` : 'Sin número de ticket'}
-        </Text>
-        <Text style={[s.tarjetaHorario, { marginBottom: 4 }]}>
-          {item.tipo === 'starlink' ? '🛰 Starlink' : '📶 Claro'}
-        </Text>
-
-        {/* Horario */}
-        <View style={s.tarjetaTiempos}>
-          {item.hora_inicio ? (
-            <Text style={s.tarjetaHorario}>
-              Inicio: {fmt12h(item.hora_inicio)}
-              {item.hora_fin ? `  →  Cierre: ${fmt12h(item.hora_fin)}` : ''}
-            </Text>
-          ) : null}
-        </View>
-
-      </View>
-    </TouchableOpacity>
+    <Ficha modulo="incidencias" icono="globe-outline" onPress={() => onEditar(item)}
+      id={item.numero_ticket || 'SIN TICKET'} estado={abierto ? 'Abierta' : 'Cerrada'} tono={abierto ? 'error' : 'ok'}
+      titulo="Caída de red" subtitulo={item.tipo === 'starlink' ? 'Starlink' : 'Claro'}
+      datos={[
+        ['Inicio', item.hora_inicio ? fmt12h(item.hora_inicio) : ''],
+        ['Cierre', item.hora_fin ? fmt12h(item.hora_fin) : ''],
+      ]}
+      fecha={fmtFecha(item.fecha_inicio)} />
   );
 }
 
@@ -911,7 +838,7 @@ function ModalEquipo({ visible, onClose, onGuardado }) {
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAwareSheet onClose={onClose}>
         <View style={sf.sheet}>
-          <View style={[sf.sheetHeader, { backgroundColor: '#6D28D9' }]}>
+          <View style={sf.sheetHeader}>
             <View style={sf.dragArea}><View style={sf.dragPill} /></View>
             <View style={sf.titleRow}>
               <View style={{ flex: 1 }}>
@@ -931,7 +858,7 @@ function ModalEquipo({ visible, onClose, onGuardado }) {
 
             {/* Equipo */}
             <View style={sf.campo}>
-              <Text style={sf.campoLabel}>🖥 Equipo</Text>
+              <Text style={sf.campoLabel}>Equipo</Text>
               <View style={se.chipRow}>
                 {['laptop','amplificador','ups','aire'].map(op => (
                   <TouchableOpacity key={op}
@@ -947,7 +874,7 @@ function ModalEquipo({ visible, onClose, onGuardado }) {
 
             {/* Tipo de daño */}
             <View style={sf.campo}>
-              <Text style={sf.campoLabel}>⚠️ Tipo de daño</Text>
+              <Text style={sf.campoLabel}>Tipo de daño</Text>
               <View style={se.chipRow}>
                 {['garantia','equipo_quemado'].map(op => (
                   <TouchableOpacity key={op}
@@ -963,7 +890,7 @@ function ModalEquipo({ visible, onClose, onGuardado }) {
 
             {/* Número de activo */}
             <View style={sf.campo}>
-              <Text style={sf.campoLabel}>🏷 Número de activo</Text>
+              <Text style={sf.campoLabel}>Número de activo</Text>
               <TextInput style={sf.input} value={form.numero_activo}
                 onChangeText={set('numero_activo')}
                 placeholder="Ej: ACT-0012345" placeholderTextColor="#94A3B8" />
@@ -971,7 +898,7 @@ function ModalEquipo({ visible, onClose, onGuardado }) {
 
             {/* Detalle de falla */}
             <View style={sf.campo}>
-              <Text style={sf.campoLabel}>📝 Detalle de la falla</Text>
+              <Text style={sf.campoLabel}>Detalle de la falla</Text>
               <TextInput style={[sf.input, se.textarea]}
                 value={form.detalle_falla} onChangeText={set('detalle_falla')}
                 placeholder="Describe el problema con detalle..."
@@ -983,7 +910,7 @@ function ModalEquipo({ visible, onClose, onGuardado }) {
 
           <View style={sf.footer}>
             <TouchableOpacity
-              style={[sf.btnGuardar, { backgroundColor: '#6D28D9' }, guardando && sf.btnDisabled]}
+              style={[sf.btnGuardar, guardando && sf.btnDisabled]}
               onPress={guardar} disabled={guardando} activeOpacity={0.85}>
               {guardando
                 ? <ActivityIndicator color="#fff" size="small" />
@@ -1066,7 +993,7 @@ function ModalVerEquipo({ visible, onClose, registro, onGuardado }) {
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAwareSheet onClose={onClose}>
         <View style={[sf.sheet, { maxHeight: '95%' }]}>
-          <View style={[sf.sheetHeader, { backgroundColor: abierto ? '#6D28D9' : '#166534' }]}>
+          <View style={sf.sheetHeader}>
             <View style={sf.dragArea}><View style={sf.dragPill} /></View>
             <View style={sf.titleRow}>
               <View style={{ flex: 1 }}>
@@ -1087,29 +1014,25 @@ function ModalVerEquipo({ visible, onClose, registro, onGuardado }) {
             {/* Info del caso */}
             <View style={sr.infoBox}>
               <View style={sr.infoFila}>
-                <Text style={sr.infoLabel}>📅 Fecha</Text>
+                <Text style={sr.infoLabel}>Fecha</Text>
                 <Text style={sr.infoVal}>{fmtFecha(registro.fecha)}</Text>
               </View>
               {registro.numero_activo ? (
                 <View style={sr.infoFila}>
-                  <Text style={sr.infoLabel}>🏷 Activo</Text>
+                  <Text style={sr.infoLabel}>Activo</Text>
                   <Text style={sr.infoVal}>{registro.numero_activo}</Text>
                 </View>
               ) : null}
               {registro.detalle_falla ? (
                 <View style={[sr.infoFila, { alignItems: 'flex-start' }]}>
-                  <Text style={[sr.infoLabel, { marginTop: 2 }]}>📝 Falla</Text>
+                  <Text style={[sr.infoLabel, { marginTop: 2 }]}>Falla</Text>
                   <Text style={[sr.infoVal, { flex: 1 }]}>{registro.detalle_falla}</Text>
                 </View>
               ) : null}
             </View>
 
             {/* Avances / Comentarios */}
-            <View style={sf.seccionHeader}>
-              <View style={sf.seccionLinea} />
-              <Text style={sf.seccionLabel}>💬 AVANCES</Text>
-              <View style={sf.seccionLinea} />
-            </View>
+            <Seccion label="💬 AVANCES" />
 
             {comentarios.length === 0 ? (
               <View style={se.emptyComents}>
@@ -1147,11 +1070,7 @@ function ModalVerEquipo({ visible, onClose, registro, onGuardado }) {
             {/* Sección finalizar */}
             {abierto && (
               <>
-                <View style={sf.seccionHeader}>
-                  <View style={sf.seccionLinea} />
-                  <Text style={sf.seccionLabel}>✅ CERRAR CASO</Text>
-                  <View style={sf.seccionLinea} />
-                </View>
+                <Seccion label="✅ CERRAR CASO" />
 
                 {!modoFinalizar ? (
                   <TouchableOpacity style={se.btnFinalizarOutline}
@@ -1163,7 +1082,7 @@ function ModalVerEquipo({ visible, onClose, registro, onGuardado }) {
                     <CampoFecha value={formFin.fecha_fin}
                       onChange={v => setFormFin(f => ({ ...f, fecha_fin: v }))} />
                     <View style={sf.campo}>
-                      <Text style={sf.campoLabel}>💬 Comentario de cierre (opcional)</Text>
+                      <Text style={sf.campoLabel}>Comentario de cierre (opcional)</Text>
                       <TextInput style={[sf.input, se.textarea]}
                         value={formFin.comentario_fin}
                         onChangeText={v => setFormFin(f => ({ ...f, comentario_fin: v }))}
@@ -1179,21 +1098,17 @@ function ModalVerEquipo({ visible, onClose, registro, onGuardado }) {
             {/* Info cierre (si ya cerrado) */}
             {!abierto && (registro.fecha_fin || registro.comentario_fin) && (
               <>
-                <View style={sf.seccionHeader}>
-                  <View style={sf.seccionLinea} />
-                  <Text style={sf.seccionLabel}>✅ CIERRE DEL CASO</Text>
-                  <View style={sf.seccionLinea} />
-                </View>
+                <Seccion label="✅ CIERRE DEL CASO" />
                 <View style={[sr.infoBox, { borderColor: '#DCFCE7', backgroundColor: '#F0FDF4' }]}>
                   {registro.fecha_fin && (
                     <View style={sr.infoFila}>
-                      <Text style={sr.infoLabel}>📅 Fecha cierre</Text>
+                      <Text style={sr.infoLabel}>Fecha cierre</Text>
                       <Text style={sr.infoVal}>{fmtFecha(registro.fecha_fin)}</Text>
                     </View>
                   )}
                   {registro.comentario_fin && (
                     <View style={[sr.infoFila, { alignItems: 'flex-start' }]}>
-                      <Text style={[sr.infoLabel, { marginTop: 2 }]}>💬 Resolución</Text>
+                      <Text style={[sr.infoLabel, { marginTop: 2 }]}>Resolución</Text>
                       <Text style={[sr.infoVal, { flex: 1 }]}>{registro.comentario_fin}</Text>
                     </View>
                   )}
@@ -1206,7 +1121,7 @@ function ModalVerEquipo({ visible, onClose, registro, onGuardado }) {
           {abierto && modoFinalizar && (
             <View style={sf.footer}>
               <TouchableOpacity
-                style={[sf.btnGuardar, { backgroundColor: '#166534' }, guardandoFin && sf.btnDisabled]}
+                style={[sf.btnGuardar, { backgroundColor: C.success }, guardandoFin && sf.btnDisabled]}
                 onPress={finalizar} disabled={guardandoFin} activeOpacity={0.85}>
                 {guardandoFin
                   ? <ActivityIndicator color="#fff" size="small" />
@@ -1225,34 +1140,12 @@ function ModalVerEquipo({ visible, onClose, registro, onGuardado }) {
 function TarjetaEquipo({ item, onEditar }) {
   const abierto = item.estado === 'abierto';
   return (
-    <TouchableOpacity style={s.tarjeta} onPress={() => onEditar(item)} activeOpacity={0.75}>
-      <View style={[s.tarjetaBarra, { backgroundColor: abierto ? '#F59E0B' : '#22C55E' }]} />
-      <View style={s.tarjetaCuerpo}>
-        <View style={s.tarjetaTop}>
-          <Text style={[s.tarjetaTipo, { color: '#6D28D9' }]}>🔧 Equipo Dañado</Text>
-          <View style={[s.badgeServidor, { backgroundColor: abierto ? '#FEE2E2' : '#DCFCE7' }]}>
-            <Text style={[s.badgeServidorTxt, { color: abierto ? '#DC2626' : '#16A34A' }]}>
-              {abierto ? '🔴 Abierto' : '✅ Cerrado'}
-            </Text>
-          </View>
-          <Text style={s.tarjetaFecha}>{fmtFecha(item.fecha)}</Text>
-        </View>
-        <Text style={s.tarjetaLocalidad} numberOfLines={1}>
-          {EQUIPO_LABELS[item.equipo] || item.equipo || '—'}
-          {item.numero_activo ? `  ·  ${item.numero_activo}` : ''}
-        </Text>
-        {item.tipo_dano ? (
-          <Text style={[s.tarjetaHorario, { marginBottom: 4 }]}>
-            ⚠️ {DANO_LABELS[item.tipo_dano] || item.tipo_dano}
-          </Text>
-        ) : null}
-        {item.detalle_falla ? (
-          <Text style={[s.tarjetaHorario, { fontStyle: 'italic' }]} numberOfLines={2}>
-            {item.detalle_falla}
-          </Text>
-        ) : null}
-      </View>
-    </TouchableOpacity>
+    <Ficha modulo="incidencias" icono="construct-outline" onPress={() => onEditar(item)}
+      id={item.numero_activo || 'SIN ACTIVO'} estado={abierto ? 'Abierto' : 'Cerrado'} tono={abierto ? 'error' : 'ok'}
+      titulo={`Equipo dañado: ${EQUIPO_LABELS[item.equipo] || item.equipo || '—'}`}
+      datos={[['Tipo de daño', DANO_LABELS[item.tipo_dano] || item.tipo_dano, true]]}
+      nota={item.detalle_falla}
+      fecha={fmtFecha(item.fecha)} />
   );
 }
 
@@ -1318,7 +1211,7 @@ function ModalAC({ visible, onClose, onGuardado }) {
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAwareSheet onClose={onClose}>
         <View style={sf.sheet}>
-          <View style={[sf.sheetHeader, { backgroundColor: '#0891B2' }]}>
+          <View style={sf.sheetHeader}>
             <View style={sf.dragArea}><View style={sf.dragPill} /></View>
             <View style={sf.titleRow}>
               <View style={{ flex: 1 }}>
@@ -1337,7 +1230,7 @@ function ModalAC({ visible, onClose, onGuardado }) {
             <CampoFecha value={form.fecha} onChange={set('fecha')} />
 
             <View style={sf.campo}>
-              <Text style={sf.campoLabel}>🎫 N° de Ticket <Text style={sf.campoOpcional}>(opcional)</Text></Text>
+              <Text style={sf.campoLabel}>N° de Ticket <Text style={sf.campoOpcional}>(opcional)</Text></Text>
               <TextInput
                 style={sf.input}
                 value={form.numero_ticket}
@@ -1376,13 +1269,13 @@ function ModalAC({ visible, onClose, onGuardado }) {
                 <Text style={sac.infoTitle}>❄️ Información del equipo</Text>
                 {form.area ? (
                   <View style={sac.infoFila}>
-                    <Text style={sac.infoLabel}>📂 Área</Text>
+                    <Text style={sac.infoLabel}>Área</Text>
                     <Text style={sac.infoVal}>{form.area}</Text>
                   </View>
                 ) : null}
                 {form.capacidad ? (
                   <View style={sac.infoFila}>
-                    <Text style={sac.infoLabel}>🌡 Capacidad</Text>
+                    <Text style={sac.infoLabel}>Capacidad</Text>
                     <Text style={sac.infoVal}>{form.capacidad} BTU</Text>
                   </View>
                 ) : null}
@@ -1390,7 +1283,7 @@ function ModalAC({ visible, onClose, onGuardado }) {
             ) : null}
 
             <View style={sf.campo}>
-              <Text style={sf.campoLabel}>💬 Comentarios</Text>
+              <Text style={sf.campoLabel}>Comentarios</Text>
               <TextInput
                 style={[sf.input, se.textarea]}
                 value={form.comentarios}
@@ -1406,7 +1299,7 @@ function ModalAC({ visible, onClose, onGuardado }) {
 
           <View style={sf.footer}>
             <TouchableOpacity
-              style={[sf.btnGuardar, { backgroundColor: '#0891B2' }, guardando && sf.btnDisabled]}
+              style={[sf.btnGuardar, guardando && sf.btnDisabled]}
               onPress={guardar} disabled={guardando} activeOpacity={0.85}>
               {guardando
                 ? <ActivityIndicator color="#fff" size="small" />
@@ -1482,7 +1375,7 @@ function ModalVerAC({ visible, onClose, registro, onGuardado }) {
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAwareSheet onClose={onClose}>
         <View style={[sf.sheet, { maxHeight: '95%' }]}>
-          <View style={[sf.sheetHeader, { backgroundColor: abierto ? '#0891B2' : '#166534' }]}>
+          <View style={sf.sheetHeader}>
             <View style={sf.dragArea}><View style={sf.dragPill} /></View>
             <View style={sf.titleRow}>
               <View style={{ flex: 1 }}>
@@ -1503,49 +1396,45 @@ function ModalVerAC({ visible, onClose, registro, onGuardado }) {
             <View style={sr.infoBox}>
               {registro.numero_ticket ? (
                 <View style={sr.infoFila}>
-                  <Text style={sr.infoLabel}>🎫 Ticket</Text>
+                  <Text style={sr.infoLabel}>Ticket</Text>
                   <Text style={sr.infoVal}>{registro.numero_ticket}</Text>
                 </View>
               ) : null}
               <View style={sr.infoFila}>
-                <Text style={sr.infoLabel}>🏷 Activo</Text>
+                <Text style={sr.infoLabel}>Activo</Text>
                 <Text style={sr.infoVal}>{registro.codigo_activo}</Text>
               </View>
               <View style={sr.infoFila}>
-                <Text style={sr.infoLabel}>📅 Fecha</Text>
+                <Text style={sr.infoLabel}>Fecha</Text>
                 <Text style={sr.infoVal}>{fmtFecha(registro.fecha)}</Text>
               </View>
               {registro.ubicacion ? (
                 <View style={sr.infoFila}>
-                  <Text style={sr.infoLabel}>📍 Ubicación</Text>
+                  <Text style={sr.infoLabel}>Ubicación</Text>
                   <Text style={sr.infoVal}>{registro.ubicacion}</Text>
                 </View>
               ) : null}
               {registro.area ? (
                 <View style={sr.infoFila}>
-                  <Text style={sr.infoLabel}>📂 Área</Text>
+                  <Text style={sr.infoLabel}>Área</Text>
                   <Text style={sr.infoVal}>{registro.area}</Text>
                 </View>
               ) : null}
               {registro.capacidad ? (
                 <View style={sr.infoFila}>
-                  <Text style={sr.infoLabel}>🌡 Capacidad</Text>
+                  <Text style={sr.infoLabel}>Capacidad</Text>
                   <Text style={sr.infoVal}>{registro.capacidad} BTU</Text>
                 </View>
               ) : null}
               {registro.comentarios ? (
                 <View style={[sr.infoFila, { alignItems: 'flex-start' }]}>
-                  <Text style={[sr.infoLabel, { marginTop: 2 }]}>💬 Detalle</Text>
+                  <Text style={[sr.infoLabel, { marginTop: 2 }]}>Detalle</Text>
                   <Text style={[sr.infoVal, { flex: 1 }]}>{registro.comentarios}</Text>
                 </View>
               ) : null}
             </View>
 
-            <View style={sf.seccionHeader}>
-              <View style={sf.seccionLinea} />
-              <Text style={sf.seccionLabel}>💬 AVANCES</Text>
-              <View style={sf.seccionLinea} />
-            </View>
+            <Seccion label="💬 AVANCES" />
 
             {comentarios.length === 0 ? (
               <View style={se.emptyComents}>
@@ -1571,7 +1460,7 @@ function ModalVerAC({ visible, onClose, registro, onGuardado }) {
                   autoCapitalize="characters"
                 />
                 <TouchableOpacity
-                  style={[se.addCommentBtn, { backgroundColor: '#0891B2' }, (!nuevoComentario.trim() || guardandoCom) && sf.btnDisabled]}
+                  style={[se.addCommentBtn, (!nuevoComentario.trim() || guardandoCom) && sf.btnDisabled]}
                   onPress={agregarComentario}
                   disabled={!nuevoComentario.trim() || guardandoCom} activeOpacity={0.8}>
                   {guardandoCom
@@ -1584,11 +1473,7 @@ function ModalVerAC({ visible, onClose, registro, onGuardado }) {
 
             {abierto && (
               <>
-                <View style={sf.seccionHeader}>
-                  <View style={sf.seccionLinea} />
-                  <Text style={sf.seccionLabel}>✅ CERRAR CASO</Text>
-                  <View style={sf.seccionLinea} />
-                </View>
+                <Seccion label="✅ CERRAR CASO" />
                 {!modoFinalizar ? (
                   <TouchableOpacity style={se.btnFinalizarOutline}
                     onPress={() => setModoFinalizar(true)} activeOpacity={0.8}>
@@ -1603,14 +1488,10 @@ function ModalVerAC({ visible, onClose, registro, onGuardado }) {
 
             {!abierto && registro.fecha_fin && (
               <>
-                <View style={sf.seccionHeader}>
-                  <View style={sf.seccionLinea} />
-                  <Text style={sf.seccionLabel}>✅ CIERRE DEL CASO</Text>
-                  <View style={sf.seccionLinea} />
-                </View>
+                <Seccion label="✅ CIERRE DEL CASO" />
                 <View style={[sr.infoBox, { backgroundColor: '#DCFCE7', borderColor: '#BBF7D0' }]}>
                   <View style={sr.infoFila}>
-                    <Text style={[sr.infoLabel, { color: '#166534' }]}>📅 Fecha cierre</Text>
+                    <Text style={[sr.infoLabel, { color: '#166534' }]}>Fecha cierre</Text>
                     <Text style={sr.infoVal}>{fmtFecha(registro.fecha_fin)}</Text>
                   </View>
                 </View>
@@ -1622,7 +1503,7 @@ function ModalVerAC({ visible, onClose, registro, onGuardado }) {
           {abierto && modoFinalizar && (
             <View style={sf.footer}>
               <TouchableOpacity
-                style={[sf.btnGuardar, { backgroundColor: '#166534' }, guardandoFin && sf.btnDisabled]}
+                style={[sf.btnGuardar, { backgroundColor: C.success }, guardandoFin && sf.btnDisabled]}
                 onPress={finalizar} disabled={guardandoFin} activeOpacity={0.85}>
                 {guardandoFin
                   ? <ActivityIndicator color="#fff" size="small" />
@@ -1641,33 +1522,12 @@ function ModalVerAC({ visible, onClose, registro, onGuardado }) {
 function TarjetaAC({ item, onEditar }) {
   const abierto = item.estado === 'abierto';
   return (
-    <TouchableOpacity style={s.tarjeta} onPress={() => onEditar(item)} activeOpacity={0.75}>
-      <View style={[s.tarjetaBarra, { backgroundColor: abierto ? '#0891B2' : '#22C55E' }]} />
-      <View style={s.tarjetaCuerpo}>
-        <View style={s.tarjetaTop}>
-          <Text style={[s.tarjetaTipo, { color: '#0891B2' }]}>❄️ Aire Acondicionado</Text>
-          <View style={[s.badgeServidor, { backgroundColor: abierto ? '#ECFEFF' : '#DCFCE7' }]}>
-            <Text style={[s.badgeServidorTxt, { color: abierto ? '#0891B2' : '#16A34A' }]}>
-              {abierto ? '🔴 Abierto' : '✅ Cerrado'}
-            </Text>
-          </View>
-          <Text style={s.tarjetaFecha}>{fmtFecha(item.fecha)}</Text>
-        </View>
-        <Text style={s.tarjetaLocalidad} numberOfLines={1}>
-          Activo: {item.codigo_activo || '—'}
-        </Text>
-        {(item.ubicacion || item.area) ? (
-          <Text style={[s.tarjetaHorario, { marginBottom: 4 }]}>
-            {[item.ubicacion, item.area].filter(Boolean).join('  ·  ')}
-          </Text>
-        ) : null}
-        {item.comentarios ? (
-          <Text style={[s.tarjetaHorario, { fontStyle: 'italic' }]} numberOfLines={2}>
-            {item.comentarios}
-          </Text>
-        ) : null}
-      </View>
-    </TouchableOpacity>
+    <Ficha modulo="incidencias" icono="snow-outline" onPress={() => onEditar(item)}
+      id={item.codigo_activo || 'SIN ACTIVO'} estado={abierto ? 'Abierto' : 'Cerrado'} tono={abierto ? 'error' : 'ok'}
+      titulo="Aire acondicionado"
+      datos={[['Ubicación', item.ubicacion], ['Área', item.area]]}
+      nota={item.comentarios}
+      fecha={fmtFecha(item.fecha)} />
   );
 }
 
@@ -1772,7 +1632,7 @@ function ModalIncidenciaInventario({ tipo, visible, onClose, onGuardado }) {
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAwareSheet onClose={onClose}>
         <View style={sf.sheet}>
-          <View style={[sf.sheetHeader, { backgroundColor: cfg.color }]}>
+          <View style={sf.sheetHeader}>
             <View style={sf.dragArea}><View style={sf.dragPill} /></View>
             <View style={sf.titleRow}>
               <View style={{ flex: 1 }}>
@@ -1813,7 +1673,7 @@ function ModalIncidenciaInventario({ tipo, visible, onClose, onGuardado }) {
             <CampoFecha value={fecha} onChange={setFecha} />
 
             <View style={sf.campo}>
-              <Text style={sf.campoLabel}>💬 Observaciones</Text>
+              <Text style={sf.campoLabel}>Observaciones</Text>
               <TextInput
                 style={[sf.input, se.textarea]}
                 value={comentarios}
@@ -1828,7 +1688,7 @@ function ModalIncidenciaInventario({ tipo, visible, onClose, onGuardado }) {
 
           <View style={sf.footer}>
             <TouchableOpacity
-              style={[sf.btnGuardar, { backgroundColor: cfg.color }, guardando && sf.btnDisabled]}
+              style={[sf.btnGuardar, guardando && sf.btnDisabled]}
               onPress={guardar} disabled={guardando} activeOpacity={0.85}>
               {guardando
                 ? <ActivityIndicator color="#fff" size="small" />
@@ -1904,7 +1764,7 @@ function ModalVerIncidenciaInventario({ tipo, visible, onClose, registro, onGuar
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAwareSheet onClose={onClose}>
         <View style={[sf.sheet, { maxHeight: '95%' }]}>
-          <View style={[sf.sheetHeader, { backgroundColor: abierto ? cfg.color : '#166534' }]}>
+          <View style={sf.sheetHeader}>
             <View style={sf.dragArea}><View style={sf.dragPill} /></View>
             <View style={sf.titleRow}>
               <View style={{ flex: 1 }}>
@@ -1930,22 +1790,18 @@ function ModalVerIncidenciaInventario({ tipo, visible, onClose, registro, onGuar
                 </View>
               ))}
               <View style={sr.infoFila}>
-                <Text style={sr.infoLabel}>📅 Fecha</Text>
+                <Text style={sr.infoLabel}>Fecha</Text>
                 <Text style={sr.infoVal}>{fmtFecha(registro.fecha)}</Text>
               </View>
               {registro.comentarios ? (
                 <View style={[sr.infoFila, { alignItems: 'flex-start' }]}>
-                  <Text style={[sr.infoLabel, { marginTop: 2 }]}>💬 Detalle</Text>
+                  <Text style={[sr.infoLabel, { marginTop: 2 }]}>Detalle</Text>
                   <Text style={[sr.infoVal, { flex: 1 }]}>{registro.comentarios}</Text>
                 </View>
               ) : null}
             </View>
 
-            <View style={sf.seccionHeader}>
-              <View style={sf.seccionLinea} />
-              <Text style={sf.seccionLabel}>💬 AVANCES</Text>
-              <View style={sf.seccionLinea} />
-            </View>
+            <Seccion label="💬 AVANCES" />
 
             {comentarios.length === 0 ? (
               <View style={se.emptyComents}>
@@ -1971,7 +1827,7 @@ function ModalVerIncidenciaInventario({ tipo, visible, onClose, registro, onGuar
                   autoCapitalize="characters"
                 />
                 <TouchableOpacity
-                  style={[se.addCommentBtn, { backgroundColor: cfg.color }, (!nuevoComentario.trim() || guardandoCom) && sf.btnDisabled]}
+                  style={[se.addCommentBtn, (!nuevoComentario.trim() || guardandoCom) && sf.btnDisabled]}
                   onPress={agregarComentario}
                   disabled={!nuevoComentario.trim() || guardandoCom} activeOpacity={0.8}>
                   {guardandoCom
@@ -1984,11 +1840,7 @@ function ModalVerIncidenciaInventario({ tipo, visible, onClose, registro, onGuar
 
             {abierto && (
               <>
-                <View style={sf.seccionHeader}>
-                  <View style={sf.seccionLinea} />
-                  <Text style={sf.seccionLabel}>✅ CERRAR CASO</Text>
-                  <View style={sf.seccionLinea} />
-                </View>
+                <Seccion label="✅ CERRAR CASO" />
                 {!modoFinalizar ? (
                   <TouchableOpacity style={se.btnFinalizarOutline}
                     onPress={() => setModoFinalizar(true)} activeOpacity={0.8}>
@@ -2002,14 +1854,10 @@ function ModalVerIncidenciaInventario({ tipo, visible, onClose, registro, onGuar
 
             {!abierto && registro.fecha_fin && (
               <>
-                <View style={sf.seccionHeader}>
-                  <View style={sf.seccionLinea} />
-                  <Text style={sf.seccionLabel}>✅ CIERRE DEL CASO</Text>
-                  <View style={sf.seccionLinea} />
-                </View>
+                <Seccion label="✅ CIERRE DEL CASO" />
                 <View style={[sr.infoBox, { backgroundColor: '#DCFCE7', borderColor: '#BBF7D0' }]}>
                   <View style={sr.infoFila}>
-                    <Text style={[sr.infoLabel, { color: '#166534' }]}>📅 Fecha cierre</Text>
+                    <Text style={[sr.infoLabel, { color: '#166534' }]}>Fecha cierre</Text>
                     <Text style={sr.infoVal}>{fmtFecha(registro.fecha_fin)}</Text>
                   </View>
                 </View>
@@ -2020,7 +1868,7 @@ function ModalVerIncidenciaInventario({ tipo, visible, onClose, registro, onGuar
           {abierto && modoFinalizar && (
             <View style={sf.footer}>
               <TouchableOpacity
-                style={[sf.btnGuardar, { backgroundColor: '#166534' }, guardandoFin && sf.btnDisabled]}
+                style={[sf.btnGuardar, { backgroundColor: C.success }, guardandoFin && sf.btnDisabled]}
                 onPress={finalizar} disabled={guardandoFin} activeOpacity={0.85}>
                 {guardandoFin
                   ? <ActivityIndicator color="#fff" size="small" />
@@ -2039,29 +1887,14 @@ function ModalVerIncidenciaInventario({ tipo, visible, onClose, registro, onGuar
 function TarjetaIncidenciaInventario({ item, onEditar }) {
   const cfg = INCIDENCIAS_INVENTARIO[item._tipo];
   const abierto = item.estado === 'abierto';
-  const extra = cfg.detalle(item).slice(1).map(([, v]) => v).filter(Boolean).join('  ·  ');
+  const esUps = item._tipo === 'ups';
   return (
-    <TouchableOpacity style={s.tarjeta} onPress={() => onEditar(item)} activeOpacity={0.75}>
-      <View style={[s.tarjetaBarra, { backgroundColor: abierto ? cfg.color : '#22C55E' }]} />
-      <View style={s.tarjetaCuerpo}>
-        <View style={s.tarjetaTop}>
-          <Text style={[s.tarjetaTipo, { color: cfg.color }]}>{cfg.titulo}</Text>
-          <View style={[s.badgeServidor, { backgroundColor: abierto ? cfg.infoBg : '#DCFCE7' }]}>
-            <Text style={[s.badgeServidorTxt, { color: abierto ? cfg.color : '#16A34A' }]}>
-              {abierto ? '🔴 Abierto' : '✅ Cerrado'}
-            </Text>
-          </View>
-          <Text style={s.tarjetaFecha}>{fmtFecha(item.fecha)}</Text>
-        </View>
-        <Text style={s.tarjetaLocalidad} numberOfLines={1}>{cfg.nombre(item) || '—'}</Text>
-        {extra ? <Text style={[s.tarjetaHorario, { marginBottom: 4 }]}>{extra}</Text> : null}
-        {item.comentarios ? (
-          <Text style={[s.tarjetaHorario, { fontStyle: 'italic' }]} numberOfLines={2}>
-            {item.comentarios}
-          </Text>
-        ) : null}
-      </View>
-    </TouchableOpacity>
+    <Ficha modulo="incidencias" icono={esUps ? 'battery-charging-outline' : 'print-outline'} onPress={() => onEditar(item)}
+      id={cfg.detalle(item).slice(1).map(([, v]) => v).filter(Boolean).join(' · ') || 'SIN CÓDIGO'}
+      estado={abierto ? 'Abierto' : 'Cerrado'} tono={abierto ? 'error' : 'ok'}
+      titulo={cfg.nombre(item)} subtitulo={esUps ? 'UPS' : 'Impresora'}
+      nota={item.comentarios}
+      fecha={fmtFecha(item.fecha)} />
   );
 }
 
@@ -2199,38 +2032,38 @@ export default function IncidenciasScreen({ onMenuPress }) {
 
       {/* ── KPI Cards (deslizable: son 7 tarjetas) ── */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false}
-        style={{ flexGrow: 0 }} contentContainerStyle={s.kpiRow}>
-        <View style={[s.kpiCard, { backgroundColor: '#FFFBEB' }]}>
+        style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={s.kpiRow}>
+        <View style={s.kpiCard}>
           <Text style={s.kpiEmoji}>⚡</Text>
           <Text style={[s.kpiVal, { color: '#B45309' }]}>{totalCortes}</Text>
           <Text style={s.kpiLabel}>Cortes E.</Text>
         </View>
-        <View style={[s.kpiCard, { backgroundColor: '#EFF6FF' }]}>
+        <View style={s.kpiCard}>
           <Text style={s.kpiEmoji}>🌐</Text>
           <Text style={[s.kpiVal, { color: '#1E40AF' }]}>{totalCaidasRed}</Text>
           <Text style={s.kpiLabel}>Caídas red</Text>
         </View>
-        <View style={[s.kpiCard, { backgroundColor: '#F5F3FF' }]}>
+        <View style={s.kpiCard}>
           <Text style={s.kpiEmoji}>🔧</Text>
           <Text style={[s.kpiVal, { color: '#6D28D9' }]}>{totalEquipos}</Text>
           <Text style={s.kpiLabel}>Equipos</Text>
         </View>
-        <View style={[s.kpiCard, { backgroundColor: '#ECFEFF' }]}>
+        <View style={s.kpiCard}>
           <Text style={s.kpiEmoji}>❄️</Text>
           <Text style={[s.kpiVal, { color: '#0891B2' }]}>{totalAC}</Text>
           <Text style={s.kpiLabel}>A/C</Text>
         </View>
-        <View style={[s.kpiCard, { backgroundColor: '#F0FDFA' }]}>
+        <View style={s.kpiCard}>
           <Text style={s.kpiEmoji}>🔋</Text>
           <Text style={[s.kpiVal, { color: '#0F766E' }]}>{totalUps}</Text>
           <Text style={s.kpiLabel}>UPS</Text>
         </View>
-        <View style={[s.kpiCard, { backgroundColor: '#FFF7ED' }]}>
+        <View style={s.kpiCard}>
           <Text style={s.kpiEmoji}>🖨️</Text>
           <Text style={[s.kpiVal, { color: '#C2410C' }]}>{totalImpresoras}</Text>
           <Text style={s.kpiLabel}>Impresoras</Text>
         </View>
-        <View style={[s.kpiCard, { backgroundColor: '#FEF2F2' }]}>
+        <View style={s.kpiCard}>
           <Text style={s.kpiEmoji}>🔴</Text>
           <Text style={[s.kpiVal, { color: '#DC2626' }]}>{casosAbiertos}</Text>
           <Text style={s.kpiLabel}>Abiertos</Text>
@@ -2283,7 +2116,6 @@ export default function IncidenciasScreen({ onMenuPress }) {
             </View>
           }
           contentContainerStyle={{ padding: 12, paddingBottom: insets.bottom + 88 }}
-          ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
           showsVerticalScrollIndicator={false}
         />
       )}
@@ -2368,55 +2200,28 @@ export default function IncidenciasScreen({ onMenuPress }) {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#F1F5F9' },
 
-  header: {
-    backgroundColor: ACCENT,
-    flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: 14, paddingVertical: 12,
-  },
+  header: { ...UI.cabecera, flexDirection: 'row' },
   menuBtn: {},
-  menuBtnInner: {
-    width: 36, height: 36, borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  menuIco:      { color: '#fff', fontSize: 18 },
-  headerTitulo: { flex: 1, color: '#fff', fontSize: 17, fontWeight: 'bold', textAlign: 'center' },
-  nuevoBtn: {
-    backgroundColor: '#F59E0B', borderRadius: 10,
-    paddingHorizontal: 12, paddingVertical: 7,
-  },
-  nuevoBtnTxt: { color: '#fff', fontSize: 13, fontWeight: 'bold' },
+  menuBtnInner: { ...UI.cabeceraBoton },
+  headerTitulo: { ...UI.cabeceraTitulo, flex: 1 },
+  nuevoBtn: { ...UI.cabeceraAccion },
+  nuevoBtnTxt: { ...UI.cabeceraAccionTxt },
 
   /* KPI */
   kpiRow: {
     flexDirection: 'row', gap: 8,
     paddingHorizontal: 12, paddingTop: 12, paddingBottom: 4,
   },
-  kpiCard: {
-    width: 66, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 4,
-    alignItems: 'center',
-    elevation: 2, shadowColor: '#000',
-    shadowOpacity: 0.07, shadowOffset: { width: 0, height: 2 }, shadowRadius: 4,
-  },
+  kpiCard: { ...UI.kpi, width: 66 },
   kpiEmoji: { fontSize: 16, marginBottom: 3 },
-  kpiVal:   { fontSize: 16, fontWeight: '800', lineHeight: 20, textAlign: 'center' },
-  kpiLabel: {
-    fontSize: 8.5, fontWeight: '700', textTransform: 'uppercase',
-    letterSpacing: 0.4, marginTop: 2, textAlign: 'center', color: '#64748B',
-  },
+  kpiVal:   { ...UI.kpiValor },
+  kpiLabel: { ...UI.kpiEtiqueta },
 
   /* Buscador */
   searchRow: { paddingHorizontal: 12, paddingTop: 8 },
-  searchBox: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#fff', borderRadius: 14,
-    borderWidth: 1, borderColor: '#E2E8F0',
-    paddingHorizontal: 12, paddingVertical: 10, gap: 8,
-    elevation: 1, shadowColor: '#000', shadowOpacity: 0.04,
-    shadowOffset: { width: 0, height: 1 }, shadowRadius: 3,
-  },
+  searchBox: { ...UI.buscador, gap: 8 },
   searchIco:   { fontSize: 14 },
-  searchInput: { flex: 1, fontSize: 14, color: '#1e293b', padding: 0 },
+  searchInput: { ...UI.buscadorTxt, flex: 1 },
   searchClear: { color: '#94A3B8', fontSize: 14, paddingLeft: 4 },
 
   contadorRow: {
@@ -2428,35 +2233,11 @@ const s = StyleSheet.create({
   loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 
   /* Tarjeta */
-  tarjeta: {
-    backgroundColor: '#fff', borderRadius: 14,
-    flexDirection: 'row', overflow: 'hidden',
-    elevation: 2, shadowColor: '#000',
-    shadowOpacity: 0.06, shadowOffset: { width: 0, height: 2 }, shadowRadius: 6,
-  },
-  tarjetaBarra:    { width: 4, backgroundColor: '#F59E0B' },
-  tarjetaCuerpo:   { flex: 1, padding: 12 },
-  tarjetaTop:      { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
-  tarjetaTipo:     { flex: 1, fontSize: 12, fontWeight: '700', color: '#92400E' },
-  badgeServidor:   { borderRadius: 8, paddingHorizontal: 7, paddingVertical: 3, backgroundColor: '#EFF6FF' },
-  badgeServidorTxt:{ fontSize: 10, fontWeight: '700', color: '#2563EB' },
-  tarjetaFecha:    { fontSize: 10, color: '#94A3B8', fontWeight: '500' },
-  tarjetaLocalidad:{ fontSize: 15, fontWeight: '700', color: '#1e293b', marginBottom: 8 },
-  tarjetaTiempos:  { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  tarjetaHorario:  { fontSize: 11, color: '#64748B', fontWeight: '500', marginRight: 4 },
-  tiempoChip: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#FFFBEB', borderRadius: 8,
-    paddingHorizontal: 8, paddingVertical: 4,
-  },
-  tiempoChipRed:     { backgroundColor: '#EFF6FF' },
-  tiempoChipTxt:     { fontSize: 11, fontWeight: '700', color: '#B45309' },
-  tiempoChipTxtRed:  { color: '#2563EB' },
 
   empty: { alignItems: 'center', paddingTop: 60 },
   emptyIco: { fontSize: 44, marginBottom: 12 },
-  emptyTxt: { fontSize: 16, fontWeight: '700', color: '#334155', marginBottom: 6 },
-  emptySub: { fontSize: 13, color: '#94A3B8', textAlign: 'center', paddingHorizontal: 32 },
+  emptyTxt: { ...UI.vacioTitulo, marginBottom: 6 },
+  emptySub: { ...UI.vacioTxt, textAlign: 'center' },
 
   fab: {
     position: 'absolute', right: 20,
@@ -2471,52 +2252,37 @@ const s = StyleSheet.create({
 
 /* ── Estilos modal selector de tipo ───────────────────────────────────────── */
 const st = StyleSheet.create({
-  sheet: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 24, borderTopRightRadius: 24,
-  },
-  sheetHeader: {
-    backgroundColor: ACCENT,
-    paddingHorizontal: 20, paddingTop: 0, paddingBottom: 16,
-    borderTopLeftRadius: 24, borderTopRightRadius: 24,
-  },
+  sheet: { ...UI.hoja },
+  sheetHeader: { ...UI.hojaCabecera },
   dragArea: { alignItems: 'center', paddingTop: 10, marginBottom: 8 },
-  dragPill: { width: 36, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.3)' },
+  dragPill: { ...UI.hojaPastilla },
   titleRow: { flexDirection: 'row', alignItems: 'center' },
-  sheetTitulo: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
-  sheetSub:    { color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: 2 },
-  closeBtn: {
-    width: 32, height: 32, borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  closeTxt: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
+  sheetTitulo: { ...UI.hojaTitulo },
+  sheetSub:    { ...UI.hojaSub, marginTop: 2 },
+  closeBtn: { ...UI.hojaCerrar },
+  closeTxt: { ...UI.hojaCerrarTxt },
 
   tipoCard: {
-    flexDirection: 'row', alignItems: 'center',
-    borderRadius: 16, padding: 16, gap: 14, borderWidth: 1.5,
+    flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12,
+    backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 12,
   },
   tipoIcoWrap: {
-    width: 52, height: 52, borderRadius: 14,
+    width: 42, height: 42, borderRadius: 10,
     alignItems: 'center', justifyContent: 'center',
   },
-  tipoEmoji: { fontSize: 26 },
-  tipoLabel: { fontSize: 15, fontWeight: '800' },
-  tipoDesc:  { fontSize: 12, color: '#B45309', marginTop: 2 },
+  tipoEmoji: { fontSize: 20 },
+  tipoLabel: { fontSize: 14.5, fontWeight: '700', color: C.t1 },
+  tipoDesc:  { fontSize: 12.5, color: C.t3, marginTop: 1 },
   tipoArrow: { color: '#94A3B8', fontSize: 22, fontWeight: '300' },
 });
 
 /* ── Estilos módulo Equipo Dañado ────────────────────────────────────────────── */
 const se = StyleSheet.create({
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 0 },
-  chip: {
-    paddingHorizontal: 14, paddingVertical: 9,
-    borderRadius: 10, borderWidth: 1.5,
-    borderColor: '#DDD6FE', backgroundColor: '#F5F3FF',
-  },
-  chipActivo:    { backgroundColor: '#6D28D9', borderColor: '#6D28D9' },
-  chipTxt:       { fontSize: 13, fontWeight: '700', color: '#6D28D9' },
-  chipTxtActivo: { color: '#fff' },
+  chip: { ...UI.opcion },
+  chipActivo:    { ...UI.opcionActiva },
+  chipTxt:       { ...UI.opcionTxt },
+  chipTxtActivo: { ...UI.opcionTxtActiva },
 
   textarea: { minHeight: 88, paddingTop: 10 },
 
@@ -2527,129 +2293,74 @@ const se = StyleSheet.create({
   },
   emptyCommentsTxt: { fontSize: 12, color: '#94A3B8', fontStyle: 'italic' },
 
-  comentarioCard: {
-    backgroundColor: '#F8FAFC', borderRadius: 12,
-    borderWidth: 1, borderColor: '#E2E8F0',
-    padding: 12, marginBottom: 8,
-  },
+  comentarioCard: { ...UI.panel, marginBottom: 8 },
   comentarioTxt:   { fontSize: 13, color: '#334155', lineHeight: 19 },
   comentarioFecha: { fontSize: 10, color: '#94A3B8', marginTop: 6, textAlign: 'right' },
 
   addCommentBox: { gap: 8, marginBottom: 14 },
-  addCommentBtn: {
-    backgroundColor: '#6D28D9', borderRadius: 12,
-    paddingVertical: 11, alignItems: 'center',
-  },
-  addCommentBtnTxt: { color: '#fff', fontWeight: 'bold', fontSize: 13 },
+  addCommentBtn: { ...UI.boton },
+  addCommentBtnTxt: { ...UI.botonTxt },
 
-  btnFinalizarOutline: {
-    borderWidth: 2, borderColor: '#166534', borderRadius: 12,
-    paddingVertical: 12, alignItems: 'center',
-    backgroundColor: '#F0FDF4', marginBottom: 8,
-  },
-  btnFinalizarOutlineTxt: { color: '#166534', fontWeight: 'bold', fontSize: 14 },
+  btnFinalizarOutline: { ...UI.botonSecundario, marginBottom: 8 },
+  btnFinalizarOutlineTxt: { ...UI.botonSecundarioTxt },
 });
 
 /* ── Estilos específicos módulo Red ──────────────────────────────────────────── */
 const sr = StyleSheet.create({
   /* Selector Claro / Starlink */
   tipoRow: { flexDirection: 'row', gap: 10 },
-  tipoChip: {
-    flex: 1, paddingVertical: 12, borderRadius: 12,
-    borderWidth: 1.5, borderColor: '#BFDBFE',
-    backgroundColor: '#F0F9FF', alignItems: 'center',
-  },
-  tipoChipActivo: { backgroundColor: '#1E40AF', borderColor: '#1E40AF' },
-  tipoChipTxt:    { fontSize: 14, fontWeight: '700', color: '#1E40AF' },
-  tipoChipTxtActivo: { color: '#fff' },
+  tipoChip: { ...UI.opcion, flex: 1, alignItems: 'center' },
+  tipoChipActivo: { ...UI.opcionActiva },
+  tipoChipTxt:    { ...UI.opcionTxt },
+  tipoChipTxtActivo: { ...UI.opcionTxtActiva },
 
   /* Caja de info (para modal finalizar) */
-  infoBox: {
-    backgroundColor: '#F8FAFC', borderRadius: 14,
-    borderWidth: 1, borderColor: '#E2E8F0',
-    padding: 14, marginBottom: 14, gap: 8,
-  },
-  infoFila: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  infoLabel: { width: 90, fontSize: 11, fontWeight: '700', color: '#64748B', textTransform: 'uppercase' },
-  infoVal:   { flex: 1, fontSize: 14, fontWeight: '600', color: '#1e293b' },
+  infoBox: { ...UI.panel, marginBottom: 14, gap: 8 },
+  infoFila: { ...UI.dato },
+  infoLabel: { ...UI.datoEtiqueta },
+  infoVal:   { ...UI.datoValor },
 });
 
 /* ── Estilos módulo Aire Acondicionado ───────────────────────────────────────── */
 const sac = StyleSheet.create({
-  infoBox: {
-    backgroundColor: '#ECFEFF', borderRadius: 14,
-    borderWidth: 1, borderColor: '#A5F3FC',
-    padding: 14, marginBottom: 14, gap: 8,
-  },
+  infoBox: { ...UI.panel, marginBottom: 14, gap: 8 },
   infoTitle: { fontSize: 12, fontWeight: '700', color: '#0891B2', marginBottom: 4 },
-  infoFila:  { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  infoLabel: { width: 90, fontSize: 11, fontWeight: '700', color: '#64748B', textTransform: 'uppercase' },
-  infoVal:   { flex: 1, fontSize: 14, fontWeight: '600', color: '#1e293b' },
+  infoFila:  { ...UI.dato },
+  infoLabel: { ...UI.datoEtiqueta },
+  infoVal:   { ...UI.datoValor },
 });
 
 /* ── Estilos formulario Energía ───────────────────────────────────────────── */
 const sf = StyleSheet.create({
-  sheet: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 24, borderTopRightRadius: 24,
-    maxHeight: '92%',
-  },
-  sheetHeader: {
-    backgroundColor: ACCENT,
-    paddingHorizontal: 20, paddingTop: 0, paddingBottom: 16,
-    borderTopLeftRadius: 24, borderTopRightRadius: 24,
-  },
+  sheet: { ...UI.hoja, maxHeight: '92%' },
+  sheetHeader: { ...UI.hojaCabecera },
   dragArea: { alignItems: 'center', paddingTop: 10, marginBottom: 8 },
-  dragPill: { width: 36, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.3)' },
+  dragPill: { ...UI.hojaPastilla },
   titleRow: { flexDirection: 'row', alignItems: 'center' },
-  sheetTitulo: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
-  sheetSub:    { color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: 2 },
-  closeBtn: {
-    width: 32, height: 32, borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  closeTxt: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
+  sheetTitulo: { ...UI.hojaTitulo },
+  sheetSub:    { ...UI.hojaSub, marginTop: 2 },
+  closeBtn: { ...UI.hojaCerrar },
+  closeTxt: { ...UI.hojaCerrarTxt },
 
   body: { paddingHorizontal: 18, paddingTop: 16 },
 
   campo:      { marginBottom: 14 },
-  campoLabel:    { fontSize: 12, fontWeight: '700', color: '#475569', marginBottom: 6 },
+  campoLabel:    { ...UI.etiqueta, marginBottom: 6 },
   campoOpcional: { fontSize: 11, fontWeight: '500', color: '#94A3B8' },
-  input: {
-    borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 12,
-    paddingHorizontal: 14, paddingVertical: 11,
-    fontSize: 14, color: '#1e293b', backgroundColor: '#F8FAFC',
-  },
+  input: { ...UI.campo },
 
   /* Botón selector de fecha / hora */
-  pickerBtn: {
-    flexDirection: 'row', alignItems: 'center',
-    borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 12,
-    paddingHorizontal: 14, paddingVertical: 11,
-    backgroundColor: '#F8FAFC',
-  },
+  pickerBtn: { ...UI.campoFila },
   pickerBtnTxt:         { flex: 1, fontSize: 14, color: '#1e293b', fontWeight: '500' },
   pickerBtnPlaceholder: { flex: 1, fontSize: 14, color: '#94A3B8' },
   pickerBtnIco:         { fontSize: 15, marginLeft: 6 },
 
   /* Sección separadora */
-  seccionHeader: {
-    flexDirection: 'row', alignItems: 'center',
-    gap: 8, marginBottom: 12, marginTop: 4,
-  },
-  seccionLinea:  { flex: 1, height: 1, backgroundColor: '#E2E8F0' },
-  seccionLabel:  { fontSize: 10, fontWeight: '800', color: '#94A3B8', letterSpacing: 0.8 },
 
   filaHoras: { flexDirection: 'row', marginBottom: 0 },
 
   /* Resumen calculado */
-  resumenBox: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: '#FFFBEB', borderRadius: 12,
-    padding: 12, marginBottom: 14,
-    borderWidth: 1, borderColor: '#FDE68A',
-  },
+  resumenBox: { ...UI.panel, flexDirection: 'row', gap: 8, marginBottom: 14 },
   resumenBoxDoble: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
   resumenFila:     { flexDirection: 'row', alignItems: 'center', gap: 8, width: '100%' },
   resumenIco:  { fontSize: 16 },
@@ -2665,24 +2376,13 @@ const sf = StyleSheet.create({
     borderWidth: 1, borderColor: '#E2E8F0',
   },
   toggleBtns:     { flexDirection: 'row', gap: 8 },
-  toggleBtn: {
-    paddingHorizontal: 18, paddingVertical: 9,
-    borderRadius: 10, borderWidth: 1.5, borderColor: '#CBD5E1',
-    backgroundColor: '#fff',
-  },
+  toggleBtn: { ...UI.opcion },
   toggleBtnActivo: {},
-  toggleBtnTxt:    { fontSize: 13, fontWeight: '700', color: '#475569' },
+  toggleBtnTxt:    { ...UI.opcionTxt },
 
   /* Footer */
-  footer: {
-    paddingHorizontal: 18, paddingTop: 10, paddingBottom: 20,
-    borderTopWidth: 1, borderTopColor: '#F1F5F9',
-    backgroundColor: '#fff',
-  },
-  btnGuardar: {
-    backgroundColor: ACCENT, borderRadius: 14,
-    paddingVertical: 15, alignItems: 'center',
-  },
-  btnDisabled:    { backgroundColor: '#CBD5E1' },
-  btnGuardarTxt:  { color: '#fff', fontWeight: 'bold', fontSize: 15 },
+  footer: { ...UI.hojaPie },
+  btnGuardar: { ...UI.boton },
+  btnDisabled:    { ...UI.botonInactivo },
+  btnGuardarTxt:  { ...UI.botonTxt },
 });

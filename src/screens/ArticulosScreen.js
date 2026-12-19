@@ -2,36 +2,18 @@ import React, { useState, useCallback, useEffect } from 'react';
 import {
   View, TouchableOpacity, FlatList, StyleSheet, Modal, ScrollView, ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/Pantalla';
 import { supabase } from '../services/SupabaseService';
 import KeyboardAwareSheet from '../components/KeyboardAwareSheet';
 import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
+import { CampoLabel, Ficha, InfoFila, Seccion } from '../components/ui';
+import { UI } from '../theme';
 
-const ACCENT = '#D97706';
+const ACCENT = '#4F46E5';
 
 /* ── Helpers ─────────────────────────────────────────────────────────────────── */
-function Seccion({ label }) {
-  return (
-    <View style={s.seccion}>
-      <View style={s.seccionLinea} />
-      <Text style={s.seccionLabel}>{label}</Text>
-      <View style={s.seccionLinea} />
-    </View>
-  );
-}
-function CampoLabel({ label }) {
-  return <Text style={s.label}>{label}</Text>;
-}
-function InfoFila({ label, valor }) {
-  if (!valor) return null;
-  return (
-    <View style={s.infoFila}>
-      <Text style={s.infoLabel}>{label}</Text>
-      <Text style={s.infoVal}>{valor}</Text>
-    </View>
-  );
-}
+
 
 /* ── Modal: formulario nuevo / editar artículo ───────────────────────────────── */
 const VACIO = { codigo: '', nombre: '', estado: 'Activo' };
@@ -75,7 +57,7 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAwareSheet onClose={onClose}>
         <View style={sh.sheet}>
-          <View style={[sh.header, { backgroundColor: ACCENT }]}>
+          <View style={sh.header}>
             <View style={sh.dragArea}><View style={sh.dragPill} /></View>
             <View style={sh.titleRow}>
               <View style={{ flex: 1 }}>
@@ -145,7 +127,7 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
           <View style={sh.footer}>
             {error ? <Text style={sh.errorTxt}>{error}</Text> : null}
             <TouchableOpacity
-              style={[sh.btnGuardar, { backgroundColor: ACCENT }, guardando && sh.btnDisabled]}
+              style={[sh.btnGuardar, guardando && sh.btnDisabled]}
               onPress={guardar} disabled={guardando} activeOpacity={0.85}>
               {guardando
                 ? <ActivityIndicator color="#fff" size="small" />
@@ -168,7 +150,7 @@ function ModalVer({ visible, onClose, registro, onEditar }) {
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAwareSheet onClose={onClose}>
         <View style={sh.sheet}>
-          <View style={[sh.header, { backgroundColor: activo ? '#166534' : '#7F1D1D' }]}>
+          <View style={sh.header}>
             <View style={sh.dragArea}><View style={sh.dragPill} /></View>
             <View style={sh.titleRow}>
               <View style={{ flex: 1 }}>
@@ -195,7 +177,7 @@ function ModalVer({ visible, onClose, registro, onEditar }) {
 
           <View style={sh.footer}>
             <TouchableOpacity
-              style={[sh.btnGuardar, { backgroundColor: ACCENT }]}
+              style={sh.btnGuardar}
               onPress={onEditar} activeOpacity={0.85}>
               <Text style={sh.btnGuardarTxt}>✏️  Editar artículo</Text>
             </TouchableOpacity>
@@ -208,22 +190,10 @@ function ModalVer({ visible, onClose, registro, onEditar }) {
 
 /* ── Tarjeta de artículo ─────────────────────────────────────────────────────── */
 function TarjetaArticulo({ item, onPress }) {
-  const activo = item.estado === 'Activo';
   return (
-    <TouchableOpacity style={s.tarjeta} onPress={() => onPress(item)} activeOpacity={0.75}>
-      <View style={[s.barra, { backgroundColor: activo ? '#22C55E' : '#EF4444' }]} />
-      <View style={s.cuerpo}>
-        <View style={s.top}>
-          <Text style={[s.codigoTag, { color: ACCENT }]}>📦 #{item.codigo}</Text>
-          <View style={[s.badge, { backgroundColor: activo ? '#DCFCE7' : '#FEE2E2' }]}>
-            <Text style={[s.badgeTxt, { color: activo ? '#166534' : '#991B1B' }]}>
-              {activo ? '✅ Activo' : '🚫 Deshabilitado'}
-            </Text>
-          </View>
-        </View>
-        <Text style={s.nombreTxt}>{item.nombre}</Text>
-      </View>
-    </TouchableOpacity>
+    <Ficha modulo="articulos" onPress={() => onPress(item)}
+      id={`#${item.codigo}`} estado={item.estado === 'Activo' ? 'Activo' : 'Deshabilitado'}
+      titulo={item.nombre} />
   );
 }
 
@@ -286,15 +256,15 @@ export default function ArticulosScreen({ onMenuPress }) {
 
       {/* KPIs */}
       <View style={s.kpiRow}>
-        <View style={[s.kpi, { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}>
+        <View style={s.kpi}>
           <Text style={[s.kpiNum, { color: ACCENT }]}>{lista.length}</Text>
           <Text style={s.kpiLabel}>Total</Text>
         </View>
-        <View style={[s.kpi, { backgroundColor: '#DCFCE7', borderColor: '#BBF7D0' }]}>
+        <View style={s.kpi}>
           <Text style={[s.kpiNum, { color: '#166534' }]}>{totalActivos}</Text>
           <Text style={s.kpiLabel}>Activos</Text>
         </View>
-        <View style={[s.kpi, { backgroundColor: '#FEE2E2', borderColor: '#FECACA' }]}>
+        <View style={s.kpi}>
           <Text style={[s.kpiNum, { color: '#991B1B' }]}>{totalDeshabilitados}</Text>
           <Text style={s.kpiLabel}>Deshabilitados</Text>
         </View>
@@ -360,64 +330,49 @@ export default function ArticulosScreen({ onMenuPress }) {
 /* ── Estilos ─────────────────────────────────────────────────────────────────── */
 const s = StyleSheet.create({
   screen:        { flex: 1, backgroundColor: '#F8FAFC' },
-  header:        { backgroundColor: '#0B1020', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 },
-  menuBtn:       { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
-  headerTitulo:  { flex: 1, color: '#fff', fontSize: 17, fontWeight: '800', textAlign: 'center', marginHorizontal: 8 },
-  fabBtn:        { width: 36, height: 36, borderRadius: 10, backgroundColor: ACCENT, alignItems: 'center', justifyContent: 'center' },
+  header:        { ...UI.cabecera, flexDirection: 'row' },
+  menuBtn:       { ...UI.cabeceraBoton },
+  headerTitulo:  { ...UI.cabeceraTitulo, flex: 1, marginHorizontal: 8 },
+  fabBtn:        { ...UI.cabeceraAccion },
 
   kpiRow:        { flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
-  kpi:           { flex: 1, borderRadius: 14, borderWidth: 1.5, paddingVertical: 10, alignItems: 'center' },
-  kpiNum:        { fontSize: 22, fontWeight: '900' },
-  kpiLabel:      { fontSize: 10, color: '#64748B', marginTop: 2, fontWeight: '600' },
+  kpi:           { ...UI.kpi, flex: 1 },
+  kpiNum:        { ...UI.kpiValor },
+  kpiLabel:      { ...UI.kpiEtiqueta },
 
-  searchWrap:    { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', marginHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: '#E2E8F0', paddingHorizontal: 12, paddingVertical: 10, gap: 8, marginBottom: 4 },
+  searchWrap:    { ...UI.buscador, marginHorizontal: 14, gap: 8, marginBottom: 4 },
   searchIco:     { fontSize: 16 },
-  searchInput:   { flex: 1, fontSize: 14, color: '#1E293B' },
+  searchInput:   { ...UI.buscadorTxt, flex: 1 },
 
   centrado:      { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 60 },
-  emptyTxt:      { fontSize: 16, fontWeight: '700', color: '#334155' },
-  emptySub:      { fontSize: 13, color: '#94A3B8', marginTop: 4 },
+  emptyTxt:      { ...UI.vacioTitulo },
+  emptySub:      { ...UI.vacioTxt, marginTop: 4 },
 
-  tarjeta:       { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#E2E8F0', marginBottom: 10, overflow: 'hidden', elevation: 1, shadowColor: '#000', shadowOpacity: 0.05, shadowOffset: { width: 0, height: 2 }, shadowRadius: 4 },
-  barra:         { height: 4 },
-  cuerpo:        { padding: 14 },
-  top:           { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-  codigoTag:     { fontSize: 11, fontWeight: '700' },
-  badge:         { borderRadius: 20, paddingHorizontal: 8, paddingVertical: 3 },
-  badgeTxt:      { fontSize: 10, fontWeight: '700' },
-  nombreTxt:     { fontSize: 15, fontWeight: '800', color: '#1E293B' },
 
   // Form
-  label:         { fontSize: 12, fontWeight: '700', color: '#475569', marginTop: 14, marginBottom: 6 },
-  input:         { backgroundColor: '#F8FAFC', borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: '#1E293B' },
+  input:         { ...UI.campo },
 
   estadoRow:     { flexDirection: 'row', gap: 10, marginTop: 6 },
-  estadoBtn:     { flex: 1, borderRadius: 12, borderWidth: 1.5, borderColor: '#E2E8F0', backgroundColor: '#F8FAFC', paddingVertical: 14, alignItems: 'center' },
-  estadoBtnTxt:  { fontSize: 13, color: '#64748B', fontWeight: '600' },
+  estadoBtn:     { ...UI.opcion, flex: 1, alignItems: 'center' },
+  estadoBtnTxt:  { ...UI.opcionTxt },
 
-  seccion:       { flexDirection: 'row', alignItems: 'center', marginTop: 20, marginBottom: 4 },
-  seccionLinea:  { flex: 1, height: 1, backgroundColor: '#E2E8F0' },
-  seccionLabel:  { fontSize: 10, fontWeight: '800', color: '#94A3B8', marginHorizontal: 10, letterSpacing: 1 },
 
-  infoFila:      { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
-  infoLabel:     { width: 110, fontSize: 12, fontWeight: '700', color: '#64748B' },
-  infoVal:       { flex: 1, fontSize: 13, color: '#1E293B', fontWeight: '500' },
 });
 
 const sh = StyleSheet.create({
-  sheet:         { height: '85%', backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
-  header:        { paddingTop: 4, paddingBottom: 16, paddingHorizontal: 16 },
+  sheet:         { ...UI.hoja },
+  header:        { ...UI.hojaCabecera },
   dragArea:      { alignItems: 'center', paddingTop: 8, paddingBottom: 10 },
-  dragPill:      { width: 36, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)' },
+  dragPill:      { ...UI.hojaPastilla },
   titleRow:      { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  titulo:        { color: '#fff', fontSize: 17, fontWeight: '800' },
-  sub:           { color: 'rgba(255,255,255,0.75)', fontSize: 12, marginTop: 2 },
-  closeBtn:      { width: 32, height: 32, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
-  closeTxt:      { color: '#fff', fontSize: 16, fontWeight: '700' },
+  titulo:        { ...UI.hojaTitulo },
+  sub:           { ...UI.hojaSub, marginTop: 2 },
+  closeBtn:      { ...UI.hojaCerrar },
+  closeTxt:      { ...UI.hojaCerrarTxt },
   body:          { flex: 1, paddingHorizontal: 16 },
-  footer:        { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, borderTopWidth: 1, borderTopColor: '#F1F5F9' },
-  btnGuardar:    { borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
-  btnDisabled:   { opacity: 0.5 },
-  btnGuardarTxt: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  footer:        { ...UI.hojaPie },
+  btnGuardar:    { ...UI.boton },
+  btnDisabled:   { ...UI.botonInactivo },
+  btnGuardarTxt: { ...UI.botonTxt },
   errorTxt:      { color: '#DC2626', fontSize: 12, marginBottom: 8, textAlign: 'center' },
 });

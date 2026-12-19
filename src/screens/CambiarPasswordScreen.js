@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import {
   View, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, ScrollView, Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/Pantalla';
 import { supabase } from '../services/SupabaseService';
 import { Text, TextInput } from '../components/AppText';
 
@@ -17,7 +17,7 @@ export default function CambiarPasswordScreen({ nombre, onCambiado }) {
     : nuevaPass.length < 12 ? 2
     : 3;
 
-  const fortalezaColor  = ['#E0E0E0', '#F44336', '#FF9800', '#4CAF50'][fortaleza];
+  const fortalezaColor  = ['#E2E8F0', '#DC2626', '#FF9800', '#4F46E5'][fortaleza];
   const fortalezaTexto  = ['', 'Muy corta', 'Aceptable', 'Segura'][fortaleza];
   const coinciden       = nuevaPass === confirmaPass && confirmaPass.length > 0;
 
@@ -79,7 +79,7 @@ export default function CambiarPasswordScreen({ nombre, onCambiado }) {
           <TextInput
             style={styles.input}
             placeholder="Mínimo 8 caracteres"
-            placeholderTextColor="#B0B0B0"
+            placeholderTextColor="#94A3B8"
             value={nuevaPass}
             onChangeText={setNuevaPass}
             secureTextEntry={!verPass}
@@ -95,7 +95,7 @@ export default function CambiarPasswordScreen({ nombre, onCambiado }) {
           <View style={styles.fortalezaWrap}>
             <View style={styles.barrasWrap}>
               {[1, 2, 3].map(i => (
-                <View key={i} style={[styles.barra, { backgroundColor: fortaleza >= i ? fortalezaColor : '#E0E0E0' }]} />
+                <View key={i} style={[styles.barra, { backgroundColor: fortaleza >= i ? fortalezaColor : '#E2E8F0' }]} />
               ))}
             </View>
             <Text style={[styles.fortalezaTxt, { color: fortalezaColor }]}>{fortalezaTexto}</Text>
@@ -105,12 +105,12 @@ export default function CambiarPasswordScreen({ nombre, onCambiado }) {
         {/* Campo confirmar */}
         <Text style={[styles.label, { marginTop: 16 }]}>CONFIRMAR CONTRASEÑA</Text>
         <View style={[styles.inputWrap, confirmaPass.length > 0 && {
-          borderColor: coinciden ? '#4CAF50' : '#F44336',
+          borderColor: coinciden ? '#4F46E5' : '#DC2626',
         }]}>
           <TextInput
             style={styles.input}
             placeholder="Repite la contraseña"
-            placeholderTextColor="#B0B0B0"
+            placeholderTextColor="#94A3B8"
             value={confirmaPass}
             onChangeText={setConfirmaPass}
             secureTextEntry={!verPass}
@@ -145,44 +145,44 @@ const styles = StyleSheet.create({
 
   iconWrap: {
     width: 80, height: 80, borderRadius: 24,
-    backgroundColor: '#FFF8E1', borderWidth: 2, borderColor: '#FFB300',
+    backgroundColor: '#FEF3C7', borderWidth: 2, borderColor: '#B45309',
     alignItems: 'center', justifyContent: 'center',
     marginBottom: 20,
   },
   icon: { fontSize: 36 },
 
   titulo: {
-    fontSize: 22, fontWeight: 'bold', color: '#1a2a1a',
+    fontSize: 22, fontWeight: 'bold', color: '#0F172A',
     textAlign: 'center', marginBottom: 8,
   },
   subtitulo: {
-    fontSize: 14, color: '#666', textAlign: 'center',
+    fontSize: 14, color: '#64748B', textAlign: 'center',
     lineHeight: 20, marginBottom: 20,
   },
 
   aviso: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: '#FFF3E0', borderWidth: 1, borderColor: '#FFB300',
+    backgroundColor: '#FEF3C7', borderWidth: 1, borderColor: '#B45309',
     borderRadius: 12, padding: 12, marginBottom: 28, width: '100%',
   },
   avisoIco: { fontSize: 18 },
-  avisoTxt: { fontSize: 13, color: '#E65100', flex: 1, lineHeight: 18 },
+  avisoTxt: { fontSize: 13, color: '#B45309', flex: 1, lineHeight: 18 },
 
   label: {
     alignSelf: 'flex-start',
     fontSize: 10, fontWeight: '700', letterSpacing: 1.2,
-    color: '#666', marginBottom: 8,
+    color: '#64748B', marginBottom: 8,
   },
   inputWrap: {
     flexDirection: 'row', alignItems: 'center',
-    width: '100%', borderWidth: 1.5, borderColor: '#DDD',
+    width: '100%', borderWidth: 1.5, borderColor: '#E2E8F0',
     borderRadius: 14, paddingHorizontal: 14, backgroundColor: '#fff',
     marginBottom: 4,
   },
   input: {
     flex: 1,
     paddingVertical: Platform.OS === 'ios' ? 14 : 11,
-    fontSize: 15, color: '#1a2a1a',
+    fontSize: 15, color: '#0F172A',
   },
   eye: { fontSize: 18, opacity: 0.6, padding: 4 },
 
@@ -195,11 +195,11 @@ const styles = StyleSheet.create({
   fortalezaTxt: { fontSize: 11, fontWeight: '600' },
 
   btn: {
-    width: '100%', backgroundColor: '#1B5E20',
+    width: '100%', backgroundColor: '#4338CA',
     borderRadius: 14, paddingVertical: 16,
     alignItems: 'center', marginTop: 28,
     elevation: 4,
-    shadowColor: '#1B5E20', shadowOpacity: 0.4,
+    shadowColor: '#4338CA', shadowOpacity: 0.4,
     shadowOffset: { width: 0, height: 4 }, shadowRadius: 10,
   },
   btnDis: { backgroundColor: '#A0A0A0', elevation: 0, shadowOpacity: 0 },

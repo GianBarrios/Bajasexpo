@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   ScrollView, StyleSheet, View, TouchableOpacity, ActivityIndicator,
 } from 'react-native';
-import { CampoForm, SeccionHeader } from '../components/FormField';
+import { CampoForm, CampoLineas, SeccionHeader } from '../components/FormField';
 import { buscarEquipoPorActivo } from '../services/InventarioService';
 import { Text } from '../components/AppText';
 
@@ -71,7 +71,7 @@ export default function DiagnosticoTab({ data, onChange }) {
       {/* Indicador de búsqueda */}
       {buscando && (
         <View style={styles.buscandoWrap}>
-          <ActivityIndicator size="small" color="#2E7D32" />
+          <ActivityIndicator size="small" color="#4F46E5" />
           <Text style={styles.buscandoTxt}>Buscando en inventario...</Text>
         </View>
       )}
@@ -118,9 +118,9 @@ export default function DiagnosticoTab({ data, onChange }) {
       </View>
 
       <SeccionHeader titulo="DIAGNÓSTICO" icono="🔧" />
-      <CampoForm label="Descripción de la Falla" value={data.descripcionFalla} onChangeText={set('descripcionFalla')} multiline />
-      <CampoForm label="Causa de la Falla" value={data.causaFalla} onChangeText={set('causaFalla')} multiline />
-      <CampoForm label="Solución" value={data.solucion} onChangeText={set('solucion')} multiline />
+      <CampoLineas label="Descripción de la Falla" value={data.descripcionFalla} onChangeText={set('descripcionFalla')} />
+      <CampoLineas label="Causa de la Falla" value={data.causaFalla} onChangeText={set('causaFalla')} />
+      <CampoLineas label="Solución" value={data.solucion} onChangeText={set('solucion')} />
       <CampoForm label="Observaciones (Listar SW Licenciado)" value={data.observaciones} onChangeText={set('observaciones')} multiline />
 
       <View style={{ height: 40 }} />
@@ -129,7 +129,7 @@ export default function DiagnosticoTab({ data, onChange }) {
 }
 
 const styles = StyleSheet.create({
-  scroll:   { flex: 1, backgroundColor: '#F5F5F5' },
+  scroll:   { flex: 1, backgroundColor: '#F1F5F9' },
   content:  { padding: 16 },
   row:      { flexDirection: 'row' },
   half:     { flex: 1 },
@@ -140,15 +140,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center',
     gap: 8, marginBottom: 10,
   },
-  buscandoTxt: { fontSize: 12, color: '#888' },
+  buscandoTxt: { fontSize: 12, color: '#64748B' },
 
   // Banner de inventario encontrado
   banner: {
     flexDirection: 'row',
-    backgroundColor: '#E8F5E9',
+    backgroundColor: '#EEF0FF',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#A5D6A7',
+    borderColor: '#C7D2FE',
     padding: 12,
     marginBottom: 14,
     gap: 10,
@@ -156,16 +156,16 @@ const styles = StyleSheet.create({
   bannerIcono:  { justifyContent: 'flex-start', paddingTop: 2 },
   bannerIco:    { fontSize: 24 },
   bannerCuerpo: { flex: 1 },
-  bannerTitulo: { fontSize: 13, fontWeight: 'bold', color: '#1B5E20', marginBottom: 2 },
+  bannerTitulo: { fontSize: 13, fontWeight: 'bold', color: '#4338CA', marginBottom: 2 },
   bannerDetalle:{ fontSize: 12, color: '#388E3C', marginBottom: 1 },
   bannerBtns:   { flexDirection: 'row', gap: 8, marginTop: 10 },
   btnAutocompletar: {
-    backgroundColor: '#2E7D32', borderRadius: 8,
+    backgroundColor: '#4F46E5', borderRadius: 8,
     paddingHorizontal: 14, paddingVertical: 7,
   },
   btnAutocompletarTxt: { color: '#fff', fontSize: 13, fontWeight: 'bold' },
   btnDescartar: {
-    borderWidth: 1, borderColor: '#A5D6A7',
+    borderWidth: 1, borderColor: '#C7D2FE',
     borderRadius: 8, paddingHorizontal: 14, paddingVertical: 7,
   },
   btnDescartarTxt: { color: '#388E3C', fontSize: 13 },

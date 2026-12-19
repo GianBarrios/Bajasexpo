@@ -18,6 +18,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text, TextInput } from './AppText';
+import { UI } from '../theme';
+import { sinIconos } from '../constants/iconos';
 
 export default function SelectorLista({
   label, value, onChange, opciones = [], placeholder = 'Seleccionar',
@@ -44,10 +46,10 @@ export default function SelectorLista({
 
   return (
     <View style={{ marginBottom: 12 }}>
-      {!!label && <Text style={{ fontSize: 12, color: '#64748b', marginBottom: 4, fontWeight: '600' }}>{label}</Text>}
+      {!!label && <Text style={UI.etiqueta}>{sinIconos(label)}</Text>}
       <TouchableOpacity
         disabled={disabled}
-        style={{ backgroundColor: disabled ? '#F1F5F9' : '#f8fafc', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+        style={[UI.campoFila, disabled && UI.campoLectura]}
         onPress={() => setAbierto(true)} activeOpacity={0.7}>
         <Text style={{ flex: 1, fontSize: 14, color: tieneValor ? '#1e293b' : '#94a3b8' }} numberOfLines={1}>{texto}</Text>
         {cargando ? <ActivityIndicator size="small" color="#94a3b8" /> : <Text style={{ fontSize: 14, color: '#94a3b8' }}>▾</Text>}
@@ -61,7 +63,7 @@ export default function SelectorLista({
               <Text style={{ color: '#fff', fontSize: 16 }}>✕</Text>
             </TouchableOpacity>
             <Text style={{ flex: 1, color: '#fff', fontSize: 16, fontWeight: 'bold', textAlign: 'center' }} numberOfLines={1}>
-              {(label || placeholder).replace(/^[^\wÁÉÍÓÚÑáéíóúñ]+/, '')}
+              {sinIconos(label || placeholder)}
             </Text>
             <View style={{ width: 36 }} />
           </View>

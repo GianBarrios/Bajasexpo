@@ -8,13 +8,15 @@ import React, { useState, useCallback, useEffect } from 'react';
 import {
   View, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIndicator, Platform, Image, KeyboardAvoidingView, FlatList,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/Pantalla';
 import * as ImagePicker from 'expo-image-picker';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { generarSalaMeetingPDF } from '../services/PdfSalaMeetingService';
 import { supabase } from '../services/SupabaseService';
 import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
+import { UI } from '../theme';
+import { sinIconos } from '../constants/iconos';
 
 const ITEMS = [
   { key: 'apagador_luces',    label: 'Apagador de Luces' },
@@ -58,7 +60,7 @@ function CampoFecha({ label, value, onChange }) {
       <TouchableOpacity
         style={[s.campoInput, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
         onPress={() => setShow(true)} activeOpacity={0.7}>
-        <Text style={{ fontSize: 14, color: value ? '#263238' : '#90A4AE' }}>
+        <Text style={{ fontSize: 14, color: value ? '#0F172A' : '#94A3B8' }}>
           {value || 'Seleccionar fecha'}
         </Text>
         <Text style={{ fontSize: 16 }}>📅</Text>
@@ -87,7 +89,7 @@ function Campo({ label, value, onChange, multiline = false, placeholder = '' }) 
         value={value}
         onChangeText={text => onChange(text.toUpperCase())}
         placeholder={placeholder}
-        placeholderTextColor="#B0BEC5"
+        placeholderTextColor="#CBD5E1"
         multiline={multiline}
         autoCapitalize="characters"
       />
@@ -192,7 +194,7 @@ export default function SalaMeetingScreen({ onMenuPress }) {
         observaciones,
         checklist,
       });
-      Alert.alert('✅ Listo', 'PDF generado y guardado en historial.');
+      Alert.alert('Listo', 'PDF generado y guardado en historial.');
     } catch (e) {
       console.error(e);
       Alert.alert('Error', e.message || 'No se pudo generar el PDF.');
@@ -297,7 +299,7 @@ export default function SalaMeetingScreen({ onMenuPress }) {
           <View style={s.tabs}>
             {TABS.map(t => (
               <TouchableOpacity key={t.key} style={[s.tab, seccion === t.key && s.tabActivo]} onPress={() => setSeccion(t.key)} activeOpacity={0.7}>
-                <Text style={[s.tabTxt, seccion === t.key && s.tabTxtActivo]} numberOfLines={1}>{t.label}</Text>
+                <Text style={[s.tabTxt, seccion === t.key && s.tabTxtActivo]} numberOfLines={1}>{sinIconos(t.label)}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -369,71 +371,70 @@ export default function SalaMeetingScreen({ onMenuPress }) {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#F4F6FB' },
-  header: { backgroundColor: '#0B1020', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 },
-  menuBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
-  menuIco: { color: '#fff', fontSize: 18 },
-  headerTitulo: { flex: 1, color: '#fff', fontSize: 16, fontWeight: 'bold', textAlign: 'center', marginHorizontal: 8 },
-  tabs: { flexDirection: 'row', backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#E8EDE8', elevation: 2 },
-  tab: { flex: 1, paddingVertical: 11, alignItems: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  tabActivo: { borderBottomColor: '#4F46E5' },
-  tabTxt: { fontSize: 11.5, color: '#78909C', fontWeight: '500' },
-  tabTxtActivo: { color: '#4F46E5', fontWeight: '700' },
+  header: { ...UI.cabecera, flexDirection: 'row' },
+  menuBtn: { ...UI.cabeceraBoton },
+  headerTitulo: { ...UI.cabeceraTitulo, flex: 1, marginHorizontal: 8 },
+  tabs: { ...UI.pestanas },
+  tab: { ...UI.pestana },
+  tabActivo: { ...UI.pestanaActiva },
+  tabTxt: { ...UI.pestanaTxt },
+  tabTxtActivo: { ...UI.pestanaTxtActiva },
   scroll: { flex: 1 },
   content: { padding: 16, paddingBottom: 24 },
-  secTitulo: { fontSize: 15, fontWeight: '800', color: '#1a2a1a', marginBottom: 12, marginTop: 4 },
-  secDesc: { fontSize: 12.5, color: '#78909C', marginBottom: 14, lineHeight: 18 },
+  secTitulo: { ...UI.tituloSeccion, marginBottom: 12, marginTop: 4 },
+  secDesc: { fontSize: 12.5, color: '#64748B', marginBottom: 14, lineHeight: 18 },
   campo: { marginBottom: 14 },
-  campoLabel: { fontSize: 12.5, fontWeight: '600', color: '#455A64', marginBottom: 5 },
-  campoInput: { borderWidth: 1.5, borderColor: '#CFD8DC', borderRadius: 12, paddingHorizontal: 13, paddingVertical: 10, fontSize: 14, color: '#263238', backgroundColor: '#fff' },
-  checkHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: '#E0E0E0', marginBottom: 4 },
-  checkHeaderTxt: { fontSize: 10, fontWeight: '700', color: '#90A4AE', textTransform: 'uppercase', letterSpacing: 0.8 },
+  campoLabel: { ...UI.etiqueta, marginBottom: 5 },
+  campoInput: { ...UI.campo },
+  checkHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: '#E2E8F0', marginBottom: 4 },
+  checkHeaderTxt: { fontSize: 10, fontWeight: '700', color: '#94A3B8', textTransform: 'uppercase', letterSpacing: 0.8 },
   filaCheck: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: '#F4F6FB', gap: 6 },
-  filaNum: { width: 20, fontSize: 11, color: '#90A4AE', fontWeight: '600', textAlign: 'right' },
-  filaLabel: { flex: 1, fontSize: 13, color: '#37474F', lineHeight: 18 },
-  btnSiNo: { width: 38, height: 30, borderRadius: 8, borderWidth: 1.5, borderColor: '#CFD8DC', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FAFAFA' },
+  filaNum: { width: 20, fontSize: 11, color: '#94A3B8', fontWeight: '600', textAlign: 'right' },
+  filaLabel: { flex: 1, fontSize: 13, color: '#334155', lineHeight: 18 },
+  btnSiNo: { width: 38, height: 30, borderRadius: 8, borderWidth: 1.5, borderColor: '#E2E8F0', alignItems: 'center', justifyContent: 'center', backgroundColor: '#F8FAFC' },
   btnSI: { backgroundColor: '#4F46E5', borderColor: '#4F46E5' },
-  btnNO: { backgroundColor: '#EF5350', borderColor: '#EF5350' },
-  btnSiNoTxt: { fontSize: 11, fontWeight: '700', color: '#90A4AE' },
+  btnNO: { backgroundColor: '#DC2626', borderColor: '#DC2626' },
+  btnSiNoTxt: { fontSize: 11, fontWeight: '700', color: '#94A3B8' },
   btnSiNoTxtActivo: { color: '#fff' },
-  fotoCard: { backgroundColor: '#fff', borderRadius: 14, padding: 14, marginBottom: 12, elevation: 1, shadowColor: '#000', shadowOpacity: 0.06, shadowOffset: { width: 0, height: 2 }, shadowRadius: 4 },
-  fotoLabel: { fontSize: 12.5, fontWeight: '700', color: '#455A64', marginBottom: 8 },
+  fotoCard: { ...UI.panel, marginBottom: 12 },
+  fotoLabel: { fontSize: 12.5, fontWeight: '700', color: '#475569', marginBottom: 8 },
   fotoPrev: { width: '100%', height: 180, borderRadius: 10 },
-  fotoCambiar: { textAlign: 'center', color: '#78909C', fontSize: 11.5, marginTop: 5 },
-  fotoVacia: { height: 120, borderRadius: 10, borderWidth: 2, borderStyle: 'dashed', borderColor: '#B0BEC5', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#F4F6FB' },
+  fotoCambiar: { textAlign: 'center', color: '#64748B', fontSize: 11.5, marginTop: 5 },
+  fotoVacia: { height: 120, borderRadius: 10, borderWidth: 2, borderStyle: 'dashed', borderColor: '#CBD5E1', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#F4F6FB' },
   fotoVaciaIco: { fontSize: 32 },
-  fotoVaciaTxt: { fontSize: 13, color: '#90A4AE', fontWeight: '500' },
-  footerBar: { padding: 12, paddingBottom: Platform.OS === 'ios' ? 16 : 12, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#E8EDE8', elevation: 4 },
-  btnGenerar: { backgroundColor: '#4F46E5', borderRadius: 14, paddingVertical: 15, alignItems: 'center', elevation: 3, shadowColor: '#4F46E5', shadowOpacity: 0.4, shadowOffset: { width: 0, height: 3 }, shadowRadius: 6 },
-  btnGenerandoStyle: { backgroundColor: '#9E9E9E', elevation: 0, shadowOpacity: 0 },
-  btnGenerarTxt: { color: '#fff', fontSize: 15, fontWeight: 'bold', letterSpacing: 0.3 },
+  fotoVaciaTxt: { fontSize: 13, color: '#94A3B8', fontWeight: '500' },
+  footerBar: { padding: 12, paddingBottom: Platform.OS === 'ios' ? 16 : 12, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#E2E8F0', elevation: 4 },
+  btnGenerar: { ...UI.boton },
+  btnGenerandoStyle: { ...UI.botonInactivo },
+  btnGenerarTxt: { ...UI.botonTxt },
   // Historial
   histBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.15)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
   histBtnActivo: { backgroundColor: '#fff' },
   histBtnTxt: { color: '#fff', fontSize: 11, fontWeight: '700' },
   histBtnTxtActivo: { color: '#4F46E5' },
-  histHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#E8EDE8' },
-  histHeaderTxt: { fontSize: 14, fontWeight: '700', color: '#1a2a1a' },
+  histHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
+  histHeaderTxt: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
   refreshBtn: { padding: 4 },
   refreshTxt: { fontSize: 16 },
   emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
   emptyIco: { fontSize: 48, marginBottom: 12 },
-  emptyTxt: { fontSize: 15, fontWeight: '700', color: '#37474F', textAlign: 'center', marginBottom: 6 },
-  emptyDesc: { fontSize: 12.5, color: '#90A4AE', textAlign: 'center' },
-  histCard: { backgroundColor: '#fff', borderRadius: 14, padding: 14, marginBottom: 10, elevation: 2, shadowColor: '#000', shadowOpacity: 0.06, shadowOffset: { width: 0, height: 2 }, shadowRadius: 5, borderLeftWidth: 3, borderLeftColor: '#4F46E5' },
+  emptyTxt: { ...UI.vacioTitulo, marginBottom: 6 },
+  emptyDesc: { ...UI.vacioTxt, textAlign: 'center' },
+  histCard: { ...UI.panel, marginBottom: 10 },
   histCardTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
-  histCardFinca: { fontSize: 14, fontWeight: '700', color: '#1a2a1a' },
-  histCardFecha: { fontSize: 11.5, color: '#78909C', marginTop: 1 },
+  histCardFinca: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
+  histCardFecha: { fontSize: 11.5, color: '#64748B', marginTop: 1 },
   histBadges: { flexDirection: 'row', gap: 4 },
   badge: { borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
   badgeTxt: { fontSize: 11, fontWeight: '700' },
-  histArrow: { fontSize: 10, color: '#90A4AE' },
-  histCardTecnico: { fontSize: 12, color: '#546E7A', marginTop: 2 },
-  histCardNombre: { fontSize: 12, color: '#78909C', marginTop: 1 },
+  histArrow: { fontSize: 10, color: '#94A3B8' },
+  histCardTecnico: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  histCardNombre: { fontSize: 12, color: '#64748B', marginTop: 1 },
   histDetalle: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#F4F6FB', gap: 4 },
   histDetalleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   histDetalleIco: { fontSize: 13, fontWeight: '700', width: 16, textAlign: 'center' },
-  histDetalleLbl: { flex: 1, fontSize: 12, color: '#455A64' },
+  histDetalleLbl: { flex: 1, fontSize: 12, color: '#475569' },
   histObs: { marginTop: 8, padding: 8, backgroundColor: '#F4F6FB', borderRadius: 8 },
-  histObsLabel: { fontSize: 11, fontWeight: '700', color: '#546E7A', marginBottom: 2 },
-  histObsTxt: { fontSize: 12, color: '#37474F' },
+  histObsLabel: { fontSize: 11, fontWeight: '700', color: '#64748B', marginBottom: 2 },
+  histObsTxt: { fontSize: 12, color: '#334155' },
 });

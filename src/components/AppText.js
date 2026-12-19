@@ -1,18 +1,17 @@
 /**
- * AppText / AppTextInput — reemplazos de Text y TextInput de React Native que
- * aplican la tipografía de la app (Plus Jakarta Sans) en todas las pantallas.
+ * AppText / AppTextInput — reemplazos de Text y TextInput de React Native.
  *
- * Las pantallas importan `Text` y `TextInput` desde aquí en lugar de
- * 'react-native', y siguen usando fontWeight normalmente: aquí se traduce el
- * peso a la variante de la fuente (Android no aplica bien fontWeight sobre
- * fuentes personalizadas, por eso se elige el archivo de fuente correcto y se
- * quita el fontWeight).
- *
- * Si un estilo ya trae su propio fontFamily, se respeta tal cual.
+ * 1. Tipografía: aplican Plus Jakarta Sans según el fontWeight (Android no combina
+ *    bien fontWeight con fuentes propias, por eso se elige el archivo de fuente).
+ *    Un estilo con su propio fontFamily (p. ej. F.mono) se respeta.
+ * 2. Íconos: los emojis y flechas dentro del texto se dibujan como íconos de línea
+ *    (Ionicons) del mismo tamaño y color que el texto. Ver constants/iconos.js.
  */
 import React from 'react';
 import { Text as RNText, TextInput as RNTextInput, StyleSheet } from 'react-native';
-import { F } from '../theme';
+import { Ionicons } from '@expo/vector-icons';
+import { C, F } from '../theme';
+import { ICONOS, RE_ICONOS } from '../constants/iconos';
 
 const PESOS = {
   '100': F.regular, '200': F.regular, '300': F.regular,
@@ -23,19 +22,36 @@ const PESOS = {
   '800': F.extrabold, '900': F.extrabold,
 };
 
-function conFuente(style) {
-  const plano = StyleSheet.flatten(style) || {};
-  if (plano.fontFamily) return style;
+function conFuente(style, plano) {
+  if (plano.fontFamily) return [style, { fontWeight: 'normal' }];
   const familia = PESOS[String(plano.fontWeight ?? '400')] || F.regular;
   return [style, { fontFamily: familia, fontWeight: 'normal' }];
 }
 
-export function Text({ style, ...props }) {
-  return <RNText {...props} style={conFuente(style)} />;
+function conIconos(children, plano) {
+  return React.Children.map(children, hijo => {
+    if (typeof hijo !== 'string' || !RE_ICONOS.test(hijo)) return hijo;
+    const tam   = plano.fontSize || 14;
+    const color = plano.color || C.t3;
+    return hijo.split(RE_ICONOS).map((parte, i) => {
+      const icono = ICONOS[parte];
+      if (!icono) return parte || null;
+      return (
+        <Ionicons key={i} name={icono.nombre || icono} size={tam + 1}
+          color={icono.color || color} />
+      );
+    });
+  });
+}
+
+export function Text({ style, children, ...props }) {
+  const plano = StyleSheet.flatten(style) || {};
+  return <RNText {...props} style={conFuente(style, plano)}>{conIconos(children, plano)}</RNText>;
 }
 
 export function TextInput({ style, ...props }) {
-  return <RNTextInput {...props} style={conFuente(style)} />;
+  const plano = StyleSheet.flatten(style) || {};
+  return <RNTextInput {...props} style={conFuente(style, plano)} />;
 }
 
 export default Text;

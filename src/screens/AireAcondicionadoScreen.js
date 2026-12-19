@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, TouchableOpacity, FlatList, StyleSheet, Alert, Modal, ScrollView, ActivityIndicator, StatusBar, Platform, KeyboardAvoidingView,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/Pantalla';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -11,6 +11,8 @@ import {
 } from '../services/AcService';
 import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
+import { Ficha, Fila } from '../components/ui';
+import { UI } from '../theme';
 
 // ── Empresas predefinidas ─────────────────────────────────────────────────────
 
@@ -135,7 +137,7 @@ function SelectorEmpresa({ valor, onChange }) {
               value={nuevaEmpresa}
               onChangeText={t => setNuevaEmpresa(t.toUpperCase())}
               placeholder="NOMBRE DE LA EMPRESA"
-              placeholderTextColor="#B0BAC0"
+              placeholderTextColor="#94A3B8"
               autoCapitalize="characters"
               returnKeyType="done"
               onSubmitEditing={confirmarNueva}
@@ -351,7 +353,7 @@ function SelectorRefrigerante({ valor, onChange }) {
             value={nuevo}
             onChangeText={t => setNuevo(t.toUpperCase())}
             placeholder="Ej: R-407C"
-            placeholderTextColor="#B0BAC0"
+            placeholderTextColor="#94A3B8"
             autoCapitalize="characters"
             returnKeyType="done"
             onSubmitEditing={confirmarNuevo}
@@ -431,7 +433,7 @@ function Campo({ label, value, onChange, placeholder, required, keyboard }) {
         value={value}
         onChangeText={handleChange}
         placeholder={placeholder || ''}
-        placeholderTextColor="#B0BAC0"
+        placeholderTextColor="#94A3B8"
         keyboardType={kbType}
         autoCapitalize={keyboard === 'numeric' ? 'none' : 'characters'}
       />
@@ -478,54 +480,17 @@ function CamposFormAc({ form, set }) {
 
 function TarjetaAc({ ac, onPress }) {
   return (
-    <TouchableOpacity style={tst.tarjeta} onPress={() => onPress(ac)} activeOpacity={0.75}>
-      <View style={{ height: 3, backgroundColor: '#1E88E5' }} />
-      <View style={{ padding: 14 }}>
-        <View style={tst.top}>
-          <View style={tst.activoBadge}>
-            <Text style={tst.activoTxt}>{ac.activo || '—'}</Text>
-          </View>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            {ac.estado === 'De baja' && (
-              <View style={tst.bajaBadge}>
-                <Text style={tst.bajaTxt}>De baja</Text>
-              </View>
-            )}
-            {!!ac.capacidad && (
-              <View style={tst.capBadge}>
-                <Text style={tst.capTxt}>{ac.capacidad} BTU</Text>
-              </View>
-            )}
-          </View>
-        </View>
-        <Text style={tst.marca}>{ac.marca || 'Sin marca'}</Text>
-        {(!!ac.empresa || !!ac.unidadNegocio) && (
-          <View style={tst.numRow}>
-            {!!ac.empresa && (
-              <View style={tst.numChip}>
-                <Text style={tst.numLabel}>Empresa</Text>
-                <Text style={tst.numVal}>{ac.empresa}</Text>
-              </View>
-            )}
-            {!!ac.unidadNegocio && (
-              <View style={tst.numChip}>
-                <Text style={tst.numLabel}>Unidad de Negocio</Text>
-                <Text style={tst.numVal}>{ac.unidadNegocio}</Text>
-              </View>
-            )}
-          </View>
-        )}
-        <Text style={tst.sub}>
-          {[ac.ubicacion, ac.cultivo, ac.area].filter(Boolean).join('  ·  ') || '—'}
-        </Text>
-        {ac.refrigeranteGrs > 0 && (
-          <View style={tst.refRow}>
-            <Text style={tst.refLabel}>Refrigerante: </Text>
-            <Text style={tst.refVal}>{ac.refrigerante || '—'}  ·  {ac.refrigeranteGrs} grs</Text>
-          </View>
-        )}
-      </View>
-    </TouchableOpacity>
+    <Ficha modulo="inventario_ac" onPress={() => onPress(ac)}
+      id={ac.activo} estado={ac.estado || 'Activo'}
+      titulo={ac.marca || 'Sin marca'} subtitulo={ac.empresa}
+      datos={[
+        ['Capacidad', ac.capacidad ? `${ac.capacidad} BTU` : ''],
+        ['Refrigerante', ac.refrigeranteGrs > 0 ? `${ac.refrigerante || '—'} · ${ac.refrigeranteGrs} g` : ''],
+        ['Ubicación', ac.ubicacion],
+        ['Área', ac.area],
+        ['Unidad de negocio', ac.unidadNegocio],
+        ['Cultivo', ac.cultivo],
+      ]} />
   );
 }
 
@@ -585,11 +550,11 @@ function ModalDetalle({ ac, visible, onClose, onGuardado, onEliminado }) {
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {modo === 'ver' && (
               <TouchableOpacity onPress={() => setModo('editar')} style={det.btnEdit}>
-                <View style={det.btnEditInner}><Text style={{ fontSize: 16 }}>✏️</Text></View>
+                <View style={det.btnEditInner}><Text style={{ fontSize: 16, color: '#fff' }}>✏️</Text></View>
               </TouchableOpacity>
             )}
             <TouchableOpacity onPress={handleEliminar} style={det.btnDel}>
-              <View style={det.btnDelInner}><Text style={{ fontSize: 16 }}>🗑</Text></View>
+              <View style={det.btnDelInner}><Text style={{ fontSize: 16, color: '#fff' }}>🗑</Text></View>
             </TouchableOpacity>
           </View>
         </View>
@@ -637,14 +602,6 @@ function ModalDetalle({ ac, visible, onClose, onGuardado, onEliminado }) {
   );
 }
 
-function Fila({ label, valor, highlight }) {
-  return (
-    <View style={det.fila}>
-      <Text style={det.filaLabel}>{label}</Text>
-      <Text style={[det.filaValor, highlight && det.filaHighlight]}>{valor || '—'}</Text>
-    </View>
-  );
-}
 
 // ── Modal nuevo ───────────────────────────────────────────────────────────────
 
@@ -671,7 +628,7 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
       onClose();
       if (nuevo?._offline) {
         Alert.alert(
-          '⚠️ Guardado sin internet',
+          'Guardado sin internet',
           'El equipo se guardó en el dispositivo y se sincronizará automáticamente cuando recuperes la conexión.',
           [{ text: 'Entendido' }]
         );
@@ -753,28 +710,28 @@ export default function AireAcondicionadoScreen({ onMenuPress }) {
         <TextInput
           style={lst.buscador}
           placeholder="Activo, empresa, marca, cultivo..."
-          placeholderTextColor="#B0BAC0"
+          placeholderTextColor="#94A3B8"
           value={query}
           onChangeText={setQuery}
           returnKeyType="search"
         />
         {query.length > 0 && (
           <TouchableOpacity onPress={() => setQuery('')} hitSlop={{ top:8,bottom:8,left:8,right:8 }}>
-            <Text style={{ color: '#B0B8B0', fontSize: 15 }}>✕</Text>
+            <Text style={{ color: '#94A3B8', fontSize: 15 }}>✕</Text>
           </TouchableOpacity>
         )}
       </View>
 
       <View style={{ paddingHorizontal: 16, marginBottom: 4 }}>
-        <Text style={{ fontSize: 12, color: '#6B7B6B' }}>
+        <Text style={{ fontSize: 12, color: '#64748B' }}>
           {cargando ? 'Cargando...' : `${equipos.length} equipo${equipos.length !== 1 ? 's' : ''}`}
         </Text>
       </View>
 
       {cargando ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color="#1E88E5" size="large" />
-          <Text style={{ color: '#9E9E9E', marginTop: 12 }}>Cargando equipos...</Text>
+          <ActivityIndicator color="#4F46E5" size="large" />
+          <Text style={{ color: '#94A3B8', marginTop: 12 }}>Cargando equipos...</Text>
         </View>
       ) : (
         <FlatList
@@ -785,18 +742,18 @@ export default function AireAcondicionadoScreen({ onMenuPress }) {
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={() => (
             <View style={{ alignItems: 'center', paddingTop: 60, paddingHorizontal: 32 }}>
-              <View style={{ width: 80, height: 80, borderRadius: 24, backgroundColor: '#E3F2FD', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
+              <View style={{ width: 80, height: 80, borderRadius: 24, backgroundColor: '#EEF0FF', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
                 <Text style={{ fontSize: 40 }}>❄️</Text>
               </View>
-              <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#3a4a3a', marginBottom: 8 }}>
+              <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#0F172A', marginBottom: 8 }}>
                 {query ? 'Sin resultados' : 'Sin equipos registrados'}
               </Text>
-              <Text style={{ fontSize: 13, color: '#8A9A8A', textAlign: 'center', lineHeight: 20, marginBottom: 28 }}>
+              <Text style={{ fontSize: 13, color: '#64748B', textAlign: 'center', lineHeight: 20, marginBottom: 28 }}>
                 {query ? `No se encontraron equipos para "${query}"` : 'Toca "+ Nuevo" para registrar el primer equipo.'}
               </Text>
               {!query && (
                 <TouchableOpacity
-                  style={{ backgroundColor: '#1E88E5', borderRadius: 14, paddingHorizontal: 28, paddingVertical: 13 }}
+                  style={{ backgroundColor: '#4F46E5', borderRadius: 14, paddingHorizontal: 28, paddingVertical: 13 }}
                   onPress={() => setModalNuevo(true)}
                 >
                   <Text style={{ color: '#fff', fontSize: 14, fontWeight: 'bold' }}>＋ Registrar equipo</Text>
@@ -827,179 +784,105 @@ export default function AireAcondicionadoScreen({ onMenuPress }) {
 
 const sf = StyleSheet.create({
   campoWrap:  { marginBottom: 14 },
-  campoLabel: { fontSize: 12, fontWeight: '700', color: '#555', marginBottom: 5, textTransform: 'uppercase', letterSpacing: 0.5 },
-  campoInput: {
-    borderWidth: 1, borderColor: '#D8E4D8', borderRadius: 12,
-    paddingHorizontal: 14, paddingVertical: 11,
-    fontSize: 14, color: '#1a2a1a', backgroundColor: '#FAFCFA',
-  },
-  campoInputReadonly: {
-    borderWidth: 1, borderColor: '#A5D6A7', borderRadius: 12,
-    paddingHorizontal: 14, paddingVertical: 13, backgroundColor: '#E8F5E9',
-  },
-  campoReadonlyTxt: { fontSize: 15, color: '#1B5E20', fontWeight: '700' },
+  campoLabel: { ...UI.etiqueta, marginBottom: 5 },
+  campoInput: { ...UI.campo },
+  campoInputReadonly: { ...UI.campoLectura },
+  campoReadonlyTxt: { fontSize: 15, color: '#4338CA', fontWeight: '700' },
 
   // Fecha
-  fechaInput: {
-    borderWidth: 1, borderColor: '#D8E4D8', borderRadius: 12,
-    paddingHorizontal: 14, paddingVertical: 12, backgroundColor: '#FAFCFA',
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-  },
-  fechaTxt:         { fontSize: 14, color: '#1a2a1a' },
-  fechaPlaceholder: { fontSize: 14, color: '#B0BAC0' },
+  fechaInput: { ...UI.campoFila },
+  fechaTxt:         { fontSize: 14, color: '#0F172A' },
+  fechaPlaceholder: { fontSize: 14, color: '#94A3B8' },
 
   // Selector genérico
   selectorWrap:  { marginBottom: 14 },
-  selectorLabel: { fontSize: 12, fontWeight: '700', color: '#555', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
+  selectorLabel: { ...UI.etiqueta, marginBottom: 8 },
   selectorRow:   { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  selectorBtn: {
-    paddingHorizontal: 14, paddingVertical: 9,
-    borderRadius: 10, borderWidth: 1.5, borderColor: '#D0D8E8', backgroundColor: '#F5F7FF',
-  },
-  selectorBtnActivo:    { backgroundColor: '#1E88E5', borderColor: '#1565C0' },
-  selectorBtnTxt:       { fontSize: 13, color: '#555', fontWeight: '600' },
-  selectorBtnTxtActivo: { color: '#fff' },
+  selectorBtn: { ...UI.opcion },
+  selectorBtnActivo:    { ...UI.opcionActiva },
+  selectorBtnTxt:       { ...UI.opcionTxt },
+  selectorBtnTxtActivo: { ...UI.opcionTxtActiva },
 
   // Empresa
-  empresaBtn: {
-    paddingHorizontal: 14, paddingVertical: 12,
-    borderRadius: 12, borderWidth: 1.5, borderColor: '#D0D8E8',
-    backgroundColor: '#F5F7FF',
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-  },
-  empresaBtnActivo:    { backgroundColor: '#1E88E5', borderColor: '#1565C0' },
-  empresaBtnTxt:       { flex: 1, fontSize: 13, color: '#455A64', fontWeight: '600', lineHeight: 18 },
-  empresaBtnTxtActivo: { color: '#fff' },
+  empresaBtn: { ...UI.opcion, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  empresaBtnActivo:    { ...UI.opcionActiva },
+  empresaBtnTxt:       { ...UI.opcionTxt, flex: 1 },
+  empresaBtnTxtActivo: { ...UI.opcionTxtActiva },
   empresaCheckmark:    { color: '#fff', fontSize: 15, fontWeight: 'bold', marginLeft: 8 },
-  empresaBtnOtro: {
-    paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12,
-    borderWidth: 1.5, borderColor: '#A5D6A7', borderStyle: 'dashed',
-    backgroundColor: '#F1F8E9', alignItems: 'center',
-  },
-  empresaBtnOtroTxt: { fontSize: 13, color: '#2E7D32', fontWeight: '700' },
+  empresaBtnOtro: { ...UI.botonSecundario },
+  empresaBtnOtroTxt: { ...UI.botonSecundarioTxt },
   empresaInputBox: {
-    borderWidth: 1.5, borderColor: '#90CAF9', borderRadius: 12,
-    padding: 12, backgroundColor: '#E3F2FD',
+    borderWidth: 1.5, borderColor: '#C7D2FE', borderRadius: 12,
+    padding: 12, backgroundColor: '#EEF0FF',
   },
-  empresaInputField: {
-    borderWidth: 1, borderColor: '#BBDEFB', borderRadius: 10,
-    paddingHorizontal: 12, paddingVertical: 10,
-    fontSize: 14, color: '#1a2a1a', backgroundColor: '#fff',
-  },
+  empresaInputField: { ...UI.campo },
   empresaBtnCancelar: {
     flex: 1, paddingVertical: 10, borderRadius: 10,
-    backgroundColor: '#EF5350', alignItems: 'center',
+    backgroundColor: '#DC2626', alignItems: 'center',
   },
   empresaBtnCancelarTxt: { color: '#fff', fontWeight: '700', fontSize: 13 },
   empresaBtnGuardar: {
     flex: 2, paddingVertical: 10, borderRadius: 10,
-    backgroundColor: '#1E88E5', alignItems: 'center',
+    backgroundColor: '#4F46E5', alignItems: 'center',
   },
   empresaBtnGuardarTxt: { color: '#fff', fontWeight: '700', fontSize: 13 },
 
   // Cultivo
-  cultivoBtn: {
-    flex: 1, paddingVertical: 11, borderRadius: 12,
-    borderWidth: 1.5, borderColor: '#C8E6C9', backgroundColor: '#F1F8E9',
-    alignItems: 'center',
-  },
-  cultivoBtnActivo:    { backgroundColor: '#2E7D32', borderColor: '#1B5E20' },
-  cultivoBtnTxt:       { fontSize: 13, color: '#2E7D32', fontWeight: '700' },
-  cultivoBtnTxtActivo: { color: '#fff' },
+  cultivoBtn: { ...UI.opcion, flex: 1, alignItems: 'center' },
+  cultivoBtnActivo:    { ...UI.opcionActiva },
+  cultivoBtnTxt:       { ...UI.opcionTxt },
+  cultivoBtnTxtActivo: { ...UI.opcionTxtActiva },
   // ── Selector de refrigerante ──
-  refBtn: {
-    paddingHorizontal: 14, paddingVertical: 9,
-    borderRadius: 10, borderWidth: 1.5, borderColor: '#D0D8E8', backgroundColor: '#F5F7FF',
-  },
+  refBtn: { ...UI.opcion },
   refBtnDefault: {
-    borderColor: '#0277BD', backgroundColor: '#E1F5FE',
+    borderColor: '#4F46E5', backgroundColor: '#EEF0FF',
   },
-  refBtnActivo: { backgroundColor: '#0277BD', borderColor: '#01579B' },
-  refBtnTxt:       { fontSize: 13, color: '#555', fontWeight: '600' },
-  refBtnTxtDefault: { color: '#01579B', fontWeight: '700' },
-  refBtnTxtActivo: { color: '#fff', fontWeight: '700' },
-  refBtnOtro: {
-    marginTop: 8, paddingVertical: 10, borderRadius: 10,
-    borderWidth: 1.5, borderColor: '#A5D6A7', borderStyle: 'dashed',
-    backgroundColor: '#F1F8E9', alignItems: 'center',
-  },
-  refBtnOtroTxt: { fontSize: 13, color: '#2E7D32', fontWeight: '700' },
+  refBtnActivo: { ...UI.opcionActiva },
+  refBtnTxt:       { ...UI.opcionTxt },
+  refBtnTxtDefault: { color: '#4338CA', fontWeight: '700' },
+  refBtnTxtActivo: { ...UI.opcionTxtActiva },
+  refBtnOtro: { ...UI.botonSecundario, marginTop: 8 },
+  refBtnOtroTxt: { ...UI.botonSecundarioTxt },
 
   // ── Selector de área ──
-  areaBtn: {
-    flex: 1, paddingVertical: 11, borderRadius: 12,
-    borderWidth: 1.5, borderColor: '#B0BEC5', backgroundColor: '#ECEFF1',
-    alignItems: 'center',
-  },
-  areaBtnActivo:    { backgroundColor: '#0277BD', borderColor: '#01579B' },
-  areaBtnTxt:       { fontSize: 13, color: '#37474F', fontWeight: '700' },
-  areaBtnTxtActivo: { color: '#fff' },
+  areaBtn: { ...UI.opcion, flex: 1, alignItems: 'center' },
+  areaBtnActivo:    { ...UI.opcionActiva },
+  areaBtnTxt:       { ...UI.opcionTxt },
+  areaBtnTxtActivo: { ...UI.opcionTxtActiva },
 
   // ── Selector de estado ──
-  estadoActivo:     { backgroundColor: '#2E7D32', borderColor: '#1B5E20' },
-  estadoBajaActivo: { backgroundColor: '#C62828', borderColor: '#B71C1C' },
+  estadoActivo:     { backgroundColor: '#4F46E5', borderColor: '#4338CA' },
+  estadoBajaActivo: { backgroundColor: '#DC2626', borderColor: '#DC2626' },
 });
 
-const tst = StyleSheet.create({
-  tarjeta: {
-    backgroundColor: '#fff', borderRadius: 16, marginBottom: 10,
-    overflow: 'hidden', elevation: 2,
-    shadowColor: '#000', shadowOpacity: 0.07, shadowOffset: { width: 0, height: 1 }, shadowRadius: 4,
-  },
-  top:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  activoBadge: { backgroundColor: '#E3F2FD', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: '#BBDEFB' },
-  activoTxt:   { color: '#1565C0', fontSize: 12, fontWeight: 'bold' },
-  capBadge:    { backgroundColor: '#E8EAF6', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: '#C5CAE9' },
-  capTxt:      { color: '#3949AB', fontSize: 11, fontWeight: '700' },
-  bajaBadge:   { backgroundColor: '#FFEBEE', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: '#FFCDD2' },
-  bajaTxt:     { color: '#C62828', fontSize: 11, fontWeight: '700' },
-  marca:       { fontSize: 15, fontWeight: 'bold', color: '#1a2a1a', marginBottom: 3 },
-  sub:         { fontSize: 12, color: '#5a6a5a', marginBottom: 4 },
-  numRow:      { flexDirection: 'row', gap: 8, marginBottom: 6, flexWrap: 'wrap' },
-  numChip:     { backgroundColor: '#EEF2FF', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderColor: '#C7D2FE' },
-  numLabel:    { fontSize: 9, color: '#6366F1', fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
-  numVal:      { fontSize: 13, color: '#312E81', fontWeight: '800' },
-  refRow:      { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
-  refLabel:    { fontSize: 11.5, color: '#8A9A8A' },
-  refVal:      { fontSize: 11.5, color: '#1E88E5', fontWeight: '600' },
-});
 
 const lst = StyleSheet.create({
   container:    { flex: 1, backgroundColor: '#F4F6FB' },
-  header:       { backgroundColor: '#0B1020', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, gap: 8 },
+  header:       { ...UI.cabecera, flexDirection: 'row' },
   menuBtn:      {},
-  menuBtnInner: { width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
-  menuIco:      { color: '#fff', fontSize: 18 },
-  headerTitulo: { flex: 1, color: '#fff', fontSize: 17, fontWeight: 'bold', textAlign: 'center' },
-  nuevoBtn:     { backgroundColor: '#1E88E5', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6 },
-  nuevoBtnTxt:  { color: '#fff', fontSize: 13, fontWeight: 'bold' },
-  buscadorWrap: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', margin: 12,
-    borderRadius: 14, borderWidth: 1, borderColor: '#D8E4EE', paddingHorizontal: 12,
-    elevation: 2, shadowColor: '#000', shadowOpacity: 0.06, shadowOffset: { width: 0, height: 1 }, shadowRadius: 4,
-  },
+  menuBtnInner: { ...UI.cabeceraBoton },
+  headerTitulo: { ...UI.cabeceraTitulo, flex: 1 },
+  nuevoBtn:     { ...UI.cabeceraAccion },
+  nuevoBtnTxt:  { ...UI.cabeceraAccionTxt },
+  buscadorWrap: { ...UI.buscador, margin: 12 },
   buscadorIco: { fontSize: 16, marginRight: 8, opacity: 0.5 },
-  buscador:    { flex: 1, paddingVertical: 11, fontSize: 14, color: '#1a2a2a' },
+  buscador:    { ...UI.buscadorTxt, flex: 1 },
 });
 
 const det = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F4F6FB' },
-  header:    { backgroundColor: '#0B1020', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 12, gap: 8 },
+  header:    { ...UI.cabecera, flexDirection: 'row' },
   btnBack:   {},
-  btnBackInner:  { width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
+  btnBackInner:  { ...UI.cabeceraBoton },
   btnBackTxt:    { color: '#fff', fontSize: 18, fontWeight: 'bold' },
-  headerTitulo:  { color: '#fff', fontSize: 16, fontWeight: 'bold' },
-  headerSub:     { color: 'rgba(255,255,255,0.55)', fontSize: 11, marginTop: 1 },
+  headerTitulo:  { ...UI.cabeceraTitulo },
+  headerSub:     { ...UI.cabeceraSub, marginTop: 1 },
   btnEdit:       {},
-  btnEditInner:  { width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
+  btnEditInner:  { ...UI.cabeceraBoton },
   btnDel:        {},
-  btnDelInner:   { width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(239,68,68,0.2)', alignItems: 'center', justifyContent: 'center' },
-  seccion:       { backgroundColor: '#fff', borderRadius: 16, padding: 14, marginBottom: 12, elevation: 1, shadowColor: '#000', shadowOpacity: 0.05, shadowOffset: { width: 0, height: 1 }, shadowRadius: 3 },
-  seccionTitulo: { fontSize: 11, fontWeight: '700', color: '#8A9A8A', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#F4F6FB' },
-  fila:          { flexDirection: 'row', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#F8FAF8' },
-  filaLabel:     { width: '45%', fontSize: 12, color: '#8A9A8A', fontWeight: '500' },
-  filaValor:     { flex: 1, fontSize: 12, color: '#2a3a2a', lineHeight: 17 },
-  filaHighlight: { color: '#1E88E5', fontWeight: '700', fontSize: 13 },
-  btnGuardar:    { backgroundColor: '#1E88E5', borderRadius: 14, paddingVertical: 15, alignItems: 'center', marginTop: 8, elevation: 2 },
-  btnGuardarTxt: { color: '#fff', fontSize: 15, fontWeight: 'bold' },
+  btnDelInner:   { ...UI.cabeceraBoton },
+  seccion:       { ...UI.panel, marginBottom: 12 },
+  seccionTitulo: { ...UI.tituloPanel },
+  btnGuardar:    { ...UI.boton, marginTop: 8 },
+  btnGuardarTxt: { ...UI.botonTxt },
 });

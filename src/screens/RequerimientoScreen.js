@@ -2,15 +2,17 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View, TouchableOpacity, FlatList, StyleSheet, Modal, ScrollView, ActivityIndicator, Platform, Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/Pantalla';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { supabase } from '../services/SupabaseService';
 import KeyboardAwareSheet from '../components/KeyboardAwareSheet';
 import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
+import { CampoLabel, Ficha, InfoFila, Seccion } from '../components/ui';
+import { C, UI } from '../theme';
 
-const ACCENT       = '#B45309';
-const TONER_ACCENT = '#7C3AED';
+const ACCENT       = '#4F46E5';
+const TONER_ACCENT = '#4F46E5';
 
 /* ── Helpers ─────────────────────────────────────────────────────────────────── */
 function fechaHoy() {
@@ -28,22 +30,7 @@ function fmtFecha(str) {
 let _uid = 0;
 const mkId = () => String(++_uid);
 
-function Seccion({ label }) {
-  return (
-    <View style={s.seccion}>
-      <View style={s.seccionLinea} />
-      <Text style={s.seccionLabel}>{label}</Text>
-      <View style={s.seccionLinea} />
-    </View>
-  );
-}
-function CampoLabel({ label, opcional }) {
-  return (
-    <Text style={s.label}>
-      {label}{opcional ? <Text style={s.labelOpc}> (opcional)</Text> : null}
-    </Text>
-  );
-}
+
 function CampoFecha({ label, value, onChange }) {
   const [show, setShow] = useState(false);
   const parseDate = (str) => {
@@ -78,15 +65,7 @@ function CampoFecha({ label, value, onChange }) {
     </>
   );
 }
-function InfoFila({ label, valor }) {
-  if (!valor) return null;
-  return (
-    <View style={s.infoFila}>
-      <Text style={s.infoLabel}>{label}</Text>
-      <Text style={s.infoVal}>{valor}</Text>
-    </View>
-  );
-}
+
 
 /* ── Selector de artículo del catálogo ───────────────────────────────────────── */
 function ArticuloPicker({ articulos, value, onChange }) {
@@ -377,7 +356,7 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAwareSheet onClose={onClose}>
         <View style={sh.sheet}>
-          <View style={[sh.header, { backgroundColor: ACCENT }]}>
+          <View style={sh.header}>
             <View style={sh.dragArea}><View style={sh.dragPill} /></View>
             <View style={sh.titleRow}>
               <View style={{ flex: 1 }}>
@@ -428,7 +407,7 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
           <View style={sh.footer}>
             {error ? <Text style={sh.errorTxt}>{error}</Text> : null}
             <TouchableOpacity
-              style={[sh.btnGuardar, { backgroundColor: ACCENT }, guardando && sh.btnDisabled]}
+              style={[sh.btnGuardar, guardando && sh.btnDisabled]}
               onPress={guardar} disabled={guardando} activeOpacity={0.85}>
               {guardando
                 ? <ActivityIndicator color="#fff" size="small" />
@@ -499,7 +478,7 @@ function ModalActivos({ visible, onClose, registro, onGuardado }) {
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAwareSheet onClose={onClose}>
         <View style={sh.sheet}>
-          <View style={[sh.header, { backgroundColor: '#166534' }]}>
+          <View style={sh.header}>
             <View style={sh.dragArea}><View style={sh.dragPill} /></View>
             <View style={sh.titleRow}>
               <View style={{ flex: 1 }}>
@@ -562,7 +541,7 @@ function ModalActivos({ visible, onClose, registro, onGuardado }) {
           <View style={sh.footer}>
             {error ? <Text style={sh.errorTxt}>{error}</Text> : null}
             <TouchableOpacity
-              style={[sh.btnGuardar, { backgroundColor: '#166534' }, guardando && sh.btnDisabled]}
+              style={[sh.btnGuardar, { backgroundColor: C.success }, guardando && sh.btnDisabled]}
               onPress={guardar} disabled={guardando} activeOpacity={0.85}>
               {guardando
                 ? <ActivityIndicator color="#fff" size="small" />
@@ -588,7 +567,7 @@ function ModalVer({ visible, onClose, registro }) {
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAwareSheet onClose={onClose}>
         <View style={sh.sheet}>
-          <View style={[sh.header, { backgroundColor: completado ? '#166534' : ACCENT }]}>
+          <View style={sh.header}>
             <View style={sh.dragArea}><View style={sh.dragPill} /></View>
             <View style={sh.titleRow}>
               <View style={{ flex: 1 }}>
@@ -699,7 +678,7 @@ function ModalNuevoToner({ visible, onClose, onGuardado }) {
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAwareSheet onClose={onClose}>
         <View style={sh.sheet}>
-          <View style={[sh.header, { backgroundColor: TONER_ACCENT }]}>
+          <View style={sh.header}>
             <View style={sh.dragArea}><View style={sh.dragPill} /></View>
             <View style={sh.titleRow}>
               <View style={{ flex: 1 }}>
@@ -739,7 +718,7 @@ function ModalNuevoToner({ visible, onClose, onGuardado }) {
           <View style={sh.footer}>
             {error ? <Text style={sh.errorTxt}>{error}</Text> : null}
             <TouchableOpacity
-              style={[sh.btnGuardar, { backgroundColor: TONER_ACCENT }, guardando && sh.btnDisabled]}
+              style={[sh.btnGuardar, guardando && sh.btnDisabled]}
               onPress={guardar} disabled={guardando} activeOpacity={0.85}>
               {guardando
                 ? <ActivityIndicator color="#fff" size="small" />
@@ -790,7 +769,7 @@ function ModalRecepcionToner({ visible, onClose, registro, onGuardado }) {
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAwareSheet onClose={onClose}>
         <View style={sh.sheet}>
-          <View style={[sh.header, { backgroundColor: '#166534' }]}>
+          <View style={sh.header}>
             <View style={sh.dragArea}><View style={sh.dragPill} /></View>
             <View style={sh.titleRow}>
               <View style={{ flex: 1 }}>
@@ -843,7 +822,7 @@ function ModalRecepcionToner({ visible, onClose, registro, onGuardado }) {
           <View style={sh.footer}>
             {error ? <Text style={sh.errorTxt}>{error}</Text> : null}
             <TouchableOpacity
-              style={[sh.btnGuardar, { backgroundColor: '#166534' }, guardando && sh.btnDisabled]}
+              style={[sh.btnGuardar, { backgroundColor: C.success }, guardando && sh.btnDisabled]}
               onPress={guardar} disabled={guardando} activeOpacity={0.85}>
               {guardando
                 ? <ActivityIndicator color="#fff" size="small" />
@@ -867,7 +846,7 @@ function ModalVerToner({ visible, onClose, registro }) {
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAwareSheet onClose={onClose}>
         <View style={sh.sheet}>
-          <View style={[sh.header, { backgroundColor: completado ? '#166534' : TONER_ACCENT }]}>
+          <View style={sh.header}>
             <View style={sh.dragArea}><View style={sh.dragPill} /></View>
             <View style={sh.titleRow}>
               <View style={{ flex: 1 }}>
@@ -916,38 +895,16 @@ function TarjetaReq({ item, onPress }) {
   const items = item.items?.length ? item.items : null;
   const count = items ? items.length : 1;
   const primerTipo = items ? (items[0]?.tipo || items[0]?.nombre || '—') : (item.tipo || '—');
+  const responsables = items
+    ? [...new Set(items.map(i => i.nombre_responsable).filter(Boolean))].join(' · ') || '—' : '';
 
   return (
-    <TouchableOpacity style={s.tarjeta} onPress={() => onPress(item)} activeOpacity={0.75}>
-      <View style={[s.barra, { backgroundColor: completado ? '#22C55E' : '#F59E0B' }]} />
-      <View style={s.cuerpo}>
-        <View style={s.top}>
-          <Text style={[s.tipoTag, { color: ACCENT }]}>
-            📋 {count} artículo{count !== 1 ? 's' : ''}
-          </Text>
-          <View style={[s.badge, { backgroundColor: completado ? '#DCFCE7' : '#FEF3C7' }]}>
-            <Text style={[s.badgeTxt, { color: completado ? '#166534' : '#92400E' }]}>
-              {completado ? '✅ Completado' : '🕐 Pendiente'}
-            </Text>
-          </View>
-        </View>
-
-        <Text style={s.nombreTxt}>
-          {count > 1 ? `${primerTipo} y ${count - 1} más` : primerTipo}
-        </Text>
-
-        {items && (
-          <Text style={s.responsablesTxt} numberOfLines={2}>
-            👤 {[...new Set(items.map(i => i.nombre_responsable).filter(Boolean))].join(' · ') || '—'}
-          </Text>
-        )}
-
-        <Text style={s.fecha}>{fmtFecha(item.fecha)}</Text>
-        {item.numero_requerimiento ? (
-          <Text style={s.numReq}>Req: {item.numero_requerimiento}</Text>
-        ) : null}
-      </View>
-    </TouchableOpacity>
+    <Ficha modulo="requerimiento" onPress={() => onPress(item)}
+      id={item.numero_requerimiento || 'SIN NÚMERO'}
+      estado={completado ? 'Completado' : 'Pendiente'}
+      titulo={count > 1 ? `${primerTipo} y ${count - 1} más` : primerTipo}
+      datos={[['Artículos', String(count)], ['Responsable', responsables]]}
+      fecha={fmtFecha(item.fecha)} />
   );
 }
 
@@ -959,25 +916,11 @@ function TarjetaToner({ item, onPress }) {
   const primerModelo = count > 0 ? (items[0]?.modelo || '—') : '—';
 
   return (
-    <TouchableOpacity style={s.tarjeta} onPress={() => onPress(item)} activeOpacity={0.75}>
-      <View style={[s.barra, { backgroundColor: completado ? '#22C55E' : '#A855F7' }]} />
-      <View style={s.cuerpo}>
-        <View style={s.top}>
-          <Text style={[s.tipoTag, { color: TONER_ACCENT }]}>
-            🖨 {count} toner{count !== 1 ? 's' : ''}
-          </Text>
-          <View style={[s.badge, { backgroundColor: completado ? '#DCFCE7' : '#F3E8FF' }]}>
-            <Text style={[s.badgeTxt, { color: completado ? '#166534' : '#6B21A8' }]}>
-              {completado ? '✅ Completado' : '🕐 Pendiente de recibir'}
-            </Text>
-          </View>
-        </View>
-        <Text style={s.nombreTxt}>
-          {count > 1 ? `${primerModelo} y ${count - 1} más` : primerModelo}
-        </Text>
-        <Text style={s.fecha}>{fmtFecha(item.fecha)}</Text>
-      </View>
-    </TouchableOpacity>
+    <Ficha modulo="requerimiento" icono="print-outline" onPress={() => onPress(item)}
+      id="TÓNER" estado={completado ? 'Completado' : 'Pendiente de recibir'} tono={completado ? 'ok' : 'alerta'}
+      titulo={count > 1 ? `${primerModelo} y ${count - 1} más` : primerModelo}
+      datos={[['Tóner solicitados', String(count)]]}
+      fecha={fmtFecha(item.fecha)} />
   );
 }
 
@@ -1111,30 +1054,30 @@ export default function RequerimientoScreen({ onMenuPress }) {
       {/* KPIs */}
       {esEquipo ? (
         <View style={s.kpiRow}>
-          <View style={[s.kpi, { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}>
+          <View style={s.kpi}>
             <Text style={[s.kpiNum, { color: ACCENT }]}>{lista.length}</Text>
             <Text style={s.kpiLabel}>Total</Text>
           </View>
-          <View style={[s.kpi, { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}>
-            <Text style={[s.kpiNum, { color: '#D97706' }]}>{pendientes}</Text>
+          <View style={s.kpi}>
+            <Text style={[s.kpiNum, { color: '#B45309' }]}>{pendientes}</Text>
             <Text style={s.kpiLabel}>Pendientes</Text>
           </View>
-          <View style={[s.kpi, { backgroundColor: '#DCFCE7', borderColor: '#BBF7D0' }]}>
+          <View style={s.kpi}>
             <Text style={[s.kpiNum, { color: '#166534' }]}>{completados}</Text>
             <Text style={s.kpiLabel}>Completados</Text>
           </View>
         </View>
       ) : (
         <View style={s.kpiRow}>
-          <View style={[s.kpi, { backgroundColor: '#F5F3FF', borderColor: '#EDE9FE' }]}>
+          <View style={s.kpi}>
             <Text style={[s.kpiNum, { color: TONER_ACCENT }]}>{listaToner.length}</Text>
             <Text style={s.kpiLabel}>Total</Text>
           </View>
-          <View style={[s.kpi, { backgroundColor: '#F5F3FF', borderColor: '#EDE9FE' }]}>
+          <View style={s.kpi}>
             <Text style={[s.kpiNum, { color: '#6B21A8' }]}>{pendientesToner}</Text>
             <Text style={s.kpiLabel}>Pendientes</Text>
           </View>
-          <View style={[s.kpi, { backgroundColor: '#DCFCE7', borderColor: '#BBF7D0' }]}>
+          <View style={s.kpi}>
             <Text style={[s.kpiNum, { color: '#166534' }]}>{completadosToner}</Text>
             <Text style={s.kpiLabel}>Completados</Text>
           </View>
@@ -1231,46 +1174,33 @@ export default function RequerimientoScreen({ onMenuPress }) {
 /* ── Estilos ─────────────────────────────────────────────────────────────────── */
 const s = StyleSheet.create({
   screen:        { flex: 1, backgroundColor: '#F8FAFC' },
-  header:        { backgroundColor: '#0B1020', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 },
-  menuBtn:       { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
-  headerTitulo:  { flex: 1, color: '#fff', fontSize: 17, fontWeight: '800', textAlign: 'center', marginHorizontal: 8 },
-  fabBtn:        { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  header:        { ...UI.cabecera, flexDirection: 'row' },
+  menuBtn:       { ...UI.cabeceraBoton },
+  headerTitulo:  { ...UI.cabeceraTitulo, flex: 1, marginHorizontal: 8 },
+  fabBtn:        { ...UI.cabeceraAccion },
 
-  tabsRow:       { flexDirection: 'row', marginHorizontal: 14, marginTop: 10, marginBottom: 2, gap: 8 },
-  tab:           { flex: 1, paddingVertical: 9, paddingHorizontal: 6, borderRadius: 12, borderWidth: 1.5, borderColor: '#E2E8F0', backgroundColor: '#fff', alignItems: 'center' },
-  tabActivo:     { borderColor: ACCENT, backgroundColor: '#FFFBEB' },
-  tabTxt:        { fontSize: 11, fontWeight: '700', color: '#94A3B8' },
-  tabTxtActivo:  { color: ACCENT },
+  tabsRow:       { ...UI.pestanas },
+  tab:           { ...UI.pestana },
+  tabActivo:     { ...UI.pestanaActiva },
+  tabTxt:        { ...UI.pestanaTxt },
+  tabTxtActivo:  { ...UI.pestanaTxtActiva },
 
   kpiRow:        { flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingVertical: 10 },
-  kpi:           { flex: 1, borderRadius: 14, borderWidth: 1.5, paddingVertical: 10, alignItems: 'center' },
-  kpiNum:        { fontSize: 22, fontWeight: '900' },
-  kpiLabel:      { fontSize: 10, color: '#64748B', marginTop: 2, fontWeight: '600' },
+  kpi:           { ...UI.kpi, flex: 1 },
+  kpiNum:        { ...UI.kpiValor },
+  kpiLabel:      { ...UI.kpiEtiqueta },
 
-  searchWrap:    { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', marginHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: '#E2E8F0', paddingHorizontal: 12, paddingVertical: 10, gap: 8, marginBottom: 4 },
+  searchWrap:    { ...UI.buscador, marginHorizontal: 14, gap: 8, marginBottom: 4 },
   searchIco:     { fontSize: 16 },
-  searchInput:   { flex: 1, fontSize: 14, color: '#1E293B' },
+  searchInput:   { ...UI.buscadorTxt, flex: 1 },
 
   centrado:      { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 60 },
-  emptyTxt:      { fontSize: 16, fontWeight: '700', color: '#334155' },
-  emptySub:      { fontSize: 13, color: '#94A3B8', marginTop: 4 },
+  emptyTxt:      { ...UI.vacioTitulo },
+  emptySub:      { ...UI.vacioTxt, marginTop: 4 },
 
-  tarjeta:       { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#E2E8F0', marginBottom: 10, overflow: 'hidden', elevation: 1, shadowColor: '#000', shadowOpacity: 0.05, shadowOffset: { width: 0, height: 2 }, shadowRadius: 4 },
-  barra:         { height: 4 },
-  cuerpo:        { padding: 14 },
-  top:           { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-  tipoTag:       { fontSize: 11, fontWeight: '700' },
-  badge:         { borderRadius: 20, paddingHorizontal: 8, paddingVertical: 3 },
-  badgeTxt:      { fontSize: 10, fontWeight: '700' },
-  nombreTxt:     { fontSize: 15, fontWeight: '800', color: '#1E293B', marginBottom: 2 },
-  responsablesTxt:{ fontSize: 12, color: '#64748B', marginBottom: 2 },
-  fecha:         { fontSize: 11, color: '#94A3B8' },
-  numReq:        { fontSize: 11, color: ACCENT, fontWeight: '600', marginTop: 4 },
 
   // Form
-  label:         { fontSize: 12, fontWeight: '700', color: '#475569', marginTop: 14, marginBottom: 6 },
-  labelOpc:      { fontWeight: '400', color: '#94A3B8' },
-  input:         { backgroundColor: '#F8FAFC', borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: '#1E293B' },
+  input:         { ...UI.campo },
 
   dropdown:      { backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 12, marginTop: 4, overflow: 'hidden', zIndex: 100, elevation: 8, shadowColor: '#000', shadowOpacity: 0.1, shadowOffset: { width: 0, height: 2 }, shadowRadius: 4 },
   dropdownItem:  { paddingHorizontal: 14, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: '#F1F5F9', flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -1278,30 +1208,23 @@ const s = StyleSheet.create({
   dropdownNombre:{ fontSize: 13, color: '#334155', fontWeight: '500', flex: 1 },
 
   // Bloque de ítem en el formulario
-  itemBox:       { backgroundColor: '#FAFBFF', borderRadius: 14, borderWidth: 1.5, borderColor: '#E2E8F0', padding: 14, marginBottom: 12 },
+  itemBox:       { ...UI.panel, marginBottom: 12 },
   itemBoxHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 8 },
   itemBoxNum:    { width: 24, height: 24, borderRadius: 12, backgroundColor: ACCENT, alignItems: 'center', justifyContent: 'center' },
   itemBoxNumTxt: { color: '#fff', fontSize: 12, fontWeight: '800' },
   itemBoxTitulo: { flex: 1, fontSize: 13, fontWeight: '700', color: '#334155' },
   itemBoxDel:    { fontSize: 16, color: '#EF4444', fontWeight: '700' },
 
-  addItemBtn:    { borderRadius: 12, borderWidth: 1.5, borderColor: ACCENT, borderStyle: 'dashed', paddingVertical: 14, alignItems: 'center', marginTop: 4 },
-  addItemBtnTxt: { color: ACCENT, fontSize: 14, fontWeight: '700' },
+  addItemBtn:    { ...UI.botonSecundario, marginTop: 4 },
+  addItemBtnTxt: { ...UI.botonSecundarioTxt },
 
   // Badge responsable
   responsableBadge:    { backgroundColor: '#FEF3C7', borderRadius: 10, borderWidth: 1, borderColor: '#FDE68A', paddingHorizontal: 12, paddingVertical: 8, marginBottom: 4 },
   responsableBadgeTxt: { fontSize: 13, color: '#92400E', fontWeight: '600' },
 
-  seccion:       { flexDirection: 'row', alignItems: 'center', marginTop: 20, marginBottom: 4 },
-  seccionLinea:  { flex: 1, height: 1, backgroundColor: '#E2E8F0' },
-  seccionLabel:  { fontSize: 10, fontWeight: '800', color: '#94A3B8', marginHorizontal: 10, letterSpacing: 1 },
-
-  infoFila:      { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
-  infoLabel:     { width: 130, fontSize: 12, fontWeight: '700', color: '#64748B' },
-  infoVal:       { flex: 1, fontSize: 13, color: '#1E293B', fontWeight: '500' },
 
   // Detalle ítem en ModalVer
-  itemDetalle:       { backgroundColor: '#F8FAFC', borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0', padding: 12, marginBottom: 8 },
+  itemDetalle:       { ...UI.panel, marginBottom: 8 },
   itemDetalleHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   itemDetalleNum:    { width: 22, height: 22, borderRadius: 11, backgroundColor: ACCENT, alignItems: 'center', justifyContent: 'center' },
   itemDetalleNumTxt: { color: '#fff', fontSize: 11, fontWeight: '800' },
@@ -1309,19 +1232,19 @@ const s = StyleSheet.create({
 });
 
 const sh = StyleSheet.create({
-  sheet:         { height: '85%', backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
-  header:        { paddingTop: 4, paddingBottom: 16, paddingHorizontal: 16 },
+  sheet:         { ...UI.hoja },
+  header:        { ...UI.hojaCabecera },
   dragArea:      { alignItems: 'center', paddingTop: 8, paddingBottom: 10 },
-  dragPill:      { width: 36, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)' },
+  dragPill:      { ...UI.hojaPastilla },
   titleRow:      { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  titulo:        { color: '#fff', fontSize: 17, fontWeight: '800' },
-  sub:           { color: 'rgba(255,255,255,0.75)', fontSize: 12, marginTop: 2 },
-  closeBtn:      { width: 32, height: 32, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
-  closeTxt:      { color: '#fff', fontSize: 16, fontWeight: '700' },
+  titulo:        { ...UI.hojaTitulo },
+  sub:           { ...UI.hojaSub, marginTop: 2 },
+  closeBtn:      { ...UI.hojaCerrar },
+  closeTxt:      { ...UI.hojaCerrarTxt },
   body:          { flex: 1, paddingHorizontal: 16 },
-  footer:        { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, borderTopWidth: 1, borderTopColor: '#F1F5F9' },
-  btnGuardar:    { borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
-  btnDisabled:   { opacity: 0.5 },
-  btnGuardarTxt: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  footer:        { ...UI.hojaPie },
+  btnGuardar:    { ...UI.boton },
+  btnDisabled:   { ...UI.botonInactivo },
+  btnGuardarTxt: { ...UI.botonTxt },
   errorTxt:      { color: '#DC2626', fontSize: 12, marginBottom: 8, textAlign: 'center' },
 });

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import {
   View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, Modal, ScrollView, KeyboardAvoidingView, Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/Pantalla';
 import DiagnosticoTab from './DiagnosticoTab';
 import BajasTab from './BajasTab';
 import FotosTab from './FotosTab';
@@ -10,9 +10,10 @@ import FirmaTab from './FirmaTab';
 import { generarPDF, compartirPDF } from '../services/PdfService';
 import { guardarRegistro, actualizarRegistro } from '../services/StorageService';
 import { supabase } from '../services/SupabaseService';
-import { C, T, R, SH, SHARED } from '../theme';
+import { C, T, R, SH, SHARED, UI } from '../theme';
 import { Text } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
+import { sinIconos } from '../constants/iconos';
 
 const diagnosticoInicial = {
   nombre: '', codigo: '', empresa: '', puesto: '', area: '',
@@ -192,7 +193,7 @@ export default function FormScreen({ onVolver, onMenuPress, registroEditar }) {
             onPress={() => setTabActiva(i)}
           >
             <Text style={[styles.tabTxt, tabActiva === i && styles.tabTxtActivo]}>
-              {tab.label}
+              {sinIconos(tab.label)}
             </Text>
           </TouchableOpacity>
         ))}
@@ -269,25 +270,21 @@ export default function FormScreen({ onVolver, onMenuPress, registroEditar }) {
 
 const styles = StyleSheet.create({
   container:      { flex: 1, backgroundColor: C.bg },
-  header:         { ...SHARED.header },
-  backBtn:        { ...SHARED.headerIconBtn },
-  backTxt:        { color: C.white, fontSize: T.base },
+  header:         { ...UI.cabecera },
+  backBtn:        { ...UI.cabeceraBoton },
   volverBtn:      { ...SHARED.headerBackBtn },
   volverTxt:      { ...SHARED.headerBackTxt },
-  headerTitle:    { ...SHARED.headerTitle },
-  tabBar:         { ...SHARED.tabBar },
-  tab:            { ...SHARED.tab },
-  tabActiva:      { ...SHARED.tabActiva },
-  tabTxt:         { ...SHARED.tabTxt },
-  tabTxtActivo:   { ...SHARED.tabTxtActivo },
+  headerTitle:    { ...UI.cabeceraTitulo },
+  tabBar:         { ...UI.pestanas },
+  tab:            { ...UI.pestana },
+  tabActiva:      { ...UI.pestanaActiva },
+  tabTxt:         { ...UI.pestanaTxt },
+  tabTxtActivo:   { ...UI.pestanaTxtActiva },
   content:        { flex: 1 },
-  fabBtn: {
-    ...SHARED.btnPrimary,
-    marginHorizontal: 16, marginTop: 8, marginBottom: 12,
-  },
-  fabBtnDisabled: { ...SHARED.btnDisabled, marginHorizontal: 16, marginTop: 8, marginBottom: 12, borderRadius: R.lg, paddingVertical: 15, alignItems: 'center' },
+  fabBtn: { ...UI.boton, marginHorizontal: 16, marginTop: 8, marginBottom: 12 },
+  fabBtnDisabled: { ...UI.botonInactivo },
   fabRow:         { flexDirection: 'row', alignItems: 'center' },
-  fabTxt:         { ...SHARED.btnPrimaryTxt },
+  fabTxt:         { ...UI.botonTxt },
 
   // Modal de éxito
   modalOverlay: { flex: 1, backgroundColor: C.overlay, justifyContent: 'center', alignItems: 'center' },
