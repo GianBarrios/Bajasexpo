@@ -30,6 +30,7 @@ function primeraFalta(f, fotos) {
   const reglas = [
     [!f.fecha,                'Indica la fecha', 0],
     [!f.codigo_activo.trim(), 'Indica el código de activo', 0],
+    [!/^\d+$/.test(f.codigo_activo.trim()), 'El código de activo solo debe llevar números', 0],
     [!f.tipo_activo.trim(),   'Indica el tipo de activo', 0],
     [!f.marca.trim(),         'Indica la marca', 0],
     [!f.modelo.trim(),        'Indica el modelo', 0],
@@ -139,7 +140,7 @@ export default function EliminacionFormScreen({ onVolver, onMenuPress, registroE
                 <DateTimePicker mode="date" display="default" value={new Date(`${form.fecha || fechaISO()}T12:00:00`)}
                   onChange={(_, d) => { setVerFecha(false); if (d) set('fecha')(fechaISO(d)); }} />
               )}
-              <CampoForm label="Código de Activo" value={form.codigo_activo} onChangeText={set('codigo_activo')} placeholder="Se busca en inventario" />
+              <CampoForm label="Código de Activo" value={form.codigo_activo} onChangeText={set('codigo_activo')} placeholder="Solo números, se busca en inventario" numeric />
               {equipo && (
                 <View style={s.hallado}>
                   <Text style={s.halladoEtiqueta}>En inventario</Text>

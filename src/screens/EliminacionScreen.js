@@ -10,7 +10,7 @@ import { SafeAreaView } from '../components/Pantalla';
 import { Text, TextInput } from '../components/AppText';
 import { Estado, Ficha, Fila, Marca, PanelDatos } from '../components/ui';
 import {
-  cambiarEstadoEliminacion, eliminarPendiente, obtenerEliminaciones, obtenerPendientes, sincronizarEliminaciones,
+  cambiarEstadoEliminacion, eliminarEliminacion, eliminarPendiente, obtenerEliminaciones, obtenerPendientes, sincronizarEliminaciones,
 } from '../services/EliminacionService';
 import { generarPdfEliminacion } from '../services/EliminacionPdfService';
 import { compartirPDF } from '../services/PdfService';
@@ -38,7 +38,7 @@ function conVista(fotos, token) {
 
 // ─── Detalle ──────────────────────────────────────────────────────────────────
 
-function Detalle({ r, token, esSupervisor, onCerrar, onEditar, onEstado, onEliminar, onSincronizar }) {
+function Detalle({ r, token, esSupervisor, puedeEliminar, onCerrar, onEditar, onEstado, onEliminar, onSincronizar }) {
   const [ocupado, setOcupado] = useState('');
   const fotos = conVista(r.fotos, token);
   const local = !!r._localId;
@@ -71,6 +71,20 @@ function Detalle({ r, token, esSupervisor, onCerrar, onEditar, onEstado, onElimi
     }
   };
 
+  const eliminar = async () => {
+    if (!await confirmar('Eliminar registro', local
+      ? 'Este registro aún no se ha enviado al servidor. Si lo eliminas, se pierde.'
+      : `¿Eliminar el registro del activo ${r.codigo_activo}? Esta acción no se puede deshacer.`,
+    'Eliminar', 'destructive')) return;
+    setOcupado('eliminar');
+    try {
+      await onEliminar(r);
+    } catch (e) {
+      setOcupado('');
+      Alert.alert('No se pudo eliminar', e.message);
+    }
+  };
+
   return (
     <SafeAreaView style={s.pantalla}>
       <View style={UI.cabecera}>
@@ -81,9 +95,11 @@ function Detalle({ r, token, esSupervisor, onCerrar, onEditar, onEstado, onElimi
           <Text style={[UI.cabeceraTitulo, s.titulo]} numberOfLines={1}>{r.codigo_activo}</Text>
           <Text style={UI.cabeceraSub} numberOfLines={1}>Eliminación de información, {fechaCorta(r.fecha)}</Text>
         </View>
-        {local && (
-          <TouchableOpacity onPress={onEliminar} style={UI.cabeceraBoton} accessibilityLabel="Eliminar pendiente">
-            <Ionicons name="trash-outline" size={18} color="#fff" />
+        {puedeEliminar && (
+          <TouchableOpacity onPress={eliminar} disabled={!!ocupado} style={UI.cabeceraBoton} accessibilityLabel="Eliminar registro">
+            {ocupado === 'eliminar'
+              ? <ActivityIndicator color="#fff" size="small" />
+              : <Ionicons name="trash-outline" size={18} color="#fff" />}
           </TouchableOpacity>
         )}
       </View>
@@ -210,10 +226,10 @@ export default function EliminacionScreen({ onMenuPress, onNueva, onEditar, perf
         .some(v => (v || '').toLowerCase().includes(q))));
   }, [registros, busqueda, filtro]);
 
-  const quitarPendiente = async () => {
-    if (!await confirmar('Eliminar registro', 'Este registro aún no se ha enviado al servidor. Si lo eliminas, se pierde.', 'Eliminar', 'destructive')) return;
-    await eliminarPendiente(seleccion._localId);
-    setRegistros(prev => prev.filter(r => r.id !== seleccion.id));
+  const eliminar = async (r) => {
+    if (r._localId) await eliminarPendiente(r._localId);
+    else await eliminarEliminacion(r.id);
+    setRegistros(prev => prev.filter(x => x.id !== r.id));
     setSeleccion(null);
   };
 
@@ -291,7 +307,8 @@ export default function EliminacionScreen({ onMenuPress, onNueva, onEditar, perf
       <Modal visible={!!seleccion} animationType="slide" onRequestClose={() => setSeleccion(null)}>
         {seleccion && (
           <Detalle r={seleccion} token={token} esSupervisor={perfil?.rol === 'supervisor'}
-            onCerrar={() => setSeleccion(null)} onEstado={onEstado} onEliminar={quitarPendiente}
+            puedeEliminar={!!seleccion._localId || perfil?.rol === 'supervisor' || seleccion.tecnico_id === perfil?.id}
+            onCerrar={() => setSeleccion(null)} onEstado={onEstado} onEliminar={eliminar}
             onEditar={r => { setSeleccion(null); onEditar(r); }}
             onSincronizar={() => { setSeleccion(null); sincronizar(false); }} />
         )}

@@ -127,6 +127,14 @@ export async function cambiarEstadoEliminacion(id, estado) {
   if (error) throw error;
 }
 
+/** Borra un registro ya guardado (necesita conexión) */
+export async function eliminarEliminacion(id) {
+  const { data, error } = await supabase.from(TABLA).delete().eq('id', id).select('id');
+  if (error) throw esErrorDeRed(error) ? new Error('Para eliminar el registro necesitas conexión a internet.') : error;
+  // Sin permiso la base no da error: simplemente no borra nada
+  if (!data?.length) throw new Error('No se eliminó: ya no existe o no tienes permiso para eliminarlo.');
+}
+
 async function pendientes() {
   return (await obtenerColaOffline()).filter(i => i.tipo === TIPO);
 }
