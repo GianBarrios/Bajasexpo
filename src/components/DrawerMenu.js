@@ -60,7 +60,7 @@ export default function DrawerMenu({ open, onClose, onNavigate, screenActual, pe
     Animated.parallel([
       Animated.spring(slide, { toValue: open ? 0 : -DRAWER_W, tension: 80, friction: 12, useNativeDriver: true }),
       Animated.timing(overlay, { toValue: open ? 1 : 0, duration: 220, useNativeDriver: true }),
-    ]).start(() => { if (!open) setVisible(false); });
+    ]).start(({ finished }) => { if (finished && !open) setVisible(false); }); // al reabrirlo a medio cerrar no se oculta
   }, [open]);
 
   if (!visible) return null;

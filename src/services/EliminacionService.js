@@ -15,14 +15,14 @@ const TABLA = 'eliminacion_informacion';
 const TIPO  = 'eliminacion';
 
 // El id se crea en el celular: si un envío se repite, la base rechaza el duplicado
-function nuevoId() {
+export function nuevoId() {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
     const n = Math.floor(Math.random() * 16);
     return (c === 'x' ? n : (n & 3) | 8).toString(16);
   });
 }
 
-const esReintentable = e => esErrorDeRed(e) || esErrorDeAuth(e);
+export const esReintentable = e => esErrorDeRed(e) || esErrorDeAuth(e);
 
 /**
  * Deja la foto lista para guardar: sube a Drive las nuevas. Si Drive la rechaza se

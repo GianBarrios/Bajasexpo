@@ -45,6 +45,7 @@ export const SECCIONES = [
       { key: 'incidencias',    label: 'Incidencias',    icono: 'alert-circle-outline' },
       { key: 'mantenimientos', label: 'Mantenimientos', icono: 'construct-outline' },
       { key: 'requerimiento',  label: 'Requerimientos', icono: 'clipboard-outline' },
+      { key: 'escalamientos',  label: 'Escalamientos',  icono: 'trending-up-outline' },
       { key: 'proyectos',      label: 'Proyectos',      icono: 'git-branch-outline' },
     ],
   },

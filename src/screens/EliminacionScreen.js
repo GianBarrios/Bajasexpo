@@ -16,13 +16,9 @@ import { generarPdfEliminacion } from '../services/EliminacionPdfService';
 import { compartirPDF } from '../services/PdfService';
 import { supabase } from '../services/SupabaseService';
 import { WEB_API_URL } from '../config';
+import { confirmar } from '../utils/confirmar';
 import { ESTADOS, fechaCorta, textoMotivo, textoTipos } from '../utils/eliminacion';
 import { C, UI } from '../theme';
-
-const confirmar = (titulo, mensaje, boton, style) => new Promise(ok => Alert.alert(titulo, mensaje, [
-  { text: 'Cancelar', style: 'cancel', onPress: () => ok(false) },
-  { text: boton, style, onPress: () => ok(true) },
-], { cancelable: true, onDismiss: () => ok(false) }));
 
 /** Agrega a cada foto la dirección con que se muestra en pantalla */
 function conVista(fotos, token) {

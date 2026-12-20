@@ -34,6 +34,7 @@ const TONO_DE_ESTADO = {
   'pendiente de firmar': 'alerta', 'firmadas': 'info', 'firmada': 'ok', 'entregadas a af': 'ok',
   'en mantenimiento': 'alerta', 'fuera de servicio': 'error',
   'pendiente': 'alerta', 'en proceso': 'info', 'completado': 'ok',
+  'escalado': 'alerta', 'resuelto': 'ok',
 };
 
 /** Tono de un estado conocido; neutro si no está en la lista */

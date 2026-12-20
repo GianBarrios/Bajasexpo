@@ -29,6 +29,8 @@ import { supabase, obtenerPerfil, cierreSesionFueIntencional } from './src/servi
 import ProyectosScreen from './src/screens/ProyectosScreen';
 import EliminacionScreen from './src/screens/EliminacionScreen';
 import EliminacionFormScreen from './src/screens/EliminacionFormScreen';
+import EscalamientosScreen from './src/screens/EscalamientosScreen';
+import EscalamientoFormScreen from './src/screens/EscalamientoFormScreen';
 import AvisoActualizacion from './src/components/AvisoActualizacion';
 import { useFonts } from 'expo-font';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -73,6 +75,7 @@ export default function App() {
   const [registroEditar, setRegistroEditar] = useState(null); // baja a editar
   const [entregaEditar,  setEntregaEditar]  = useState(null); // entrega a editar
   const [eliminacionEditar, setEliminacionEditar] = useState(null); // eliminación a editar
+  const [escalamientoEditar, setEscalamientoEditar] = useState(null); // escalamiento a editar
 
   // Tipografía de la app (si falla la carga, se sigue con la fuente del sistema)
   const [fuentesListas, errorFuentes] = useFonts({
@@ -177,6 +180,7 @@ export default function App() {
         setRegistroEditar(null);
         setEntregaEditar(null);
         setEliminacionEditar(null);
+        setEscalamientoEditar(null);
         return true;
       }
       if (screenRef.current !== 'home') {
@@ -365,6 +369,28 @@ export default function App() {
     // ── Proyectos ──
     if (screen === 'proyectos') {
       return <ProyectosScreen onMenuPress={abrirMenu} perfil={perfil} />;
+    }
+
+    // ── Escalamientos ──
+    if (screen === 'escalamientos') {
+      if (showForm) {
+        return (
+          <EscalamientoFormScreen
+            onVolver={() => { setShowForm(false); setEscalamientoEditar(null); }}
+            onMenuPress={abrirMenu}
+            registroEditar={escalamientoEditar}
+            perfil={perfil}
+          />
+        );
+      }
+      return (
+        <EscalamientosScreen
+          onMenuPress={abrirMenu}
+          onNuevo={() => { setEscalamientoEditar(null); setShowForm(true); }}
+          onEditar={(r) => { setEscalamientoEditar(r); setShowForm(true); }}
+          perfil={perfil}
+        />
+      );
     }
 
     // ── Eliminación de Información ──

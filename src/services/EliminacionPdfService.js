@@ -36,14 +36,15 @@ const NOMBRE = { x0: 153.9, x1: 250, y: 127.4 };
 const FIRMA  = { x: 254, y: 122, w: 75, h: 30 };
 
 // Helvetica estándar solo tiene Latin-1: lo demás se cambia para que el PDF no falle
-function limpio(v, font) {
-  const texto = String(v ?? '').trim().toUpperCase()
+export function limpio(v, font, mayusculas = true) {
+  const base  = String(v ?? '').trim();
+  const texto = (mayusculas ? base.toUpperCase() : base)
     .replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[\r\n\t]+/g, ' ');
   return [...texto].map(c => { try { font.encodeText(c); return c; } catch { return '?'; } }).join('');
 }
 
 /** Escribe dentro de [x0, x1]; si no cabe, reduce la letra */
-function escribir(page, valor, { x0, x1, y }, font, centrado = true) {
+export function escribir(page, valor, { x0, x1, y }, font, centrado = true) {
   const texto = limpio(valor, font);
   if (!texto) return;
   const ancho = font.widthOfTextAtSize(texto, TAM);

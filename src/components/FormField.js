@@ -9,7 +9,7 @@ import { cambiarRenglon } from '../utils/eliminacion';
 
 const ALTO_LINEA = 22;
 
-export function CampoForm({ label, value, onChangeText, multiline = false, lines = 3, placeholder, keyboardType = 'default', numeric = false }) {
+export function CampoForm({ label, value, onChangeText, multiline = false, lines = 3, placeholder, keyboardType = 'default', numeric = false, autoCapitalize = 'characters' }) {
   // Si numeric=true, filtra el texto para que solo pasen dígitos
   const handleChange = (text) => {
     onChangeText(numeric ? text.replace(/[^0-9]/g, '') : text);
@@ -28,7 +28,7 @@ export function CampoForm({ label, value, onChangeText, multiline = false, lines
           multiline
           numberOfLines={lines}
           textAlignVertical="top"
-          autoCapitalize="characters"
+          autoCapitalize={autoCapitalize}
         />
       </View>
     );
@@ -45,7 +45,7 @@ export function CampoForm({ label, value, onChangeText, multiline = false, lines
         placeholderTextColor={C.t4}
         keyboardType={numeric ? 'number-pad' : keyboardType}
         textAlignVertical="center"
-        autoCapitalize={numeric ? 'none' : 'characters'}
+        autoCapitalize={numeric ? 'none' : autoCapitalize}
       />
     </View>
   );
