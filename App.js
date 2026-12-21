@@ -35,6 +35,8 @@ import PrestamosScreen from './src/screens/PrestamosScreen';
 import PrestamoFormScreen from './src/screens/PrestamoFormScreen';
 import TrasladosScreen from './src/screens/TrasladosScreen';
 import TrasladoFormScreen from './src/screens/TrasladoFormScreen';
+import DiagnosticosScreen from './src/screens/DiagnosticosScreen';
+import DiagnosticoFormScreen from './src/screens/DiagnosticoFormScreen';
 import AvisoActualizacion from './src/components/AvisoActualizacion';
 import { useFonts } from 'expo-font';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -82,6 +84,7 @@ export default function App() {
   const [escalamientoEditar, setEscalamientoEditar] = useState(null); // escalamiento a editar
   const [prestamoEditar, setPrestamoEditar] = useState(null); // préstamo a editar
   const [trasladoEditar, setTrasladoEditar] = useState(null); // traslado a editar
+  const [diagnosticoEditar, setDiagnosticoEditar] = useState(null); // diagnóstico a editar
 
   // Tipografía de la app (si falla la carga, se sigue con la fuente del sistema)
   const [fuentesListas, errorFuentes] = useFonts({
@@ -189,6 +192,7 @@ export default function App() {
         setEscalamientoEditar(null);
         setPrestamoEditar(null);
         setTrasladoEditar(null);
+        setDiagnosticoEditar(null);
         return true;
       }
       if (screenRef.current !== 'home') {
@@ -418,6 +422,28 @@ export default function App() {
           onMenuPress={abrirMenu}
           onNuevo={() => { setTrasladoEditar(null); setShowForm(true); }}
           onEditar={(r) => { setTrasladoEditar(r); setShowForm(true); }}
+          perfil={perfil}
+        />
+      );
+    }
+
+    // ── Diagnóstico Técnico ──
+    if (screen === 'diagnostico_tecnico') {
+      if (showForm) {
+        return (
+          <DiagnosticoFormScreen
+            onVolver={() => { setShowForm(false); setDiagnosticoEditar(null); }}
+            onMenuPress={abrirMenu}
+            registroEditar={diagnosticoEditar}
+            perfil={perfil}
+          />
+        );
+      }
+      return (
+        <DiagnosticosScreen
+          onMenuPress={abrirMenu}
+          onNuevo={() => { setDiagnosticoEditar(null); setShowForm(true); }}
+          onEditar={(r) => { setDiagnosticoEditar(r); setShowForm(true); }}
           perfil={perfil}
         />
       );

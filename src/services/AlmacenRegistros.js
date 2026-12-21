@@ -1,5 +1,6 @@
 /**
- * AlmacenRegistros.js — guardado de los módulos sin fotos (Escalamientos, Préstamos, Traslados).
+ * AlmacenRegistros.js — guardado de los módulos sin fotos (Escalamientos, Préstamos, Traslados,
+ * Diagnósticos).
  * Tabla compartida con la web. Sin conexión, el registro nuevo queda en la cola
  * local y se envía después; editar, cambiar estado y borrar necesitan internet.
  *
