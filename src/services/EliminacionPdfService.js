@@ -44,8 +44,8 @@ export function limpio(v, font, mayusculas = true) {
 }
 
 /** Escribe dentro de [x0, x1]; si no cabe, reduce la letra */
-export function escribir(page, valor, { x0, x1, y }, font, centrado = true) {
-  const texto = limpio(valor, font);
+export function escribir(page, valor, { x0, x1, y }, font, centrado = true, mayusculas = true) {
+  const texto = limpio(valor, font, mayusculas);
   if (!texto) return;
   const ancho = font.widthOfTextAtSize(texto, TAM);
   const size  = TAM * Math.min(1, (x1 - x0 - 2) / ancho);

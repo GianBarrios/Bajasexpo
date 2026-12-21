@@ -35,6 +35,7 @@ const TONO_DE_ESTADO = {
   'en mantenimiento': 'alerta', 'fuera de servicio': 'error',
   'pendiente': 'alerta', 'en proceso': 'info', 'completado': 'ok',
   'escalado': 'alerta', 'resuelto': 'ok',
+  'prestado': 'info', 'vencido': 'error', 'devuelto': 'ok',
 };
 
 /** Tono de un estado conocido; neutro si no está en la lista */

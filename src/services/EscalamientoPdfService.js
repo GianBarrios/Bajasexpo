@@ -57,7 +57,7 @@ function renglones(texto, font, size, ancho) {
 }
 
 /** Busca la letra más grande con la que el texto cabe en el cuadro; null si no cabe */
-function acomodar(texto, font, { w, arriba, abajo }) {
+export function acomodar(texto, font, { w, arriba, abajo }) {
   for (let size = TAM_MAX; size >= TAM_MIN; size -= 0.5) {
     const lineas = renglones(texto, font, size, w);
     if (lineas.length * size * 1.25 <= arriba - abajo) return { lineas, size };

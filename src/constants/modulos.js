@@ -31,6 +31,7 @@ export const SECCIONES = [
     items: [
       { key: 'bajas',            label: 'Bajas',                      icono: 'trending-down-outline' },
       { key: 'entrega_equipo',   label: 'Entrega de Equipo',          icono: 'swap-horizontal-outline' },
+      { key: 'prestamo_equipo',  label: 'Préstamo de Equipo',         icono: 'time-outline' },
       { key: 'eliminacion_info', label: 'Eliminación de Información', icono: 'shield-checkmark-outline' },
     ],
   },

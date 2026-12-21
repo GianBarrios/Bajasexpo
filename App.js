@@ -31,6 +31,8 @@ import EliminacionScreen from './src/screens/EliminacionScreen';
 import EliminacionFormScreen from './src/screens/EliminacionFormScreen';
 import EscalamientosScreen from './src/screens/EscalamientosScreen';
 import EscalamientoFormScreen from './src/screens/EscalamientoFormScreen';
+import PrestamosScreen from './src/screens/PrestamosScreen';
+import PrestamoFormScreen from './src/screens/PrestamoFormScreen';
 import AvisoActualizacion from './src/components/AvisoActualizacion';
 import { useFonts } from 'expo-font';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -76,6 +78,7 @@ export default function App() {
   const [entregaEditar,  setEntregaEditar]  = useState(null); // entrega a editar
   const [eliminacionEditar, setEliminacionEditar] = useState(null); // eliminación a editar
   const [escalamientoEditar, setEscalamientoEditar] = useState(null); // escalamiento a editar
+  const [prestamoEditar, setPrestamoEditar] = useState(null); // préstamo a editar
 
   // Tipografía de la app (si falla la carga, se sigue con la fuente del sistema)
   const [fuentesListas, errorFuentes] = useFonts({
@@ -181,6 +184,7 @@ export default function App() {
         setEntregaEditar(null);
         setEliminacionEditar(null);
         setEscalamientoEditar(null);
+        setPrestamoEditar(null);
         return true;
       }
       if (screenRef.current !== 'home') {
@@ -369,6 +373,28 @@ export default function App() {
     // ── Proyectos ──
     if (screen === 'proyectos') {
       return <ProyectosScreen onMenuPress={abrirMenu} perfil={perfil} />;
+    }
+
+    // ── Préstamo de Equipo ──
+    if (screen === 'prestamo_equipo') {
+      if (showForm) {
+        return (
+          <PrestamoFormScreen
+            onVolver={() => { setShowForm(false); setPrestamoEditar(null); }}
+            onMenuPress={abrirMenu}
+            registroEditar={prestamoEditar}
+            perfil={perfil}
+          />
+        );
+      }
+      return (
+        <PrestamosScreen
+          onMenuPress={abrirMenu}
+          onNuevo={() => { setPrestamoEditar(null); setShowForm(true); }}
+          onEditar={(r) => { setPrestamoEditar(r); setShowForm(true); }}
+          perfil={perfil}
+        />
+      );
     }
 
     // ── Escalamientos ──
