@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View, TouchableOpacity, StyleSheet, ActivityIndicator, KeyboardAvoidingView,
   Platform, Alert, StatusBar, ScrollView, Image,
@@ -6,14 +6,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { login, supabase } from '../services/SupabaseService';
+import { login } from '../services/SupabaseService';
+import { useAreas } from '../services/AreasService';
 import { dominioDeArea } from '../utils/areas';
 import { Text, TextInput } from '../components/AppText';
 import SelectorLista from '../components/SelectorLista';
 import { C, G, R } from '../theme';
-
-/* ─── Áreas de atención: se leen del catálogo; estas se usan si no hay conexión ─── */
-const AREAS_RESPALDO = ['PAHOSA', 'ALAMO'];
 
 /* ─── Campo con ícono ─── */
 function Campo({ icono, enfocado, children }) {
@@ -31,14 +29,10 @@ export default function LoginScreen() {
   const [cargando, setCargando] = useState(false);
   const [verPass,  setVerPass]  = useState(false);
   const [dominio,  setDominio]  = useState(dominioDeArea('PAHOSA'));
-  const [areas,    setAreas]    = useState(AREAS_RESPALDO);
   const [foco,     setFoco]     = useState(null);
   const passRef = useRef(null);
 
-  useEffect(() => {
-    supabase.from('areas_atencion').select('nombre').order('nombre')
-      .then(({ data }) => { if (data?.length) setAreas(data.map(a => a.nombre)); }, () => {});
-  }, []);
+  const { areas, actualizada, cargando: leyendoAreas, recargar } = useAreas();
 
   const handleLogin = async () => {
     if (!usuario.trim() || !password.trim()) {
@@ -87,6 +81,9 @@ export default function LoginScreen() {
                 value={dominio}
                 onChange={setDominio}
                 opciones={areas.map(nombre => ({ value: dominioDeArea(nombre), label: nombre }))}
+                cargando={leyendoAreas && !actualizada}
+                onAbrir={() => { if (!actualizada) recargar(); }}
+                aviso={!leyendoAreas && !actualizada ? 'La lista de áreas puede estar incompleta. Revisa tu conexión y vuelve a abrirla.' : null}
               />
 
               <Text style={s.label}>Usuario</Text>

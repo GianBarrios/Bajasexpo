@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 
-const SUPABASE_URL  = 'https://thamhlhyrnoydscvgmnd.supabase.co';
-const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRoYW1obGh5cm5veWRzY3ZnbW5kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk3NDg3NTYsImV4cCI6MjA5NTMyNDc1Nn0.MEQoaKOGnQng_h_Au5Tb8DY4mMGISTkczknV6yk8V9Y';
+export const SUPABASE_URL  = 'https://thamhlhyrnoydscvgmnd.supabase.co';
+export const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRoYW1obGh5cm5veWRzY3ZnbW5kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk3NDg3NTYsImV4cCI6MjA5NTMyNDc1Nn0.MEQoaKOGnQng_h_Au5Tb8DY4mMGISTkczknV6yk8V9Y';
 
 const PERFIL_CACHE_KEY = '@bajasexpo_perfil_cache';
 

@@ -15,13 +15,13 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../services/SupabaseService';
+import { useAreas } from '../services/AreasService';
 import { Text, TextInput } from '../components/AppText';
 import PantallaHeader from '../components/PantallaHeader';
 import SelectorLista from '../components/SelectorLista';
 import { C, G, R } from '../theme';
 
 const ESTADOS = ['Iniciado', 'En proceso', 'Pausado', 'Finalizado'];
-const AREAS_RESPALDO = ['Pahosa', 'Alamo'];
 
 const ESTADO_CFG = {
   'Iniciado':   { color: '#0284C7', bg: '#E0F2FE', icono: 'flag-outline' },
@@ -111,7 +111,7 @@ function ModalProyecto({ visible, registro, onClose, onGuardado }) {
   const esNuevo = !registro?.id;
   const [form, setForm]           = useState(VACIO);
   const [nota, setNota]           = useState('');
-  const [areas, setAreas]         = useState(AREAS_RESPALDO);
+  const { areas }                 = useAreas();
   const [guardando, setGuardando] = useState(false);
 
   useEffect(() => {
@@ -120,8 +120,6 @@ function ModalProyecto({ visible, registro, onClose, onGuardado }) {
       ? { ...VACIO, ...registro, area: registro.area || '', notas: Array.isArray(registro.notas) ? registro.notas : [] }
       : { ...VACIO, fecha_inicio: fechaHoyISO() });
     setNota('');
-    supabase.from('areas_atencion').select('nombre').order('nombre')
-      .then(({ data }) => { if (data?.length) setAreas(data.map(a => a.nombre)); }, () => {});
   }, [visible, registro]);
 
   const set = campo => val => setForm(f => ({ ...f, [campo]: val }));

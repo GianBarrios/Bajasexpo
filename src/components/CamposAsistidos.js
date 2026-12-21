@@ -6,6 +6,7 @@ import { View, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from './AppText';
+import SelectorHora from './SelectorHora';
 import { CampoForm } from './FormField';
 import { C, UI } from '../theme';
 
@@ -41,8 +42,13 @@ export function CampoReloj({ label, texto, icono, modo, valor, onChange }) {
         <Text style={{ fontSize: 14, color: C.t1 }}>{texto}</Text>
         <Ionicons name={icono} size={17} color={C.t3} />
       </TouchableOpacity>
-      {abierto && (
-        <DateTimePicker mode={modo} display="default" is24Hour={false} value={valor}
+      {abierto && modo === 'time' && (
+        <SelectorHora titulo={label} onCerrar={() => setAbierto(false)}
+          value={`${valor.getHours()}:${valor.getMinutes()}`}
+          onChange={hhmm => { const d = new Date(valor); d.setHours(...hhmm.split(':').map(Number), 0, 0); onChange(d); }} />
+      )}
+      {abierto && modo !== 'time' && (
+        <DateTimePicker mode={modo} display="default" value={valor}
           onChange={(e, d) => { setAbierto(false); if (e?.type !== 'dismissed' && d) onChange(d); }} />
       )}
     </View>

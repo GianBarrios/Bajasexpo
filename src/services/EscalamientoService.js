@@ -2,29 +2,14 @@
  * EscalamientoService.js — escalamientos de Soporte Técnico a Infraestructura.
  * Tabla `escalamientos`, compartida con la web.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { supabase } from './SupabaseService';
 import { crearAlmacen } from './AlmacenRegistros';
 import { sanitizarObjeto } from '../utils/sanitizar';
 import { ESTADOS } from '../utils/escalamientos';
 
 const almacen = crearAlmacen({ tabla: 'escalamientos', tipo: 'escalamiento', estadoInicial: ESTADOS[0] });
-const CACHE_SEDES = '@bajasexpo_areas_atencion';
 
 /** Sedes (áreas de atención), o la última lista guardada si no hay red */
-export async function obtenerSedes() {
-  const { data } = await supabase.from('areas_atencion').select('nombre').order('nombre');
-  if (data?.length) {
-    const sedes = data.map(a => a.nombre).filter(Boolean);
-    AsyncStorage.setItem(CACHE_SEDES, JSON.stringify(sedes)).catch(() => {});
-    return sedes;
-  }
-  return sedesGuardadas();
-}
-
-export async function sedesGuardadas() {
-  try { return JSON.parse(await AsyncStorage.getItem(CACHE_SEDES)) || []; } catch { return []; }
-}
+export { obtenerAreas as obtenerSedes, areasGuardadas as sedesGuardadas } from './AreasService';
 
 function armarFila(form) {
   const limpio = sanitizarObjeto(form);

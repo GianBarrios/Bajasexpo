@@ -10,6 +10,7 @@
  *   cargando:    muestra un indicador mientras llegan las opciones
  *   permitirQuitar: agrega la opción "Quitar selección" cuando hay valor
  *   aviso:       texto de advertencia bajo el campo (opcional)
+ *   onAbrir:     se llama al abrir la lista (por ejemplo, para volver a pedirla)
  *   vacioTexto:  mensaje cuando no hay opciones
  */
 import React, { useMemo, useState } from 'react';
@@ -24,7 +25,7 @@ import { sinIconos } from '../constants/iconos';
 export default function SelectorLista({
   label, value, onChange, opciones = [], placeholder = 'Seleccionar',
   disabled = false, disabledTexto, cargando = false, permitirQuitar = false,
-  aviso, vacioTexto = 'Sin opciones',
+  aviso, onAbrir, vacioTexto = 'Sin opciones',
 }) {
   const [abierto, setAbierto] = useState(false);
   const [filtro,  setFiltro]  = useState('');
@@ -50,7 +51,7 @@ export default function SelectorLista({
       <TouchableOpacity
         disabled={disabled}
         style={[UI.campoFila, disabled && UI.campoLectura]}
-        onPress={() => setAbierto(true)} activeOpacity={0.7}>
+        onPress={() => { setAbierto(true); onAbrir?.(); }} activeOpacity={0.7}>
         <Text style={{ flex: 1, fontSize: 14, color: tieneValor ? '#1e293b' : '#94a3b8' }} numberOfLines={1}>{texto}</Text>
         {cargando ? <ActivityIndicator size="small" color="#94a3b8" /> : <Text style={{ fontSize: 14, color: '#94a3b8' }}>▾</Text>}
       </TouchableOpacity>

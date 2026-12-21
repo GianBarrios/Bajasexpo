@@ -10,6 +10,7 @@ import {
   View, TouchableOpacity, FlatList, StyleSheet, Modal, ScrollView, Alert, ActivityIndicator,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import SelectorHora from '../components/SelectorHora';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeAreaView } from '../components/Pantalla';
 import { supabase } from '../services/SupabaseService';
@@ -180,19 +181,6 @@ const VACIO_ENERGIA = {
   inicio_apagado: '', fin_apagado: '',
 };
 
-/* Convierte "HH:MM" a Date para el picker */
-function strToDate(str) {
-  const d = new Date();
-  if (str) {
-    const [h, m] = str.split(':').map(Number);
-    if (!isNaN(h) && !isNaN(m)) d.setHours(h, m, 0, 0);
-  }
-  return d;
-}
-/* Date → "HH:MM" 24h para guardar */
-function dateToTimeStr(date) {
-  return `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
-}
 /* "YYYY-MM-DD" → Date local */
 function strToDateFecha(str) {
   if (!str) return new Date();
@@ -219,18 +207,7 @@ function CampoHora({ label, value, onChange }) {
         </Text>
         <Text style={sf.pickerBtnIco}>🕐</Text>
       </TouchableOpacity>
-      {show && (
-        <DateTimePicker
-          value={strToDate(value)}
-          mode="time"
-          is24Hour={false}
-          display="default"
-          onChange={(event, selected) => {
-            setShow(false);
-            if (event.type !== 'dismissed' && selected) onChange(dateToTimeStr(selected));
-          }}
-        />
-      )}
+      {show && <SelectorHora titulo={label} value={value} onChange={onChange} onCerrar={() => setShow(false)} />}
     </View>
   );
 }
