@@ -642,7 +642,7 @@ const st = StyleSheet.create({
 
 /* ── Estilos hoja formulario ─────────────────────────────────────────────────── */
 const sh = StyleSheet.create({
-  sheet:      { ...UI.hoja },
+  sheet:      { ...UI.hoja, height: '85%' },
   header:     { ...UI.hojaCabecera },
   dragArea:   { alignItems: 'center', paddingTop: 8, paddingBottom: 10 },
   dragPill:   { ...UI.hojaPastilla },
@@ -673,7 +673,7 @@ const fs = StyleSheet.create({
   multiSelectItemActive: { backgroundColor: '#ECFDF5' },
   multiUpsItem:          { paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
   multiUpsRow:           { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  upsObsInput:           { ...UI.campo, marginTop: 8 },
+  upsObsInput:           { ...UI.campo, marginTop: 8, minHeight: 56 },
   multiCheckbox:         { width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: '#CBD5E1', alignItems: 'center', justifyContent: 'center' },
   multiCheckmark:        { color: '#fff', fontSize: 13, fontWeight: '800' },
   multiChipRow:          { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 },

@@ -341,7 +341,7 @@ const s = StyleSheet.create({
 
 /* ── Estilos sheet formulario ────────────────────────────────────────────────── */
 const sh = StyleSheet.create({
-  sheet:      { ...UI.hoja },
+  sheet:      { ...UI.hoja, height: '85%' },
   header:     { ...UI.hojaCabecera },
   dragArea:   { alignItems: 'center', paddingTop: 8, paddingBottom: 10 },
   dragPill:   { ...UI.hojaPastilla },
