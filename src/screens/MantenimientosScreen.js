@@ -129,6 +129,17 @@ const VACIO_FORM = {
   descripcion: '', estado: 'Pendiente', observaciones: '',
 };
 
+async function insertar(fila) {
+  const { error } = await supabase.from('mantenimientos').insert(fila);
+  if (error) throw error;
+}
+
+async function actualizar(id, fila) {
+  const { data, error } = await supabase.from('mantenimientos').update(fila).eq('id', id).select('id');
+  if (error) throw error;
+  if (!data?.length) throw new Error('No se guardó: el registro ya no existe o no tienes permiso para editarlo.');
+}
+
 /* ups_sel = { [ups_id]: "observacion del UPS" | "" } */
 function MultiSelectorUps({ upsSel, listaUps, onToggle, onObs, color }) {
   return (
@@ -218,7 +229,10 @@ function ModalForm({ visible, onClose, tipoKey, registro, onGuardado }) {
       setForm({
         ...VACIO_FORM, ...registro,
         ups_sel: registro.ups_id ? { [registro.ups_id]: registro.observaciones || '' } : {},
-        equipos: registro.equipos || [],
+        // Los registros hechos en la web traen un solo equipo, sin lista
+        equipos: registro.equipos?.length ? registro.equipos : (registro.equipo ? [registro.equipo] : []),
+        descripcion: registro.descripcion || '', observaciones: registro.observaciones || '',
+        tecnico_asignado: registro.tecnico_asignado || '', estado: registro.estado || '',
       });
     } else {
       setForm({ ...VACIO_FORM, fecha: fechaHoy() });
@@ -251,27 +265,28 @@ function ModalForm({ visible, onClose, tipoKey, registro, onGuardado }) {
   async function guardar() {
     const upsEntries = Object.entries(form.ups_sel);
     if (esUps && upsEntries.length === 0) { setError('Selecciona al menos un UPS.'); return; }
-    if (!esUps && !form.descripcion.trim()) { setError('La descripción es obligatoria.'); return; }
+    if (!esUps && !form.descripcion.trim() && (esNuevo || registro.descripcion)) { setError('La descripción es obligatoria.'); return; }
     setG(true); setError('');
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (esUps) {
         /* Un registro por UPS seleccionado */
-        for (const [upsId, obs] of upsEntries) {
+        /* Al editar, el registro se actualiza; solo los UPS añadidos crean registros nuevos */
+        const propio = esNuevo ? null : (registro.ups_id in form.ups_sel ? registro.ups_id : upsEntries[0][0]);
+        for (const [upsId, obs] of [...upsEntries].sort(([a], [b]) => (b === propio) - (a === propio))) {
           const ups = listaUps.find(u => u.id === upsId);
           const fila = {
             tecnico_id:       session?.user?.id ?? null,
             fecha:            form.fecha            || null,
             tipo:             'UPS',
             ups_id:           upsId,
-            equipo:           ups?.nombre           || null,
-            descripcion:      null,
+            equipo:           ups?.nombre || (upsId === registro?.ups_id ? registro.equipo : null) || null,
             tecnico_asignado: form.tecnico_asignado.trim() || null,
-            estado:           form.estado,
+            estado:           form.estado || null,
             observaciones:    obs.trim()            || null,
           };
-          const { error: err } = await supabase.from('mantenimientos').insert(fila);
-          if (err) throw err;
+          if (upsId === propio) await actualizar(registro.id, fila);
+          else await insertar({ ...fila, descripcion: null });
         }
       } else {
         const fila = {
@@ -282,13 +297,16 @@ function ModalForm({ visible, onClose, tipoKey, registro, onGuardado }) {
           equipo:           form.equipos.join(' · ')             || null,
           descripcion:      form.descripcion.trim()              || null,
           tecnico_asignado: form.tecnico_asignado.trim()         || null,
-          estado:           form.estado,
+          estado:           form.estado || null,
           observaciones:    form.observaciones.trim()            || null,
         };
-        const { error: err } = esNuevo
-          ? await supabase.from('mantenimientos').insert(fila)
-          : await supabase.from('mantenimientos').update(fila).eq('id', registro.id);
-        if (err) throw err;
+        if (esNuevo) await insertar(fila);
+        else {
+          // Si se cambió el equipo, deja de estar enlazado al anterior del inventario
+          const antes = registro.equipos?.length ? registro.equipos.join(' · ') : (registro.equipo || null);
+          if (fila.equipo !== antes) ['ac_id', 'impresora_id'].forEach(k => { if (registro[k]) fila[k] = null; });
+          await actualizar(registro.id, fila);
+        }
       }
       onGuardado();
     } catch (e) { setError(e.message); }
