@@ -14,6 +14,7 @@ import KeyboardAwareSheet from '../components/KeyboardAwareSheet';
 import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { CampoLabel, Ficha, Seccion } from '../components/ui';
+import MatrizMantenimientos from '../components/MatrizMantenimientos';
 import { UI, C } from '../theme';
 
 /* ── Tipos de mantenimiento ──────────────────────────────────────────────────── */
@@ -464,6 +465,8 @@ function CampoFecha({ label, value, onChange }) {
 
 /* ── PANTALLA PRINCIPAL ──────────────────────────────────────────────────────── */
 export default function MantenimientosScreen({ onMenuPress }) {
+  const [vista,         setVista]         = useState('matriz'); // 'matriz' | 'lista'
+  const [version,       setVersion]       = useState(0);        // la matriz vuelve a leer al cambiar
   const [lista,         setLista]         = useState([]);
   const [cargando,      setCargando]      = useState(true);
   const [busqueda,      setBusqueda]      = useState('');
@@ -520,6 +523,18 @@ export default function MantenimientosScreen({ onMenuPress }) {
         </TouchableOpacity>
       </View>
 
+      {/* Vista */}
+      <View style={UI.pestanas}>
+        {[['matriz', 'Matriz anual'], ['lista', 'Lista']].map(([k, label]) => (
+          <TouchableOpacity key={k} style={[UI.pestana, vista === k && UI.pestanaActiva]} onPress={() => setVista(k)}
+            accessibilityRole="tab" accessibilityState={{ selected: vista === k }}>
+            <Text style={[UI.pestanaTxt, vista === k && UI.pestanaTxtActiva]}>{label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {vista === 'matriz' ? <MatrizMantenimientos version={version} /> : (
+      <>
       {/* KPIs */}
       <View style={s.kpiRow}>
         <View style={s.kpi}>
@@ -573,6 +588,8 @@ export default function MantenimientosScreen({ onMenuPress }) {
           showsVerticalScrollIndicator={false}
         />
       )}
+      </>
+      )}
 
       {/* Modales */}
       <ModalSelectorTipo
@@ -585,7 +602,7 @@ export default function MantenimientosScreen({ onMenuPress }) {
         onClose={() => { setModalForm(false); setRegistroEdit(null); }}
         tipoKey={tipoSelec}
         registro={registroEdit}
-        onGuardado={() => { setModalForm(false); setRegistroEdit(null); cargar(); }}
+        onGuardado={() => { setModalForm(false); setRegistroEdit(null); cargar(); setVersion(v => v + 1); }}
       />
 
     </SafeAreaView>
