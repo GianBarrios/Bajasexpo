@@ -1,5 +1,5 @@
 /**
- * AlmacenRegistros.js — guardado de los módulos sin fotos (Escalamientos, Préstamos).
+ * AlmacenRegistros.js — guardado de los módulos sin fotos (Escalamientos, Préstamos, Traslados).
  * Tabla compartida con la web. Sin conexión, el registro nuevo queda en la cola
  * local y se envía después; editar, cambiar estado y borrar necesitan internet.
  *
@@ -25,7 +25,7 @@ export function crearAlmacen({ tabla, tipo, estadoInicial }) {
     const userId = session?.user?.id || perfil?.id;
     if (!userId) throw new Error('Tu sesión expiró, inicia sesión de nuevo');
 
-    const fila = { id: nuevoId(), ...datos, estado: estadoInicial, tecnico_id: userId, tecnico_nombre: perfil?.nombre || '' };
+    const fila = { id: nuevoId(), estado: estadoInicial, ...datos, tecnico_id: userId, tecnico_nombre: perfil?.nombre || '' };
     try {
       if (!session) throw new Error('offline');
       await insertar(fila);

@@ -31,7 +31,7 @@ export const TONOS = {
 const TONO_DE_ESTADO = {
   'activo': 'ok', 'nuevo': 'info', 'reparación': 'alerta', 'proceso de baja': 'alerta',
   'baja': 'error', 'de baja': 'error', 'deshabilitado': 'error', 'dañado': 'error',
-  'pendiente de firmar': 'alerta', 'firmadas': 'info', 'firmada': 'ok', 'entregadas a af': 'ok',
+  'pendiente de firmar': 'alerta', 'firmadas': 'info', 'firmada': 'ok', 'firmado': 'ok', 'entregadas a af': 'ok',
   'en mantenimiento': 'alerta', 'fuera de servicio': 'error',
   'pendiente': 'alerta', 'en proceso': 'info', 'completado': 'ok',
   'escalado': 'alerta', 'resuelto': 'ok',

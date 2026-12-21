@@ -33,6 +33,8 @@ import EscalamientosScreen from './src/screens/EscalamientosScreen';
 import EscalamientoFormScreen from './src/screens/EscalamientoFormScreen';
 import PrestamosScreen from './src/screens/PrestamosScreen';
 import PrestamoFormScreen from './src/screens/PrestamoFormScreen';
+import TrasladosScreen from './src/screens/TrasladosScreen';
+import TrasladoFormScreen from './src/screens/TrasladoFormScreen';
 import AvisoActualizacion from './src/components/AvisoActualizacion';
 import { useFonts } from 'expo-font';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -79,6 +81,7 @@ export default function App() {
   const [eliminacionEditar, setEliminacionEditar] = useState(null); // eliminación a editar
   const [escalamientoEditar, setEscalamientoEditar] = useState(null); // escalamiento a editar
   const [prestamoEditar, setPrestamoEditar] = useState(null); // préstamo a editar
+  const [trasladoEditar, setTrasladoEditar] = useState(null); // traslado a editar
 
   // Tipografía de la app (si falla la carga, se sigue con la fuente del sistema)
   const [fuentesListas, errorFuentes] = useFonts({
@@ -185,6 +188,7 @@ export default function App() {
         setEliminacionEditar(null);
         setEscalamientoEditar(null);
         setPrestamoEditar(null);
+        setTrasladoEditar(null);
         return true;
       }
       if (screenRef.current !== 'home') {
@@ -392,6 +396,28 @@ export default function App() {
           onMenuPress={abrirMenu}
           onNuevo={() => { setPrestamoEditar(null); setShowForm(true); }}
           onEditar={(r) => { setPrestamoEditar(r); setShowForm(true); }}
+          perfil={perfil}
+        />
+      );
+    }
+
+    // ── Traslado de Activos ──
+    if (screen === 'traslado_activos') {
+      if (showForm) {
+        return (
+          <TrasladoFormScreen
+            onVolver={() => { setShowForm(false); setTrasladoEditar(null); }}
+            onMenuPress={abrirMenu}
+            registroEditar={trasladoEditar}
+            perfil={perfil}
+          />
+        );
+      }
+      return (
+        <TrasladosScreen
+          onMenuPress={abrirMenu}
+          onNuevo={() => { setTrasladoEditar(null); setShowForm(true); }}
+          onEditar={(r) => { setTrasladoEditar(r); setShowForm(true); }}
           perfil={perfil}
         />
       );
