@@ -29,7 +29,7 @@ export const esReintentable = e => esErrorDeRed(e) || esErrorDeAuth(e);
  * guarda dentro del registro, igual que la web. Sin red lanza error: así el
  * registro espera en la cola en vez de guardarse sin sus fotos.
  */
-async function prepararFoto(foto, nombre) {
+export async function prepararFoto(foto, nombre) {
   if (!foto) return null;
   if (foto.driveId) return { driveId: foto.driveId };
   if (foto.dataUrl) return { dataUrl: foto.dataUrl };

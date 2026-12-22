@@ -34,6 +34,7 @@ export const SECCIONES = [
       { key: 'prestamo_equipo',  label: 'Préstamo de Equipo',         icono: 'time-outline' },
       { key: 'traslado_activos', label: 'Traslado de Activos',        icono: 'repeat-outline' },
       { key: 'diagnostico_tecnico', label: 'Diagnóstico Técnico',     icono: 'hardware-chip-outline' },
+      { key: 'activacion_office', label: 'Activación de Office',      icono: 'key-outline' },
       { key: 'eliminacion_info', label: 'Eliminación de Información', icono: 'shield-checkmark-outline' },
     ],
   },

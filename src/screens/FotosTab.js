@@ -9,16 +9,19 @@ import { UI } from '../theme';
 
 const INFO = 'Las fotos se guardarán en la nube y se incrustarán en el archivo Excel.';
 
-export default function FotosTab({ fotos, onChange, titulo = 'FOTOS DEL EQUIPO', info = INFO }) {
-  const seleccionarFoto = (numero) => {
+const ESPACIOS = [{ key: 'foto1', label: 'Foto 1' }, { key: 'foto2', label: 'Foto 2' }];
+
+/** espacios: [{ key, label }], una foto por cada uno */
+export default function FotosTab({ fotos, onChange, titulo = 'FOTOS DEL EQUIPO', info = INFO, espacios = ESPACIOS }) {
+  const seleccionarFoto = (clave) => {
     Alert.alert('Agregar foto', 'Elige una opción', [
-      { text: '📷 Cámara', onPress: () => abrirCamara(numero) },
-      { text: '🖼️ Galería', onPress: () => abrirGaleria(numero) },
+      { text: '📷 Cámara', onPress: () => abrirCamara(clave) },
+      { text: '🖼️ Galería', onPress: () => abrirGaleria(clave) },
       { text: 'Cancelar', style: 'cancel' },
     ]);
   };
 
-  const abrirCamara = async (numero) => {
+  const abrirCamara = async (clave) => {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== 'granted') {
       Alert.alert('Permiso necesario', 'Se necesita acceso a la cámara para tomar fotos.');
@@ -29,11 +32,11 @@ export default function FotosTab({ fotos, onChange, titulo = 'FOTOS DEL EQUIPO',
       quality: 0.4,
     });
     if (!result.canceled && result.assets[0]) {
-      onChange({ ...fotos, [`foto${numero}`]: { uri: result.assets[0].uri } });
+      onChange({ ...fotos, [clave]: { uri: result.assets[0].uri } });
     }
   };
 
-  const abrirGaleria = async (numero) => {
+  const abrirGaleria = async (clave) => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
       Alert.alert('Permiso necesario', 'Se necesita acceso a la galería.');
@@ -44,12 +47,12 @@ export default function FotosTab({ fotos, onChange, titulo = 'FOTOS DEL EQUIPO',
       quality: 0.4,
     });
     if (!result.canceled && result.assets[0]) {
-      onChange({ ...fotos, [`foto${numero}`]: { uri: result.assets[0].uri } });
+      onChange({ ...fotos, [clave]: { uri: result.assets[0].uri } });
     }
   };
 
-  const eliminar = (numero) => {
-    onChange({ ...fotos, [`foto${numero}`]: null });
+  const eliminar = (clave) => {
+    onChange({ ...fotos, [clave]: null });
   };
 
   return (
@@ -59,24 +62,21 @@ export default function FotosTab({ fotos, onChange, titulo = 'FOTOS DEL EQUIPO',
         {info}
       </Text>
 
-      <FotoSlot
-        numero={1}
-        foto={fotos.foto1}
-        onSeleccionar={() => seleccionarFoto(1)}
-        onEliminar={() => eliminar(1)}
-      />
-      <FotoSlot
-        numero={2}
-        foto={fotos.foto2}
-        onSeleccionar={() => seleccionarFoto(2)}
-        onEliminar={() => eliminar(2)}
-      />
+      {espacios.map(({ key, label }) => (
+        <FotoSlot
+          key={key}
+          label={label}
+          foto={fotos[key]}
+          onSeleccionar={() => seleccionarFoto(key)}
+          onEliminar={() => eliminar(key)}
+        />
+      ))}
       <View style={{ height: 40 }} />
     </ScrollView>
   );
 }
 
-function FotoSlot({ numero, foto, onSeleccionar, onEliminar }) {
+function FotoSlot({ label, foto, onSeleccionar, onEliminar }) {
   // Estado de subida:
   // foto.driveId → subida exitosa a Google Drive
   // solo uri     → foto seleccionada localmente (se sube al guardar)
@@ -86,7 +86,7 @@ function FotoSlot({ numero, foto, onSeleccionar, onEliminar }) {
   return (
     <View style={styles.slot}>
       <View style={styles.slotHeader}>
-        <Text style={styles.slotTitulo}>Foto {numero}</Text>
+        <Text style={styles.slotTitulo}>{label}</Text>
         {tieneUri && (
           subidaDrive
             ? <View style={styles.badge}><Text style={styles.badgeTxt}>☁ Drive</Text></View>
@@ -104,7 +104,7 @@ function FotoSlot({ numero, foto, onSeleccionar, onEliminar }) {
       ) : (
         <TouchableOpacity style={styles.btnAgregar} onPress={onSeleccionar}>
           <Text style={styles.icono}>📷</Text>
-          <Text style={styles.btnAgregarTxt}>Agregar Foto {numero}</Text>
+          <Text style={styles.btnAgregarTxt}>{/^foto/i.test(label) ? `Agregar ${label}` : `Agregar foto de ${label}`}</Text>
           <Text style={styles.btnAgregarSub}>Toca para usar cámara o galería</Text>
         </TouchableOpacity>
       )}

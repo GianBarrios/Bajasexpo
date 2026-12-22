@@ -1,21 +1,41 @@
 /**
- * AlmacenRegistros.js — guardado de los módulos sin fotos (Escalamientos, Préstamos, Traslados,
- * Diagnósticos).
+ * AlmacenRegistros.js — guardado de Escalamientos, Préstamos, Traslados, Diagnósticos y Activaciones.
  * Tabla compartida con la web. Sin conexión, el registro nuevo queda en la cola
  * local y se envía después; editar, cambiar estado y borrar necesitan internet.
  *
+ * `fotos`: nombres de las fotos dentro de la columna `fotos`, si el módulo lleva. Se suben al
+ * guardar; sin conexión se copian en el teléfono hasta que se envía el registro.
+ *
  * `tipo` identifica sus registros en la cola: no cambiarlo, o quedarían sin enviar.
  */
+import * as FileSystem from 'expo-file-system/legacy';
 import { supabase } from './SupabaseService';
 import { agregarAColaOffline, eliminarDeColaOffline, obtenerColaOffline } from './OfflineService';
-import { esErrorDeRed } from './StorageService';
-import { esReintentable, nuevoId } from './EliminacionService';
+import { copiarFotoSegura, esErrorDeRed } from './StorageService';
+import { esReintentable, nuevoId, prepararFoto } from './EliminacionService';
 
 const sinRed = (e, para) => (esErrorDeRed(e) ? new Error(`Para ${para} necesitas conexión a internet.`) : e);
 
-export function crearAlmacen({ tabla, tipo, estadoInicial }) {
+export function crearAlmacen({ tabla, tipo, estadoInicial, fotos = [] }) {
+  /** Aplica `fn(foto, clave, i)` a cada foto del registro. Sin fotos, lo devuelve igual */
+  async function conFotos(fila, fn) {
+    if (!fotos.length || !fila.fotos) return fila;
+    const pares = await Promise.all(fotos.map(async (k, i) => [k, fila.fotos[k] ? await fn(fila.fotos[k], k, i) : null]));
+    return { ...fila, fotos: Object.fromEntries(pares) };
+  }
+  const subirFotos = (fila, id) => conFotos(fila, (foto, k) => prepararFoto(foto, `${tipo}_${id}_${k}`));
+  // La foto de la cámara es temporal: se copia para que siga ahí al enviarla
+  const copiarFotos = fila => conFotos(fila, async (foto, k, i) => ({ uri: await copiarFotoSegura(foto.uri, fila.id, i + 1) }));
+
+  /** Quita un pendiente de la cola junto con sus copias de fotos */
+  async function quitarDeCola(localId) {
+    const item = (await enCola()).find(i => i.localId === localId);
+    await eliminarDeColaOffline(localId);
+    if (item) await conFotos(item.fila, f => f.uri && FileSystem.deleteAsync(f.uri, { idempotent: true }).catch(() => {}));
+  }
+
   async function insertar(fila) {
-    const { error } = await supabase.from(tabla).insert(fila);
+    const { error } = await supabase.from(tabla).insert(await subirFotos(fila, fila.id));
     if (error && error.code !== '23505') throw error; // 23505: ya se había guardado
   }
 
@@ -26,28 +46,32 @@ export function crearAlmacen({ tabla, tipo, estadoInicial }) {
     const userId = session?.user?.id || perfil?.id;
     if (!userId) throw new Error('Tu sesión expiró, inicia sesión de nuevo');
 
-    const fila = { id: nuevoId(), estado: estadoInicial, ...datos, tecnico_id: userId, tecnico_nombre: perfil?.nombre || '' };
+    const fila = { id: nuevoId(), ...(estadoInicial && { estado: estadoInicial }), ...datos, tecnico_id: userId, tecnico_nombre: perfil?.nombre || '' };
     try {
       if (!session) throw new Error('offline');
       await insertar(fila);
       return { offline: false };
     } catch (e) {
       if (!esReintentable(e)) throw e;
-      await agregarAColaOffline({ tipo, fila, userId });
+      await agregarAColaOffline({ tipo, fila: await copiarFotos(fila), userId });
       return { offline: true };
     }
   }
 
   async function actualizar(id, datos, para = 'guardar los cambios') {
-    const { error } = await supabase.from(tabla).update(datos).eq('id', id);
-    if (error) throw sinRed(error, para);
+    try {
+      const { error } = await supabase.from(tabla).update(await subirFotos(datos, id)).eq('id', id);
+      if (error) throw error;
+    } catch (e) {
+      throw sinRed(e, para);
+    }
   }
 
   const cambiarEstado = (id, cambios) => actualizar(id, cambios, 'cambiar el estado');
 
   /** Borra un registro: de la cola local si aún no se envió, o de la base */
   async function eliminar(r) {
-    if (r._localId) return eliminarDeColaOffline(r._localId);
+    if (r._localId) return quitarDeCola(r._localId);
     const { data, error } = await supabase.from(tabla).delete().eq('id', r.id).select('id');
     if (error) throw sinRed(error, 'eliminar el registro');
     // Sin permiso la base no da error: simplemente no borra nada
@@ -80,7 +104,7 @@ export function crearAlmacen({ tabla, tipo, estadoInicial }) {
         // La base solo acepta registros del usuario con sesión iniciada
         if (item.userId !== session.user.id) throw new Error('Pertenece a otro usuario: debe iniciar sesión quien lo creó');
         await insertar(item.fila);
-        await eliminarDeColaOffline(item.localId);
+        await quitarDeCola(item.localId);
         enviados++;
       } catch (e) {
         motivo = esErrorDeRed(e) ? 'Sin conexión a internet' : e.message;

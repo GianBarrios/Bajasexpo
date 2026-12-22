@@ -59,7 +59,7 @@ function marcar(page, [cx, cy], font) {
 }
 
 /** Giro que la cámara anotó en el JPEG (EXIF 1, 3, 6 u 8); pdf-lib no lo aplica */
-function orientacion(b) {
+export function orientacion(b) {
   if (b[0] !== 0xFF || b[1] !== 0xD8) return 1;
   let i = 2;
   while (i + 4 < b.length && b[i] === 0xFF && b[i + 1] !== 0xDA) {
@@ -79,13 +79,13 @@ function orientacion(b) {
   return 1;
 }
 
-/** Dibuja la foto derecha y centrada en la caja, sin deformarla */
-function dibujarFoto(page, img, giro, { x, y, w, h }) {
+/** Dibuja la foto derecha y centrada en la caja, sin deformarla; `arriba` la pega al borde superior */
+export function dibujarFoto(page, img, giro, { x, y, w, h }, arriba = false) {
   const deLado = giro === 6 || giro === 8;
   const [ancho, alto] = deLado ? [img.height, img.width] : [img.width, img.height];
   const escala = Math.min(w / ancho, h / alto);
   const W = ancho * escala, H = alto * escala;
-  const x0 = x + (w - W) / 2, y0 = y + (h - H) / 2;
+  const x0 = x + (w - W) / 2, y0 = arriba ? y + h - H : y + (h - H) / 2;
   // El giro es alrededor de la esquina donde se coloca la imagen
   const pos = {
     3: { x: x0 + W, y: y0 + H, rotate: degrees(180) },

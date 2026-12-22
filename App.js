@@ -35,6 +35,8 @@ import PrestamosScreen from './src/screens/PrestamosScreen';
 import PrestamoFormScreen from './src/screens/PrestamoFormScreen';
 import TrasladosScreen from './src/screens/TrasladosScreen';
 import TrasladoFormScreen from './src/screens/TrasladoFormScreen';
+import ActivacionesScreen from './src/screens/ActivacionesScreen';
+import ActivacionFormScreen from './src/screens/ActivacionFormScreen';
 import DiagnosticosScreen from './src/screens/DiagnosticosScreen';
 import DiagnosticoFormScreen from './src/screens/DiagnosticoFormScreen';
 import AvisoActualizacion from './src/components/AvisoActualizacion';
@@ -84,6 +86,7 @@ export default function App() {
   const [escalamientoEditar, setEscalamientoEditar] = useState(null); // escalamiento a editar
   const [prestamoEditar, setPrestamoEditar] = useState(null); // préstamo a editar
   const [trasladoEditar, setTrasladoEditar] = useState(null); // traslado a editar
+  const [activacionEditar, setActivacionEditar] = useState(null); // activación de Office a editar
   const [diagnosticoEditar, setDiagnosticoEditar] = useState(null); // diagnóstico a editar
 
   // Tipografía de la app (si falla la carga, se sigue con la fuente del sistema)
@@ -193,6 +196,7 @@ export default function App() {
         setPrestamoEditar(null);
         setTrasladoEditar(null);
         setDiagnosticoEditar(null);
+        setActivacionEditar(null);
         return true;
       }
       if (screenRef.current !== 'home') {
@@ -422,6 +426,28 @@ export default function App() {
           onMenuPress={abrirMenu}
           onNuevo={() => { setTrasladoEditar(null); setShowForm(true); }}
           onEditar={(r) => { setTrasladoEditar(r); setShowForm(true); }}
+          perfil={perfil}
+        />
+      );
+    }
+
+    // ── Activación de Office ──
+    if (screen === 'activacion_office') {
+      if (showForm) {
+        return (
+          <ActivacionFormScreen
+            onVolver={() => { setShowForm(false); setActivacionEditar(null); }}
+            onMenuPress={abrirMenu}
+            registroEditar={activacionEditar}
+            perfil={perfil}
+          />
+        );
+      }
+      return (
+        <ActivacionesScreen
+          onMenuPress={abrirMenu}
+          onNueva={() => { setActivacionEditar(null); setShowForm(true); }}
+          onEditar={(r) => { setActivacionEditar(r); setShowForm(true); }}
           perfil={perfil}
         />
       );
