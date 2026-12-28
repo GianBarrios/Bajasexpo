@@ -5,6 +5,8 @@ import {
 import { CampoForm, CampoLineas, SeccionHeader } from '../components/FormField';
 import { buscarEquipoPorActivo } from '../services/InventarioService';
 import { Text } from '../components/AppText';
+import CampoListado from '../components/CampoListado';
+import { enListado } from '../services/CatalogosService';
 
 // Campos que se autocompletan desde inventario → diagnóstico
 function mapearInventario(eq) {
@@ -18,7 +20,7 @@ function mapearInventario(eq) {
   };
 }
 
-export default function DiagnosticoTab({ data, onChange }) {
+export default function DiagnosticoTab({ data, onChange, nombresEmpresas, ubicaciones }) {
   const set = (campo) => (valor) => onChange({ ...data, [campo]: valor });
 
   const [equipoEncontrado, setEquipoEncontrado] = useState(null);
@@ -46,7 +48,9 @@ export default function DiagnosticoTab({ data, onChange }) {
 
   const handleAutocompletar = () => {
     if (!equipoEncontrado) return;
-    onChange({ ...data, ...mapearInventario(equipoEncontrado) });
+    const nuevos = mapearInventario(equipoEncontrado);
+    if (nombresEmpresas.length) nuevos.empresa = enListado(nombresEmpresas, nuevos.empresa) || data.empresa;
+    onChange({ ...data, ...nuevos });
     setEquipoEncontrado(null);
     setDescartado(true);
   };
@@ -61,9 +65,9 @@ export default function DiagnosticoTab({ data, onChange }) {
       <SeccionHeader titulo="DATOS DEL USUARIO RESPONSABLE" icono="👤" />
       <CampoForm label="Nombre" value={data.nombre} onChangeText={set('nombre')} />
       <CampoForm label="Código" value={data.codigo} onChangeText={set('codigo')} numeric />
-      <CampoForm label="Empresa" value={data.empresa} onChangeText={set('empresa')} />
+      <CampoListado label="Empresa" value={data.empresa} onChange={set('empresa')} opciones={nombresEmpresas} placeholder="Seleccionar empresa" />
       <CampoForm label="Puesto" value={data.puesto} onChangeText={set('puesto')} />
-      <CampoForm label="Área en donde labora" value={data.area} onChangeText={set('area')} />
+      <CampoListado label="Área en donde labora" value={data.area} onChange={set('area')} opciones={ubicaciones} placeholder="Seleccionar ubicación" />
 
       <SeccionHeader titulo="DESCRIPCIÓN DEL EQUIPO" icono="🖥️" />
       <CampoForm label="Código de Activo" value={data.codigoActivo} onChangeText={set('codigoActivo')} numeric />

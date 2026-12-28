@@ -10,6 +10,7 @@ import FirmaTab from './FirmaTab';
 import { generarPDF, compartirPDF } from '../services/PdfService';
 import { guardarRegistro, actualizarRegistro } from '../services/StorageService';
 import { supabase } from '../services/SupabaseService';
+import { numeroDeEmpresa, useCatalogos } from '../services/CatalogosService';
 import { C, T, R, SH, SHARED, UI } from '../theme';
 import { Text } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
@@ -61,6 +62,16 @@ export default function FormScreen({ onVolver, onMenuPress, registroEditar }) {
   const [modalVisible, setModalVisible] = useState(false);
   const [archivos, setArchivos] = useState({ pdf: null });
   const [modoOffline, setModoOffline] = useState(false);
+
+  const { empresas, nombresEmpresas, ubicaciones } = useCatalogos();
+
+  // Al cambiar la empresa, el N° de compañía pasa a ser el que está registrado con ella
+  const cambiarDiagnostico = (nuevo) => {
+    if (empresas.length && nuevo.empresa !== diagnostico.empresa) {
+      setBajas(b => ({ ...b, numCompania: numeroDeEmpresa(empresas, nuevo.empresa) }));
+    }
+    setDiagnostico(nuevo);
+  };
 
   const validar = () => {
     // ── Pestaña 0: Diagnóstico ──
@@ -205,8 +216,8 @@ export default function FormScreen({ onVolver, onMenuPress, registroEditar }) {
         keyboardVerticalOffset={0}
       >
         <View style={styles.content}>
-          {tabActiva === 0 && <DiagnosticoTab data={diagnostico} onChange={setDiagnostico} />}
-          {tabActiva === 1 && <BajasTab data={bajas} onChange={setBajas} />}
+          {tabActiva === 0 && <DiagnosticoTab data={diagnostico} onChange={cambiarDiagnostico} nombresEmpresas={nombresEmpresas} ubicaciones={ubicaciones} />}
+          {tabActiva === 1 && <BajasTab data={bajas} onChange={setBajas} empresa={diagnostico.empresa} empresas={empresas} />}
           {tabActiva === 2 && <FotosTab fotos={fotos} onChange={setFotos} />}
           {tabActiva === 3 && <FirmaTab firma={firma} onChange={setFirma} />}
         </View>

@@ -5,9 +5,11 @@ import {
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { CampoForm, SeccionHeader, CasillaCheck } from '../components/FormField';
 import { Text } from '../components/AppText';
+import CampoListado from '../components/CampoListado';
+import { numerosDeEmpresa } from '../services/CatalogosService';
 import { UI } from '../theme';
 
-export default function BajasTab({ data, onChange }) {
+export default function BajasTab({ data, onChange, empresa, empresas }) {
   const [mostrarFecha, setMostrarFecha] = useState(false);
   const set = (campo) => (valor) => onChange({ ...data, [campo]: valor });
   const toggle = (campo) => () => onChange({ ...data, [campo]: !data[campo] });
@@ -39,7 +41,9 @@ export default function BajasTab({ data, onChange }) {
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
 
       <SeccionHeader titulo="DATOS DEL ACTIVO" icono="📋" />
-      <CampoForm label="N° de Compañía" value={data.numCompania} onChangeText={set('numCompania')} numeric />
+      <CampoListado label="N° de Compañía" value={data.numCompania} onChange={set('numCompania')} opciones={numerosDeEmpresa(empresas, empresa)}
+        libre={!empresas.length} placeholder={empresa ? 'Seleccionar número' : 'Se llena al elegir la empresa'}
+        vacioTexto="Elige primero la empresa en la pestaña Diagnóstico." />
 
       <Text style={styles.label}>Fecha de Baja</Text>
       <TouchableOpacity style={styles.dateBtn} onPress={() => setMostrarFecha(true)}>
