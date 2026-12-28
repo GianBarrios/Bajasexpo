@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
+import { AppState } from 'react-native';
 
 export const SUPABASE_URL  = 'https://thamhlhyrnoydscvgmnd.supabase.co';
 export const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRoYW1obGh5cm5veWRzY3ZnbW5kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk3NDg3NTYsImV4cCI6MjA5NTMyNDc1Nn0.MEQoaKOGnQng_h_Au5Tb8DY4mMGISTkczknV6yk8V9Y';
@@ -19,6 +20,37 @@ export function cierreSesionFueIntencional() {
   return valor;
 }
 
+const LIMITE_MS = 20000;
+
+/**
+ * fetch con límite de espera para las lecturas y la renovación de la sesión:
+ * si la conexión quedó muerta mientras el teléfono dormía, falla en vez de
+ * cargar para siempre. Los guardados no se cortan, porque podrían haber llegado
+ * al servidor y se duplicarían al reintentarlos.
+ */
+async function fetchConLimite(url, opciones = {}) {
+  const metodo = (opciones.method || 'GET').toUpperCase();
+  if (metodo !== 'GET' && metodo !== 'HEAD' && !String(url).includes('/auth/v1/token')) return fetch(url, opciones);
+
+  const control = new AbortController();
+  const cancelar = () => control.abort();
+  if (opciones.signal?.aborted) cancelar();
+  opciones.signal?.addEventListener('abort', cancelar);
+  let vencido = false;
+  const reloj = setTimeout(() => { vencido = true; cancelar(); }, LIMITE_MS);
+  try {
+    return await fetch(url, { ...opciones, signal: control.signal });
+  } catch (e) {
+    if (!vencido) throw e;
+    const error = new Error('Network request failed: timeout');
+    error.name = 'AbortError'; // para que Supabase no lo reintente varias veces
+    throw error;
+  } finally {
+    clearTimeout(reloj);
+    opciones.signal?.removeEventListener('abort', cancelar);
+  }
+}
+
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON, {
   auth: {
     storage: AsyncStorage,
@@ -27,9 +59,15 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON, {
     detectSessionInUrl: false,
   },
   global: {
-    // Usar el fetch nativo de React Native explícitamente
-    fetch: (...args) => fetch(...args),
+    fetch: fetchConLimite,
   },
+});
+
+// La sesión solo se renueva con la app a la vista: en segundo plano Android
+// detiene los relojes. Al volver se revisa de inmediato.
+AppState.addEventListener('change', (estado) => {
+  if (estado === 'active') supabase.auth.startAutoRefresh();
+  else supabase.auth.stopAutoRefresh();
 });
 
 /** Login con email completo y contraseña */

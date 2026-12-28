@@ -131,46 +131,52 @@ export default function App() {
       });
 
     // Escuchar cambios de auth (login / logout)
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        if (event === 'SIGNED_OUT' && !cierreSesionFueIntencional()) {
-          // Supabase disparó SIGNED_OUT automáticamente sin que el usuario
-          // tocara "Cerrar sesión". Puede ser por falta de red (no debe
-          // sacarlo) o porque el token realmente venció y ya no se pudo
-          // refrescar (si hay red, sí hay que reflejarlo — si no, el
-          // usuario sigue "adentro" con una sesión muerta sin poder
-          // guardar nada, y sin enterarse).
-          try {
-            const { data, error } = await supabase.auth.refreshSession();
-            if (data?.session) {
-              setSession(data.session);
-              return;
-            }
-            if (error && pareceErrorDeRed(error)) {
-              console.log('[App] SIGNED_OUT automático ignorado (sin conexión)');
-              return;
-            }
-          } catch (e) {
-            if (pareceErrorDeRed(e)) {
-              console.log('[App] SIGNED_OUT automático ignorado (sin conexión)');
-              return;
-            }
+    const alCambiarSesion = async (event, session) => {
+      if (event === 'SIGNED_OUT' && !cierreSesionFueIntencional()) {
+        // Supabase disparó SIGNED_OUT automáticamente sin que el usuario
+        // tocara "Cerrar sesión". Puede ser por falta de red (no debe
+        // sacarlo) o porque el token realmente venció y ya no se pudo
+        // refrescar (si hay red, sí hay que reflejarlo — si no, el
+        // usuario sigue "adentro" con una sesión muerta sin poder
+        // guardar nada, y sin enterarse).
+        try {
+          const { data, error } = await supabase.auth.refreshSession();
+          if (data?.session) {
+            setSession(data.session);
+            return;
           }
-          // Sesión realmente vencida (con red, no se pudo refrescar):
-          // se refleja más abajo (session llega null) para pedir reautenticación.
+          if (error && pareceErrorDeRed(error)) {
+            console.log('[App] SIGNED_OUT automático ignorado (sin conexión)');
+            return;
+          }
+        } catch (e) {
+          if (pareceErrorDeRed(e)) {
+            console.log('[App] SIGNED_OUT automático ignorado (sin conexión)');
+            return;
+          }
         }
-
-        setSession(session);
-        if (session) {
-          const p = await obtenerPerfil().catch(() => null);
-          setPerfil(p);
-        } else {
-          setPerfil(null);
-          setScreen('home');
-          setShowForm(false);
-        }
+        // Sesión realmente vencida (con red, no se pudo refrescar):
+        // se refleja más abajo (session llega null) para pedir reautenticación.
       }
-    );
+
+      setSession(session);
+      if (session) {
+        const p = await obtenerPerfil().catch(() => null);
+        setPerfil(p);
+      } else {
+        setPerfil(null);
+        setScreen('home');
+        setShowForm(false);
+      }
+    };
+
+    // Supabase avisa con la sesión bloqueada y espera a que esta función termine.
+    // Si aquí dentro se le consulta algo, las dos partes se esperan para siempre y
+    // toda la app se queda cargando (pasaba al renovarse la sesión, cada hora).
+    // Por eso se atiende después de responderle.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      setTimeout(() => alCambiarSesion(event, session), 0);
+    });
 
     return () => {
       clearTimeout(safetyTimeout);
