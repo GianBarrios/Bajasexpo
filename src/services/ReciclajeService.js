@@ -5,6 +5,7 @@
  * búsqueda de datos de equipo por código de activo en las Bajas ya
  * registradas (tabla `registros`).
  */
+import { buscarEquipoPorActivo } from './InventarioService';
 import { supabase } from './SupabaseService';
 import { sanitizarObjeto } from '../utils/sanitizar';
 import {
@@ -111,31 +112,22 @@ export async function sincronizarReciclajeOffline() {
   return { sincronizados, errores };
 }
 
-// ─── Búsqueda en Bajas por código de activo ──────────────────────────────────
+// ─── Búsqueda por código de activo ───────────────────────────────────────────
 
-/**
- * Busca una baja ya registrada por código de activo, para autocompletar
- * código y descripción del equipo en la tabla de reciclaje. Si no existe
- * ninguna baja con ese código, retorna null (el usuario llena a mano).
- */
-export async function buscarBajaPorActivo(codigoActivo) {
-  const codigo = codigoActivo?.toString().trim();
-  if (!codigo) return null;
+const unir = (...partes) => partes.map(v => String(v ?? '').trim()).filter(Boolean).join(' ');
+
+/** Serie y descripción de un activo: del inventario o, si no está ahí, de su baja. Nulo si no se encuentra. */
+export async function buscarEquipo(codigo) {
   try {
-    const { data, error } = await conTimeout(
-      supabase
-        .from('registros')
-        .select('diagnostico')
-        .filter('diagnostico->>codigoActivo', 'eq', codigo)
-        .limit(1)
-        .maybeSingle()
+    const inv = await conTimeout(buscarEquipoPorActivo(codigo));
+    if (inv) return { noSerie: unir(inv.serie), descripcion: unir(inv.tipo, inv.marca, inv.modelo) };
+
+    const { data } = await conTimeout(
+      supabase.from('registros').select('diagnostico')
+        .filter('diagnostico->>codigoActivo', 'eq', codigo).limit(1).maybeSingle()
     );
-    if (error || !data) return null;
-    const d = data.diagnostico || {};
-    return {
-      codigo:      d.codigoActivo || codigo,
-      descripcion: [d.equipo, d.marcaModelo].filter(Boolean).join(' - '),
-    };
+    const d = data?.diagnostico;
+    return d ? { noSerie: '', descripcion: unir(d.equipo, d.marcaModelo) } : null;
   } catch {
     return null;
   }

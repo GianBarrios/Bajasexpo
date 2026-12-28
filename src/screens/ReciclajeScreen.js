@@ -7,10 +7,10 @@ import { SafeAreaView } from '../components/Pantalla';
 import KeyboardAwareSheet from '../components/KeyboardAwareSheet';
 import {
   obtenerReciclajes, guardarReciclaje, actualizarReciclaje,
-  eliminarReciclaje, buscarBajaPorActivo,
+  eliminarReciclaje, buscarEquipo,
 } from '../services/ReciclajeService';
 import { generarReciclajeExcel, compartirExcelReciclaje } from '../services/ExcelReciclajeService';
-import { RECICLAJE_MAX_EQUIPOS, MOTIVOS_RECICLAJE, equipoVacio } from '../constants/reciclajeConstantes';
+import { RECICLAJE_MAX_EQUIPOS, MOTIVOS_RECICLAJE, conCodigo, equipoVacio } from '../constants/reciclajeConstantes';
 import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { BotonIcono, CampoLabel, Ficha, Seccion } from '../components/ui';
@@ -33,25 +33,36 @@ const VACIO = {
 
 /* ── Fila de equipo (con búsqueda por código de activo) ─────────────────── */
 function FilaEquipo({ item, index, onChange, onEliminar, permiteEliminar }) {
-  const [buscando, setBuscando] = useState(false);
-  const debounceRef = useRef(null);
+  const [busqueda, setBusqueda] = useState(''); // '' | 'buscando' | 'no'
+  const espera  = useRef(null);
+  const llenado = useRef(null); // lo que puso la última búsqueda, para quitarlo si cambia el código
+  const set = (campo) => (val) => onChange(index, eq => ({ ...eq, [campo]: val }));
 
-  const set = (campo) => (val) => onChange(index, { ...item, [campo]: val });
+  useEffect(() => () => clearTimeout(espera.current), []);
 
-  useEffect(() => {
-    clearTimeout(debounceRef.current);
-    if (!item.codigoActivo?.trim()) return;
-    debounceRef.current = setTimeout(async () => {
-      setBuscando(true);
-      const baja = await buscarBajaPorActivo(item.codigoActivo);
-      setBuscando(false);
-      if (baja) {
-        onChange(index, { ...item, codigo: baja.codigo, descripcion: baja.descripcion });
-      }
+  function cambiarCodigo(codigo) {
+    const antes = llenado.current;
+    llenado.current = null;
+    onChange(index, eq => ({
+      ...eq, codigo,
+      noSerie:     antes && eq.noSerie === antes.noSerie ? '' : eq.noSerie,
+      descripcion: antes && eq.descripcion === antes.descripcion ? '' : eq.descripcion,
+    }));
+    clearTimeout(espera.current);
+    setBusqueda('');
+    const buscado = codigo.trim();
+    if (!buscado || /^n\/?a?$/i.test(buscado)) return; // NA: equipo sin activo, se llena a mano
+    const turno = setTimeout(async () => {
+      setBusqueda('buscando');
+      const hallado = await buscarEquipo(buscado);
+      if (espera.current !== turno) return; // el código cambió mientras se buscaba
+      setBusqueda(hallado ? '' : 'no');
+      if (!hallado) return;
+      llenado.current = hallado;
+      onChange(index, eq => ({ ...eq, noSerie: hallado.noSerie || eq.noSerie, descripcion: hallado.descripcion || eq.descripcion }));
     }, 600);
-    return () => clearTimeout(debounceRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item.codigoActivo]);
+    espera.current = turno;
+  }
 
   return (
     <View style={s.filaEquipo}>
@@ -64,16 +75,17 @@ function FilaEquipo({ item, index, onChange, onEliminar, permiteEliminar }) {
         )}
       </View>
 
-      <CampoLabel label="🏷 Código de activo (opcional)" />
-      <TextInput value={item.codigoActivo} onChangeText={set('codigoActivo')}
-        placeholder="Ej: 12345" placeholderTextColor="#94A3B8" style={s.input}
-        keyboardType="numeric" />
-      {buscando && (
+      <CampoLabel label="Código" />
+      <TextInput value={item.codigo} onChangeText={cambiarCodigo}
+        placeholder="Código de activo, o NA si no tiene" placeholderTextColor="#94A3B8" style={s.input}
+        autoCapitalize="characters" autoCorrect={false} />
+      {busqueda === 'buscando' && (
         <View style={s.buscandoWrap}>
           <ActivityIndicator size="small" color={ACCENT} />
-          <Text style={s.buscandoTxt}>Buscando en bajas registradas...</Text>
+          <Text style={s.buscandoTxt}>Buscando el activo...</Text>
         </View>
       )}
+      {busqueda === 'no' && <Text style={s.nota}>No se encontró ese activo. Escribe la serie y la descripción.</Text>}
 
       <View style={s.row}>
         <View style={s.col}>
@@ -90,10 +102,6 @@ function FilaEquipo({ item, index, onChange, onEliminar, permiteEliminar }) {
 
       <CampoLabel label="No. de serie" />
       <TextInput value={item.noSerie} onChangeText={set('noSerie')}
-        placeholderTextColor="#94A3B8" style={s.input} autoCapitalize="characters" />
-
-      <CampoLabel label="Código" />
-      <TextInput value={item.codigo} onChangeText={set('codigo')}
         placeholderTextColor="#94A3B8" style={s.input} autoCapitalize="characters" />
 
       <CampoLabel label="Descripción" />
@@ -113,7 +121,7 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
   useEffect(() => {
     if (!visible) return;
     setForm(registro
-      ? { ...VACIO, ...registro, equipos: registro.equipos?.length ? registro.equipos : [equipoVacio()] }
+      ? { ...VACIO, ...registro, equipos: registro.equipos?.length ? registro.equipos.map(conCodigo) : [equipoVacio()] }
       : { ...VACIO, equipos: [equipoVacio()] });
     setError('');
   }, [visible, registro]);
@@ -146,7 +154,7 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
   function cambiarEquipo(index, nuevo) {
     setForm(f => {
       const equipos = [...f.equipos];
-      equipos[index] = nuevo;
+      equipos[index] = nuevo(equipos[index]);
       return { ...f, equipos };
     });
   }

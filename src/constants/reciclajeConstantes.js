@@ -40,6 +40,9 @@ export function shapeIdDeMotivo(motivo) {
   return idx === -1 ? null : 5121 + idx;
 }
 
+// Las actas anteriores tenían aparte el código de activo
+export const conCodigo = ({ codigoActivo, ...eq }) => ({ ...eq, codigo: eq.codigo || codigoActivo || '' });
+
 export function equipoVacio() {
-  return { codigoActivo: '', cantidad: '1', um: 'UN', noSerie: '', codigo: '', descripcion: '' };
+  return { cantidad: '1', um: 'UN', noSerie: '', codigo: '', descripcion: '' };
 }
