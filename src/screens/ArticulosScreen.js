@@ -16,7 +16,8 @@ const ACCENT = '#4F46E5';
 
 
 /* ── Modal: formulario nuevo / editar artículo ───────────────────────────────── */
-const VACIO = { codigo: '', nombre: '', estado: 'Activo' };
+const CATEGORIAS = ['Activo', 'Artículo']; // las mismas de Configuración en la web
+const VACIO = { codigo: '', nombre: '', categoria: '', estado: 'Activo' };
 
 function ModalForm({ visible, onClose, registro, onGuardado }) {
   const [form,     setForm]    = useState({ ...VACIO });
@@ -26,7 +27,7 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
 
   useEffect(() => {
     if (!visible) return;
-    setForm(registro ? { codigo: registro.codigo || '', nombre: registro.nombre || '', estado: registro.estado || 'Activo' } : { ...VACIO });
+    setForm(registro ? { codigo: registro.codigo || '', nombre: registro.nombre || '', categoria: registro.categoria || '', estado: registro.estado || 'Activo' } : { ...VACIO });
     setError('');
   }, [visible, registro]);
 
@@ -35,6 +36,7 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
   async function guardar() {
     if (!form.codigo.trim()) { setError('El código es requerido.'); return; }
     if (!form.nombre.trim()) { setError('El nombre del artículo es requerido.'); return; }
+    if (!form.categoria) { setError('Elige la categoría.'); return; }
     setG(true); setError('');
     try {
       const { data: userData } = await supabase.auth.getUser();
@@ -42,6 +44,7 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
         tecnico_id: userData?.user?.id ?? null,
         codigo:     form.codigo.trim(),
         nombre:     form.nombre.trim().toUpperCase(),
+        categoria:  form.categoria,
         estado:     form.estado,
       };
       const { error: err } = esNuevo
@@ -94,6 +97,20 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
               placeholderTextColor="#94A3B8"
               autoCapitalize="characters"
             />
+
+            <Seccion label="CATEGORÍA" />
+
+            <View style={s.estadoRow}>
+              {CATEGORIAS.map(cat => {
+                const elegida = form.categoria === cat;
+                return (
+                  <TouchableOpacity key={cat} onPress={() => set('categoria')(cat)} activeOpacity={0.75}
+                    style={[s.estadoBtn, elegida && { backgroundColor: '#EEF0FF', borderColor: ACCENT }]}>
+                    <Text style={[s.estadoBtnTxt, elegida && { color: ACCENT, fontWeight: '800' }]}>{cat}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
 
             <Seccion label="ESTADO" />
 
@@ -169,6 +186,7 @@ function ModalVer({ visible, onClose, registro, onEditar }) {
             <Seccion label="IDENTIFICACIÓN" />
             <InfoFila label="🔢 Código"   valor={registro.codigo} />
             <InfoFila label="📝 Nombre"   valor={registro.nombre} />
+            <InfoFila label="Categoría"   valor={registro.categoria || 'Sin categoría'} />
 
             <Seccion label="ESTADO" />
             <InfoFila label="🔖 Estado"   valor={registro.estado} />
@@ -193,7 +211,7 @@ function TarjetaArticulo({ item, onPress }) {
   return (
     <Ficha modulo="articulos" onPress={() => onPress(item)}
       id={`#${item.codigo}`} estado={item.estado === 'Activo' ? 'Activo' : 'Deshabilitado'}
-      titulo={item.nombre} />
+      titulo={item.nombre} subtitulo={item.categoria || 'Sin categoría'} />
   );
 }
 
@@ -219,7 +237,7 @@ export default function ArticulosScreen({ onMenuPress }) {
   const filtrados = lista.filter(r => {
     const q = busqueda.toLowerCase();
     if (!q) return true;
-    return [r.codigo, r.nombre, r.estado].some(v => (v || '').toLowerCase().includes(q));
+    return [r.codigo, r.nombre, r.categoria, r.estado].some(v => (v || '').toLowerCase().includes(q));
   });
 
   const totalActivos       = lista.filter(r => r.estado === 'Activo').length;
@@ -276,7 +294,7 @@ export default function ArticulosScreen({ onMenuPress }) {
         <TextInput
           value={busqueda}
           onChangeText={setBusqueda}
-          placeholder="Buscar por código, nombre o estado..."
+          placeholder="Buscar por código, nombre o categoría..."
           placeholderTextColor="#94A3B8"
           style={s.searchInput}
         />
