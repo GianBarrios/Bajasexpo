@@ -102,9 +102,6 @@ export default function LoginScreen() {
                   onSubmitEditing={() => passRef.current?.focus()}
                   blurOnSubmit={false}
                 />
-                {!usuario.includes('@') && !!usuario && (
-                  <Text style={s.dominio} numberOfLines={1}>{dominio}</Text>
-                )}
               </Campo>
 
               <Text style={s.label}>Contraseña</Text>
@@ -195,7 +192,6 @@ const s = StyleSheet.create({
     flex: 1, minWidth: 0, paddingVertical: Platform.OS === 'ios' ? 14 : 11,
     fontSize: 15, color: C.t1,
   },
-  dominio: { flexShrink: 1, maxWidth: '55%', fontSize: 13, color: C.t3, fontWeight: '500' },
 
   btn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
