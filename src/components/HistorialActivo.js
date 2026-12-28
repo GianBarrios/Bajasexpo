@@ -1,5 +1,5 @@
 /**
- * HistorialActivo.js — bajas, entregas, traslados y préstamos de un equipo del inventario.
+ * HistorialActivo.js — bajas, entregas, traslados, préstamos y activaciones de Office de un equipo del inventario.
  */
 import React, { useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
@@ -24,7 +24,7 @@ export default function HistorialActivo({ codigo }) {
 
   if (error) return <Text style={[s.nota, { color: C.warning }]}>{error}</Text>;
   if (!docs) return <Text style={s.nota}>Cargando historial...</Text>;
-  if (!docs.length) return <Text style={s.nota}>Sin bajas, entregas, traslados ni préstamos con este código.</Text>;
+  if (!docs.length) return <Text style={s.nota}>Sin documentos registrados con este código.</Text>;
   return (
     <View style={s.lista}>
       {docs.map((d, i) => (

@@ -286,7 +286,7 @@ export async function prestamosVigentes() {
   }
 }
 
-/** Bajas, entregas, traslados y préstamos de un activo, el más reciente primero */
+/** Bajas, entregas, traslados, préstamos y activaciones de Office de un activo, el más reciente primero */
 export async function historialActivo(codigo) {
   const { data, error } = await supabase.rpc('historial_activo', { codigo });
   if (error) throw new Error(esErrorDeRed(error) ? 'El historial necesita conexión a internet.' : `No se pudo cargar el historial: ${error.message}`);
