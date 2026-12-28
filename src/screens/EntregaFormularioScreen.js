@@ -26,6 +26,8 @@ import { FOTOS_EQUIPO, getSrcByKey }                             from '../consta
 import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { sinIconos } from '../constants/iconos';
+import CampoListado from '../components/CampoListado';
+import { fichaConListados, useCatalogos } from '../services/CatalogosService';
 
 // ─── Canvas de firma (mismo que FirmaTab) ─────────────────────────────────────
 const HTML_FIRMA = `
@@ -218,6 +220,7 @@ function FilaSwitch({ label, value, onChange }) {
 // ─── Tab 1: Datos del colaborador ─────────────────────────────────────────────
 
 function TabDatos({ datos, onChange }) {
+  const { areas } = useCatalogos();
   const set = (k) => (v) => onChange({ ...datos, [k]: v });
   return (
     <ScrollView contentContainerStyle={st.tabContent} keyboardShouldPersistTaps="handled">
@@ -233,12 +236,7 @@ function TabDatos({ datos, onChange }) {
         onChange={set('lugar_fecha')}
         placeholder="Ej: Oficina Central, 10 Junio 2026"
       />
-      <Campo
-        label="Localidad"
-        value={datos.localidad}
-        onChange={set('localidad')}
-        placeholder="Se llena desde inventario"
-      />
+      <CampoListado label="Localidad" value={datos.localidad} onChange={set('localidad')} opciones={areas} placeholder="Seleccionar localidad" />
     </ScrollView>
   );
 }
@@ -246,6 +244,7 @@ function TabDatos({ datos, onChange }) {
 // ─── Tab 2: Equipo (auto-fill desde inventario) ───────────────────────────────
 
 function TabEquipo({ datos, onChange, onValidado, onFotoEquipo, modoEdicion }) {
+  const listas = useCatalogos();
   // En edición, el equipo ya viene relleno → mostrar campos directamente
   const yaRelleno = !!(datos.marca || datos.modelo || datos.no_serie);
   const set = (k) => (v) => {
@@ -275,6 +274,7 @@ function TabEquipo({ datos, onChange, onValidado, onFotoEquipo, modoEdicion }) {
         return;
       }
 
+      const ficha = fichaConListados(equipo, listas);
       // equipo ya viene mapeado por rowToEquipo con los nombres correctos
       onChange({
         ...datos,
@@ -291,10 +291,10 @@ function TabEquipo({ datos, onChange, onValidado, onFotoEquipo, modoEdicion }) {
         memoria_ram:             equipo.ram                || '',
         // Tab Datos
         nombre_colaborador:      equipo.responsableActivo  || datos.nombre_colaborador,
-        localidad:               equipo.localidad          || datos.localidad,
+        localidad:               ficha.localidad           || datos.localidad,
         // Tab Software
         no_orden_compra:         equipo.ordenC             || '',
-        empresa:                 equipo.empresa            || '',
+        empresa:                 ficha.empresa             || '',
         observaciones:           equipo.otros              || '',
         lugar_fecha:             (() => {
           const loc   = equipo.localidad || datos.localidad || '';
@@ -459,6 +459,7 @@ function TabEquipo({ datos, onChange, onValidado, onFotoEquipo, modoEdicion }) {
 // ─── Tab 3: Checklist + Compra ────────────────────────────────────────────────
 
 function TabSoftware({ datos, onChange }) {
+  const { nombresEmpresas } = useCatalogos();
   const toggle = (k) => () => onChange({ ...datos, [k]: !datos[k] });
   const set    = (k) => (v) => onChange({ ...datos, [k]: v });
 
@@ -491,7 +492,7 @@ function TabSoftware({ datos, onChange }) {
 
       <Text style={[st.seccionTitulo, { marginTop: 16 }]}>Orden de compra</Text>
       <Campo label="No. Orden de Compra" value={datos.no_orden_compra} onChange={set('no_orden_compra')} />
-      <Campo label="Empresa"             value={datos.empresa}         onChange={set('empresa')} />
+      <CampoListado label="Empresa"      value={datos.empresa}         onChange={set('empresa')} opciones={nombresEmpresas} />
       <Campo label="Observaciones"       value={datos.observaciones}   onChange={set('observaciones')} multiline />
     </ScrollView>
   );

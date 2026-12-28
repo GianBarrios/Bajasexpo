@@ -10,6 +10,8 @@ import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { BotonIcono, CampoLabel, Ficha, Seccion } from '../components/ui';
 import { UI } from '../theme';
+import CampoListado from '../components/CampoListado';
+import { useCatalogos } from '../services/CatalogosService';
 
 const ACCENT = '#4F46E5';
 
@@ -25,6 +27,7 @@ const VACIO = {
 
 /* ── Modal formulario ────────────────────────────────────────────────────────── */
 function ModalForm({ visible, onClose, registro, onGuardado }) {
+  const { nombresEmpresas, ubicaciones } = useCatalogos();
   const [form,     setForm]   = useState({ ...VACIO });
   const [guardando, setG]     = useState(false);
   const [error,    setError]  = useState('');
@@ -97,11 +100,7 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
               placeholderTextColor="#94A3B8" style={s.input}
               keyboardType="numeric" />
 
-            <CampoLabel label="🏢 Empresa *" />
-            <TextInput value={form.empresa} onChangeText={set('empresa')}
-              placeholder="Ej: PAHOSA, PRICESMART..."
-              placeholderTextColor="#94A3B8" style={s.input}
-              autoCapitalize="characters" />
+            <View style={{ marginTop: 12 }}><CampoListado label="Empresa *" value={form.empresa} onChange={set('empresa')} opciones={nombresEmpresas} /></View>
 
             <Seccion label="EQUIPO" />
 
@@ -125,11 +124,7 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
 
             <Seccion label="UBICACIÓN Y RED" />
 
-            <CampoLabel label="📍 Ubicación" />
-            <TextInput value={form.ubicacion} onChangeText={set('ubicacion')}
-              placeholder="Ej: SALA DE IMPRESIÓN, PISO 2"
-              placeholderTextColor="#94A3B8" style={s.input}
-              autoCapitalize="characters" />
+            <View style={{ marginTop: 12 }}><CampoListado label="Ubicación" value={form.ubicacion} onChange={set('ubicacion')} opciones={ubicaciones} /></View>
 
             <CampoLabel label="🌐 IP" />
             <TextInput value={form.ip} onChangeText={set('ip')}

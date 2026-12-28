@@ -13,33 +13,8 @@ import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { Ficha, Fila } from '../components/ui';
 import { UI } from '../theme';
-
-// ── Empresas predefinidas ─────────────────────────────────────────────────────
-
-const EMPRESAS_DEFAULT = [
-  'AGROSERVICIOS EL TRIUNFO S.A',
-  'INVERSIONES TROPICALES DE GUATEMALA S.A',
-  'SERVICIOS VARIOS S.A',
-  'SANTA ROSA S.A',
-];
-const EMPRESAS_STORAGE_KEY = 'ac_empresas_custom';
-
-async function cargarEmpresas() {
-  try {
-    const stored = await AsyncStorage.getItem(EMPRESAS_STORAGE_KEY);
-    const custom = stored ? JSON.parse(stored) : [];
-    return [...EMPRESAS_DEFAULT, ...custom.filter(e => !EMPRESAS_DEFAULT.includes(e))];
-  } catch { return [...EMPRESAS_DEFAULT]; }
-}
-
-async function guardarEmpresaCustom(nombre, listaActual) {
-  try {
-    const custom = listaActual.filter(e => !EMPRESAS_DEFAULT.includes(e));
-    if (!custom.includes(nombre)) {
-      await AsyncStorage.setItem(EMPRESAS_STORAGE_KEY, JSON.stringify([...custom, nombre]));
-    }
-  } catch { /* silencioso */ }
-}
+import CampoListado from '../components/CampoListado';
+import { useCatalogos } from '../services/CatalogosService';
 
 // ── Estado vacío ──────────────────────────────────────────────────────────────
 
@@ -64,98 +39,6 @@ const CULTIVOS      = ['Palma', 'Banano', 'Plátano'];
 const AREAS         = ['AGRICOLA', 'EXTRACTORA', 'TALLER'];
 const REFRIGERANTES_DEFAULT = ['R-410A'];
 const REFRIGERANTES_STORAGE_KEY = 'ac_refrigerantes_custom';
-
-// ── Selector de empresa ───────────────────────────────────────────────────────
-
-function SelectorEmpresa({ valor, onChange }) {
-  const [empresas,      setEmpresas]      = useState(EMPRESAS_DEFAULT);
-  const [mostrarInput,  setMostrarInput]  = useState(false);
-  const [nuevaEmpresa,  setNuevaEmpresa]  = useState('');
-  const inputRef = useRef(null);
-
-  useEffect(() => {
-    cargarEmpresas().then(setEmpresas);
-  }, []);
-
-  const seleccionar = (emp) => {
-    onChange(valor === emp ? '' : emp);
-    setMostrarInput(false);
-  };
-
-  const confirmarNueva = async () => {
-    const nombre = nuevaEmpresa.trim().toUpperCase();
-    if (!nombre) return;
-    // si ya existe solo seleccionarla
-    const nuevaLista = empresas.includes(nombre)
-      ? empresas
-      : [...empresas, nombre];
-    if (!empresas.includes(nombre)) {
-      await guardarEmpresaCustom(nombre, nuevaLista);
-      setEmpresas(nuevaLista);
-    }
-    onChange(nombre);
-    setMostrarInput(false);
-    setNuevaEmpresa('');
-  };
-
-  const cancelarNueva = () => { setMostrarInput(false); setNuevaEmpresa(''); };
-
-  return (
-    <View style={sf.selectorWrap}>
-      <Text style={sf.selectorLabel}>Empresa</Text>
-      <View style={{ gap: 7 }}>
-        {empresas.map(emp => {
-          const activo = valor === emp;
-          return (
-            <TouchableOpacity
-              key={emp}
-              style={[sf.empresaBtn, activo && sf.empresaBtnActivo]}
-              onPress={() => seleccionar(emp)}
-              activeOpacity={0.7}
-            >
-              <Text style={[sf.empresaBtnTxt, activo && sf.empresaBtnTxtActivo]} numberOfLines={2}>
-                {emp}
-              </Text>
-              {activo && <Text style={sf.empresaCheckmark}>✓</Text>}
-            </TouchableOpacity>
-          );
-        })}
-
-        {!mostrarInput ? (
-          <TouchableOpacity
-            style={sf.empresaBtnOtro}
-            onPress={() => { setMostrarInput(true); setTimeout(() => inputRef.current?.focus(), 100); }}
-            activeOpacity={0.7}
-          >
-            <Text style={sf.empresaBtnOtroTxt}>➕  Otra empresa...</Text>
-          </TouchableOpacity>
-        ) : (
-          <View style={sf.empresaInputBox}>
-            <TextInput
-              ref={inputRef}
-              style={sf.empresaInputField}
-              value={nuevaEmpresa}
-              onChangeText={t => setNuevaEmpresa(t.toUpperCase())}
-              placeholder="NOMBRE DE LA EMPRESA"
-              placeholderTextColor="#94A3B8"
-              autoCapitalize="characters"
-              returnKeyType="done"
-              onSubmitEditing={confirmarNueva}
-            />
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-              <TouchableOpacity style={sf.empresaBtnCancelar} onPress={cancelarNueva} activeOpacity={0.8}>
-                <Text style={sf.empresaBtnCancelarTxt}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={sf.empresaBtnGuardar} onPress={confirmarNueva} activeOpacity={0.8}>
-                <Text style={sf.empresaBtnGuardarTxt}>✓  Guardar y seleccionar</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-      </View>
-    </View>
-  );
-}
 
 // ── Selector de capacidad ─────────────────────────────────────────────────────
 
@@ -445,13 +328,14 @@ function Campo({ label, value, onChange, placeholder, required, keyboard }) {
 
 function CamposFormAc({ form, set }) {
   const grs = grsDesdeCapacidad(form.capacidad);
+  const { nombresEmpresas, ubicaciones } = useCatalogos();
   return (
     <>
       <Campo label="Activo"           value={form.activo}       onChange={set('activo')}       required keyboard="numeric" />
       <Campo label="Responsable"      value={form.responsable}  onChange={set('responsable')}  />
-      <Campo label="Ubicación"        value={form.ubicacion}    onChange={set('ubicacion')}    />
+      <CampoListado label="Ubicación" value={form.ubicacion}    onChange={set('ubicacion')}    opciones={ubicaciones} />
       <CampoFecha label="Año de puesta en servicio" value={form.anioServicio} onChange={set('anioServicio')} />
-      <SelectorEmpresa valor={form.empresa} onChange={set('empresa')} />
+      <CampoListado label="Empresa"   value={form.empresa}      onChange={set('empresa')}      opciones={nombresEmpresas} />
       <Campo label="Unidad de Negocio" value={form.unidadNegocio} onChange={set('unidadNegocio')} keyboard="unidad" />
       <Campo label="Marca del Equipo" value={form.marca}        onChange={set('marca')}        />
       <SelectorCultivo    valor={form.cultivo}     onChange={set('cultivo')}     />
@@ -803,14 +687,7 @@ const sf = StyleSheet.create({
   selectorBtnTxt:       { ...UI.opcionTxt },
   selectorBtnTxtActivo: { ...UI.opcionTxtActiva },
 
-  // Empresa
-  empresaBtn: { ...UI.opcion, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  empresaBtnActivo:    { ...UI.opcionActiva },
-  empresaBtnTxt:       { ...UI.opcionTxt, flex: 1 },
-  empresaBtnTxtActivo: { ...UI.opcionTxtActiva },
-  empresaCheckmark:    { color: '#fff', fontSize: 15, fontWeight: 'bold', marginLeft: 8 },
-  empresaBtnOtro: { ...UI.botonSecundario },
-  empresaBtnOtroTxt: { ...UI.botonSecundarioTxt },
+  // Otro refrigerante
   empresaInputBox: {
     borderWidth: 1.5, borderColor: '#C7D2FE', borderRadius: 12,
     padding: 12, backgroundColor: '#EEF0FF',

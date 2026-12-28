@@ -10,9 +10,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from '../components/Pantalla';
 import { Text } from '../components/AppText';
 import { CampoForm, CampoLineas, SeccionHeader } from '../components/FormField';
-import { CampoReloj, CampoSugerido } from '../components/CamposAsistidos';
+import { CampoReloj } from '../components/CamposAsistidos';
 import FirmaTab from './FirmaTab';
-import { obtenerSedes, sedesGuardadas } from '../services/EscalamientoService';
+import CampoListado from '../components/CampoListado';
+import { fichaConListados, useCatalogos } from '../services/CatalogosService';
 import { buscarEquipoPorActivo } from '../services/InventarioService';
 import { actualizarDiagnostico, guardarDiagnostico } from '../services/DiagnosticoService';
 import { fechaCorta, fechaISO } from '../utils/eliminacion';
@@ -29,20 +30,12 @@ export default function DiagnosticoFormScreen({ onVolver, onMenuPress, registroE
     : { ...VACIO, fecha: fechaISO(), evaluador: perfil?.nombre || '' }));
   const [firmas,    setFirmas]    = useState(registroEditar?.firmas || {});
   const [firmante,  setFirmante]  = useState(FIRMANTES[0].key);
-  const [empresas,  setEmpresas]  = useState([]);
+  const listas = useCatalogos();
   const [equipo,    setEquipo]    = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [resultado, setResultado] = useState(null); // { offline } al terminar
 
   const set = campo => valor => setForm(f => cambiarCampo(f, campo, valor));
-
-  useEffect(() => {
-    let vivo = true;
-    const recibir = lista => { if (vivo && lista.length) setEmpresas(lista); };
-    // Primero la lista guardada: sin red, la consulta tarda en rendirse
-    sedesGuardadas().then(recibir).then(obtenerSedes).then(recibir).catch(() => {});
-    return () => { vivo = false; };
-  }, []);
 
   // Busca el activo en inventario mientras se escribe el código
   useEffect(() => {
@@ -58,7 +51,7 @@ export default function DiagnosticoFormScreen({ onVolver, onMenuPress, registroE
   }, [form.codigo_activo]);
 
   const autocompletar = () => {
-    setForm(f => conInventario(f, equipo));
+    setForm(f => conInventario(f, fichaConListados(equipo, listas)));
     setEquipo(null);
   };
 
@@ -143,9 +136,9 @@ export default function DiagnosticoFormScreen({ onVolver, onMenuPress, registroE
             <SeccionHeader titulo="USUARIO RESPONSABLE DEL ACTIVO FIJO" />
             {campo('nombre', 'Nombre')}
             {campo('codigo_empleado', 'Código del Empleado', { numeric: true })}
-            <CampoSugerido label="Empresa" value={form.empresa} onChangeText={set('empresa')} opciones={empresas} />
+            <CampoListado label="Empresa" value={form.empresa} onChange={set('empresa')} opciones={listas.nombresEmpresas} />
             {campo('puesto', 'Puesto (opcional)')}
-            {campo('area', 'Área en donde labora')}
+            <CampoListado label="Área en donde labora" value={form.area} onChange={set('area')} opciones={listas.ubicaciones} />
           </ScrollView>
         )}
 

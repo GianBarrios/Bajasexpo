@@ -15,6 +15,8 @@ import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { BotonIcono, CampoLabel, Ficha, Seccion } from '../components/ui';
 import { UI } from '../theme';
+import CampoListado from '../components/CampoListado';
+import { useCatalogos } from '../services/CatalogosService';
 
 const ACCENT = '#4F46E5';
 
@@ -78,6 +80,7 @@ function FilaRegistro({ item, index, onChange, onEliminar, permiteEliminar }) {
 
 /* ── Modal formulario ────────────────────────────────────────────────────── */
 function ModalForm({ visible, onClose, registro, onGuardado }) {
+  const { nombresEmpresas } = useCatalogos();
   const [form,      setForm]  = useState({ ...VACIO });
   const [guardando, setG]     = useState(false);
   const [error,     setError] = useState('');
@@ -165,10 +168,7 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
             showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 28 }}>
 
             <Seccion label="DATOS GENERALES" />
-            <CampoLabel label="🏢 Empresa *" />
-            <TextInput value={form.empresa} onChangeText={set('empresa')}
-              placeholder="Ej: Agroservicios el Triunfo"
-              placeholderTextColor="#94A3B8" style={s.input} />
+            <View style={{ marginTop: 12 }}><CampoListado label="Empresa *" value={form.empresa} onChange={set('empresa')} opciones={nombresEmpresas} /></View>
 
             <CampoLabel label="📍 Área" />
             <TextInput value={form.area} onChangeText={set('area')}

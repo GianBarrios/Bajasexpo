@@ -10,10 +10,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from '../components/Pantalla';
 import { Text } from '../components/AppText';
 import { CampoForm, SeccionHeader } from '../components/FormField';
-import { CampoReloj, CampoSugerido } from '../components/CamposAsistidos';
+import { CampoReloj } from '../components/CamposAsistidos';
 import SelectorLista from '../components/SelectorLista';
 import FirmaTab from './FirmaTab';
-import { obtenerSedes, sedesGuardadas } from '../services/EscalamientoService';
+import CampoListado from '../components/CampoListado';
+import { enListado, numeroDeEmpresa, numerosDeEmpresa, useCatalogos } from '../services/CatalogosService';
 import { buscarEquipoPorActivo } from '../services/InventarioService';
 import { actualizarTraslado, guardarTraslado } from '../services/TrasladoService';
 import { fechaCorta, fechaISO } from '../utils/eliminacion';
@@ -33,21 +34,13 @@ export default function TrasladoFormScreen({ onVolver, onMenuPress, registroEdit
     : { ...VACIO, fecha: fechaISO() }));
   const [firmas,    setFirmas]    = useState(registroEditar?.firmas || {});
   const [firmante,  setFirmante]  = useState(FIRMANTES[0].key);
-  const [empresas,  setEmpresas]  = useState([]);
+  const { empresas, nombresEmpresas } = useCatalogos();
   const [equipo,    setEquipo]    = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [resultado, setResultado] = useState(null); // { offline } al terminar
 
   const set = campo => valor => setForm(f => ({ ...f, [campo]: valor || '' }));
   const actual = FIRMANTES.find(f => f.key === firmante);
-
-  useEffect(() => {
-    let vivo = true;
-    const recibir = lista => { if (vivo && lista.length) setEmpresas(lista); };
-    // Primero la lista guardada: sin red, la consulta tarda en rendirse
-    sedesGuardadas().then(recibir).then(obtenerSedes).then(recibir).catch(() => {});
-    return () => { vivo = false; };
-  }, []);
 
   // Busca el activo en inventario mientras se escribe el código
   useEffect(() => {
@@ -62,11 +55,16 @@ export default function TrasladoFormScreen({ onVolver, onMenuPress, registroEdit
     return () => { vigente = false; clearTimeout(t); };
   }, [form.codigo_activo]);
 
+  // El No. de compañía es el que está registrado con ella
+  const elegirCompania = compania =>
+    setForm(f => ({ ...f, compania, ...(empresas.length && { no_compania: numeroDeEmpresa(empresas, compania) }) }));
+
   const autocompletar = () => {
+    const compania = empresas.length ? enListado(nombresEmpresas, equipo.empresa) : equipo.empresa;
+    if (compania) elegirCompania(compania);
     setForm(f => ({
       ...f,
       descripcion:    describirActivo(equipo) || f.descripcion,
-      compania:       equipo.empresa || f.compania,
       entrega_nombre: equipo.responsableActivo || f.entrega_nombre,
     }));
     setEquipo(null);
@@ -132,8 +130,9 @@ export default function TrasladoFormScreen({ onVolver, onMenuPress, registroEdit
             <CampoForm label="Descripción" multiline lines={2} value={form.descripcion} onChangeText={v => set('descripcion')(v.replace(/\n/g, ' '))} placeholder="Tipo, marca, modelo y serie" />
             <CampoReloj label="Fecha de transacción" modo="date" icono="calendar-outline" texto={fechaCorta(form.fecha) || 'Seleccionar'}
               valor={new Date(`${form.fecha || fechaISO()}T12:00:00`)} onChange={d => set('fecha')(fechaISO(d))} />
-            <CampoSugerido label="Nombre de la Compañía" value={form.compania} onChangeText={set('compania')} opciones={empresas} />
-            <CampoForm label="No. de Compañía" value={form.no_compania} onChangeText={set('no_compania')} />
+            <CampoListado label="Nombre de la Compañía" value={form.compania} onChange={elegirCompania} opciones={nombresEmpresas} />
+            <CampoListado label="No. de Compañía" value={form.no_compania} onChange={set('no_compania')} opciones={numerosDeEmpresa(empresas, form.compania)}
+              libre={!empresas.length} placeholder={form.compania ? 'Seleccionar número' : 'Se llena al elegir la compañía'} vacioTexto="Elige primero la compañía." />
 
             <SeccionHeader titulo="MOTIVO DEL CAMBIO" />
             <Text style={s.nota}>Llena uno de los dos, o ambos si cambian el responsable y la ubicación.</Text>

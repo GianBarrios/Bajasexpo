@@ -10,11 +10,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from '../components/Pantalla';
 import { Text } from '../components/AppText';
 import { CampoForm, SeccionHeader } from '../components/FormField';
-import { CampoReloj, CampoSugerido } from '../components/CamposAsistidos';
+import { CampoReloj } from '../components/CamposAsistidos';
 import SelectorLista from '../components/SelectorLista';
-import { cargarUbicacionesFinca } from '../components/SelectorUbicacion';
 import FirmaTab from './FirmaTab';
-import { obtenerSedes, sedesGuardadas } from '../services/EscalamientoService';
+import CampoListado from '../components/CampoListado';
+import { useCatalogos } from '../services/CatalogosService';
 import { actualizarPrestamo, guardarPrestamo } from '../services/PrestamoService';
 import { buscarEquipoPorActivo, claveActivo, prestamosVigentes } from '../services/InventarioService';
 import { observacionesCaben } from '../services/PrestamoPdfService';
@@ -37,12 +37,11 @@ export default function PrestamoFormScreen({ onVolver, onMenuPress, registroEdit
   const [paso, setPaso] = useState(0);
   const [form, setForm] = useState(() => (registroEditar
     ? Object.fromEntries(Object.keys(VACIO).map(k => [k, registroEditar[k] ?? '']))
-    : { ...VACIO, fecha_entrega: fechaISO(), tecnico_entrega: perfil?.nombre || '', empresa: perfil?.empresa || '' }));
+    : { ...VACIO, fecha_entrega: fechaISO(), tecnico_entrega: perfil?.nombre || '' }));
   const [firmas,      setFirmas]      = useState(registroEditar?.autorizaciones || {});
   const [propuesto,   setPropuesto]   = useState(form); // formulario del que salieron los nombres de quienes firman
   const [firmante,    setFirmante]    = useState(FIRMANTES[0].key);
-  const [empresas,    setEmpresas]    = useState([]);
-  const [ubicaciones, setUbicaciones] = useState([]);
+  const { nombresEmpresas, ubicaciones } = useCatalogos();
   const [equipo,      setEquipo]      = useState(null); // equipo del inventario con ese código
   const [prestados,   setPrestados]   = useState({});   // por código de activo
   const [guardando,   setGuardando]   = useState(false);
@@ -54,10 +53,6 @@ export default function PrestamoFormScreen({ onVolver, onMenuPress, registroEdit
 
   useEffect(() => {
     let vivo = true;
-    const recibir = lista => { if (vivo && lista.length) setEmpresas(lista); };
-    // Primero la lista guardada: sin red, la consulta tarda en rendirse
-    sedesGuardadas().then(recibir).then(obtenerSedes).then(recibir).catch(() => {});
-    cargarUbicacionesFinca().then(l => { if (vivo) setUbicaciones([...new Set(l)]); });
     prestamosVigentes().then(p => { if (vivo) setPrestados(p); });
     return () => { vivo = false; };
   }, []);
@@ -137,8 +132,8 @@ export default function PrestamoFormScreen({ onVolver, onMenuPress, registroEdit
             <CampoForm label="Nombre del Colaborador" value={form.nombre_colaborador} onChangeText={set('nombre_colaborador')} />
             <CampoForm label="Puesto" value={form.puesto} onChangeText={set('puesto')} />
             <CampoForm label="Área o Departamento" value={form.area} onChangeText={set('area')} />
-            <CampoSugerido label="Empresa" value={form.empresa} onChangeText={set('empresa')} opciones={empresas} />
-            <CampoSugerido label="Lugar de Trabajo" value={form.lugar_trabajo} onChangeText={set('lugar_trabajo')} opciones={ubicaciones} />
+            <CampoListado label="Empresa" value={form.empresa} onChange={set('empresa')} opciones={nombresEmpresas} />
+            <CampoListado label="Lugar de Trabajo" value={form.lugar_trabajo} onChange={set('lugar_trabajo')} opciones={ubicaciones} />
             <CampoForm label="Correo Electrónico (opcional)" value={form.correo} onChangeText={set('correo')} keyboardType="email-address" autoCapitalize="none" />
             <CampoForm label="Jefe Inmediato" value={form.jefe_inmediato} onChangeText={set('jefe_inmediato')} />
           </ScrollView>

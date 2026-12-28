@@ -26,6 +26,13 @@ export function numeroDeEmpresa(empresas, nombre) {
   return numeros.length === 1 ? numeros[0] : '';
 }
 
+/** Ficha de inventario con su empresa y localidad según los listados; vacías si no están en ellos */
+export const fichaConListados = (ficha, { nombresEmpresas, areas }) => ({
+  ...ficha,
+  empresa:   nombresEmpresas.length ? enListado(nombresEmpresas, ficha.empresa) : ficha.empresa,
+  localidad: areas.length ? enListado(areas, ficha.localidad) : ficha.localidad,
+});
+
 async function empresasGuardadas() {
   try { return JSON.parse(await AsyncStorage.getItem(CACHE_EMPRESAS)) || []; } catch { return []; }
 }
@@ -46,12 +53,14 @@ export async function obtenerEmpresas() {
 
 const unicos = lista => [...new Set(lista.filter(Boolean))];
 
+let ultimas = { empresas: [], nombresEmpresas: [], ubicaciones: [], areas: [] }; // para abrir otra pantalla ya con las listas
+
 /** { empresas: [{numero,nombre}], nombresEmpresas, ubicaciones, areas }: primero lo guardado, luego lo del servidor */
 export function useCatalogos() {
-  const [listas, setListas] = useState({ empresas: [], nombresEmpresas: [], ubicaciones: [], areas: [] });
+  const [listas, setListas] = useState(ultimas);
   useEffect(() => {
     let vivo = true;
-    const poner = cambio => { if (vivo) setListas(l => ({ ...l, ...cambio })); };
+    const poner = cambio => { ultimas = { ...ultimas, ...cambio }; if (vivo) setListas(ultimas); };
     const deEmpresas = e => { if (e.length) poner({ empresas: e, nombresEmpresas: unicos(e.map(x => x.nombre)) }); };
     const deAreas = a => { if (a.length) poner({ areas: unicos(a) }); };
     empresasGuardadas().then(deEmpresas).then(obtenerEmpresas).then(deEmpresas);

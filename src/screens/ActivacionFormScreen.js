@@ -11,7 +11,8 @@ import { Text } from '../components/AppText';
 import { CampoForm, SeccionHeader } from '../components/FormField';
 import { CampoReloj, CampoSugerido } from '../components/CamposAsistidos';
 import FotosTab from './FotosTab';
-import { obtenerSedes, sedesGuardadas } from '../services/EscalamientoService';
+import CampoListado from '../components/CampoListado';
+import { fichaConListados, useCatalogos } from '../services/CatalogosService';
 import { buscarEquipoPorActivo } from '../services/InventarioService';
 import { actualizarActivacion, guardarActivacion } from '../services/ActivacionService';
 import { fechaCorta, fechaISO } from '../utils/eliminacion';
@@ -27,20 +28,12 @@ export default function ActivacionFormScreen({ onVolver, onMenuPress, registroEd
     ? Object.fromEntries(Object.keys(VACIO).map(k => [k, registroEditar[k] ?? '']))
     : { ...VACIO, fecha_activacion: fechaISO(), tecnico_envia: perfil?.nombre || '' }));
   const [fotos,     setFotos]     = useState({ ...SIN_FOTOS, ...registroEditar?.fotos });
-  const [empresas,  setEmpresas]  = useState([]);
+  const listas = useCatalogos();
   const [equipo,    setEquipo]    = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [resultado, setResultado] = useState(null); // { offline } al terminar
 
   const set = campo => valor => setForm(f => cambiarCampo(f, campo, valor));
-
-  useEffect(() => {
-    let vivo = true;
-    const recibir = lista => { if (vivo && lista.length) setEmpresas(lista); };
-    // Primero la lista guardada: sin red, la consulta tarda en rendirse
-    sedesGuardadas().then(recibir).then(obtenerSedes).then(recibir).catch(() => {});
-    return () => { vivo = false; };
-  }, []);
 
   // Busca el activo en inventario mientras se escribe el código
   useEffect(() => {
@@ -56,7 +49,7 @@ export default function ActivacionFormScreen({ onVolver, onMenuPress, registroEd
   }, [form.codigo_activo]);
 
   const autocompletar = () => {
-    setForm(f => conInventario(f, equipo));
+    setForm(f => conInventario(f, fichaConListados(equipo, listas)));
     setEquipo(null);
   };
 
@@ -133,8 +126,8 @@ export default function ActivacionFormScreen({ onVolver, onMenuPress, registroEd
             {campo('nombre', 'Nombre')}
             {campo('apellido', 'Apellido')}
             {campo('depto', 'Departamento')}
-            {campo('localidad', 'Localidad')}
-            <CampoSugerido label="Empresa" value={form.empresa} onChangeText={set('empresa')} opciones={empresas} />
+            <CampoListado label="Localidad" value={form.localidad} onChange={set('localidad')} opciones={listas.areas} />
+            <CampoListado label="Empresa" value={form.empresa} onChange={set('empresa')} opciones={listas.nombresEmpresas} />
             {campo('unidad_negocio', 'Unidad de Negocio (opcional)')}
             {campo('cuenta_contable', 'Cuenta Contable (opcional)')}
             <SeccionHeader titulo="AUTORIZACIÓN" />
