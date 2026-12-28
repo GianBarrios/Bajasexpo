@@ -10,6 +10,9 @@ export const TIPOS = [
   'Otro',
 ];
 export const ESTADOS = ['Pendiente de firmar', 'Firmada'];
+// Creado por la baja de una computadora (supabase/eliminacion_desde_baja.sql); al completarlo pasa a ESTADOS
+export const POR_REALIZAR = 'Por realizar';
+export const porRealizar = r => r?.estado === POR_REALIZAR;
 
 // Caracteres que caben en cada renglón impreso (el segundo es más corto)
 export const RENGLONES_OTRO = [68, 38];

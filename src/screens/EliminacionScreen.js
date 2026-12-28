@@ -17,7 +17,7 @@ import { compartirPDF } from '../services/PdfService';
 import { supabase } from '../services/SupabaseService';
 import { WEB_API_URL } from '../config';
 import { confirmar } from '../utils/confirmar';
-import { ESTADOS, fechaCorta, textoMotivo, textoTipos } from '../utils/eliminacion';
+import { ESTADOS, POR_REALIZAR, fechaCorta, porRealizar, textoMotivo, textoTipos } from '../utils/eliminacion';
 import { C, UI } from '../theme';
 
 /** Agrega a cada foto la dirección con que se muestra en pantalla */
@@ -38,6 +38,7 @@ function Detalle({ r, token, esSupervisor, puedeEliminar, onCerrar, onEditar, on
   const [ocupado, setOcupado] = useState('');
   const fotos = conVista(r.fotos, token);
   const local = !!r._localId;
+  const falta = porRealizar(r); // creado por la baja del equipo, sin completar
 
   const compartir = async () => {
     setOcupado('pdf');
@@ -106,7 +107,7 @@ function Detalle({ r, token, esSupervisor, puedeEliminar, onCerrar, onEditar, on
             <Ionicons name="cloud-offline-outline" size={20} color={C.warning} />
             <Text style={s.pendienteTxt}>Aún no se ha enviado al servidor. Toca para enviarlo ahora.</Text>
           </TouchableOpacity>
-        ) : esSupervisor ? (
+        ) : esSupervisor && !falta ? (
           <View style={s.estados}>
             {ESTADOS.map(e => (
               <TouchableOpacity key={e} style={[UI.opcion, s.estado, r.estado === e && UI.opcionActiva]}
@@ -127,6 +128,11 @@ function Detalle({ r, token, esSupervisor, puedeEliminar, onCerrar, onEditar, on
           <Fila label="Modelo" valor={r.modelo} />
           <Fila label="Número de serie" valor={r.numero_serie} />
         </PanelDatos>
+        {falta ? (
+          <Text style={s.nota}>
+            {`Se creó al registrar la baja de este equipo${r.tecnico_nombre ? `, por ${r.tecnico_nombre}` : ''}. Toca "Realizar" para indicar el motivo, el tipo de eliminación, las imágenes y la firma.`}
+          </Text>
+        ) : (<>
         <PanelDatos titulo="Eliminación">
           <Fila label="Motivo" valor={textoMotivo(r)} />
           <Fila label="Tipo de eliminación" valor={textoTipos(r)} />
@@ -146,9 +152,15 @@ function Detalle({ r, token, esSupervisor, puedeEliminar, onCerrar, onEditar, on
           <Fila label="Registrado por" valor={r.tecnico_nombre} />
           {!!r.firma && <Image source={{ uri: r.firma }} style={s.firma} resizeMode="contain" accessibilityLabel="Firma" />}
         </PanelDatos>
+        </>)}
       </ScrollView>
 
       <View style={[UI.hojaPie, { flexDirection: 'row', gap: 10 }]}>
+        {falta ? (
+          <TouchableOpacity style={[UI.boton, { flex: 1 }, !!ocupado && UI.botonInactivo]} disabled={!!ocupado} onPress={() => onEditar({ ...r, fotos })}>
+            <Text style={UI.botonTxt}>Realizar</Text>
+          </TouchableOpacity>
+        ) : (<>
         {!local && (
           <TouchableOpacity style={[UI.botonSecundario, { flex: 1 }]} disabled={!!ocupado} onPress={() => onEditar({ ...r, fotos })}>
             <Text style={UI.botonSecundarioTxt}>Editar</Text>
@@ -157,6 +169,7 @@ function Detalle({ r, token, esSupervisor, puedeEliminar, onCerrar, onEditar, on
         <TouchableOpacity style={[UI.boton, { flex: 2 }, !!ocupado && UI.botonInactivo]} disabled={!!ocupado} onPress={compartir}>
           {ocupado === 'pdf' ? <ActivityIndicator color="#fff" size="small" /> : <Text style={UI.botonTxt}>Compartir PDF</Text>}
         </TouchableOpacity>
+        </>)}
       </View>
     </SafeAreaView>
   );
@@ -268,7 +281,7 @@ export default function EliminacionScreen({ onMenuPress, onNueva, onEditar, perf
         )}
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={s.filtros}>
-        {['Todos', ...ESTADOS].map(e => (
+        {['Todos', POR_REALIZAR, ...ESTADOS].map(e => (
           <TouchableOpacity key={e} onPress={() => setFiltro(e)} style={[UI.opcion, s.filtro, filtro === e && UI.opcionActiva]}>
             <Text style={[UI.opcionTxt, filtro === e && UI.opcionTxtActiva]}>
               {`${e} ${e === 'Todos' ? registros.length : registros.filter(r => r.estado === e).length}`}
@@ -327,6 +340,7 @@ const s = StyleSheet.create({
   pendiente:    { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.warningBg, borderRadius: 10, padding: 12, marginBottom: 12 },
   banda:        { borderRadius: 0, marginBottom: 0 },
   pendienteTxt: { flex: 1, fontSize: 13, fontWeight: '600', color: C.warning },
+  nota:      { fontSize: 13.5, lineHeight: 20, color: C.t2, backgroundColor: C.infoBg, borderRadius: 10, padding: 12 },
   estados:   { flexDirection: 'row', gap: 8, marginBottom: 12 },
   estado:    { flex: 1, alignItems: 'center' },
   foto:      { flex: 1, height: 150, borderRadius: 8, backgroundColor: C.bg },

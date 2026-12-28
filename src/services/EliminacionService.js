@@ -7,7 +7,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { supabase } from './SupabaseService';
 import { WEB_API_URL } from '../config';
 import { sanitizarObjeto } from '../utils/sanitizar';
-import { ESTADOS } from '../utils/eliminacion';
+import { ESTADOS, porRealizar } from '../utils/eliminacion';
 import { agregarAColaOffline, eliminarDeColaOffline, obtenerColaOffline } from './OfflineService';
 import { copiarFotoSegura, esErrorDeAuth, esErrorDeRed } from './StorageService';
 
@@ -112,7 +112,7 @@ export async function guardarEliminacion(form, fotos, firma, perfil) {
 export async function actualizarEliminacion(original, form, fotos, firma) {
   const fila = armarFila(form, firma);
   // El estado sigue a la firma solo cuando la firma cambió (pudo firmarse en papel)
-  if ((firma || null) !== (original.firma || null)) fila.estado = estadoPorFirma(firma);
+  if (porRealizar(original) || (firma || null) !== (original.firma || null)) fila.estado = estadoPorFirma(firma);
   try {
     fila.fotos = await prepararFotos(fotos, original.id);
     const { error } = await supabase.from(TABLA).update(fila).eq('id', original.id);

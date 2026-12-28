@@ -15,7 +15,7 @@ import FotosTab from './FotosTab';
 import FirmaTab from './FirmaTab';
 import { buscarEquipoPorActivo } from '../services/InventarioService';
 import { actualizarEliminacion, guardarEliminacion } from '../services/EliminacionService';
-import { MOTIVOS, RENGLONES_OBSERVACIONES, RENGLONES_OTRO, TIPOS, fechaCorta, fechaISO } from '../utils/eliminacion';
+import { MOTIVOS, RENGLONES_OBSERVACIONES, RENGLONES_OTRO, TIPOS, fechaCorta, fechaISO, porRealizar } from '../utils/eliminacion';
 import { C, R, SH, SHARED, UI } from '../theme';
 
 const PASOS = ['Activo', 'Eliminación', 'Imágenes', 'Firma'];
@@ -26,11 +26,13 @@ const VACIO = {
 };
 
 /** Primera falta del formulario: [mensaje, paso] */
-function primeraFalta(f, fotos) {
+function primeraFalta(f, fotos, original) {
+  // El código que viene de la baja se acepta como esté registrado
+  const codigoDeBaja = !!original?.baja_id && f.codigo_activo === original.codigo_activo;
   const reglas = [
     [!f.fecha,                'Indica la fecha', 0],
     [!f.codigo_activo.trim(), 'Indica el código de activo', 0],
-    [!/^\d+$/.test(f.codigo_activo.trim()), 'El código de activo solo debe llevar números', 0],
+    [!codigoDeBaja && !/^\d+$/.test(f.codigo_activo.trim()), 'El código de activo solo debe llevar números', 0],
     [!f.tipo_activo.trim(),   'Indica el tipo de activo', 0],
     [!f.marca.trim(),         'Indica la marca', 0],
     [!f.modelo.trim(),        'Indica el modelo', 0],
@@ -47,9 +49,12 @@ function primeraFalta(f, fotos) {
 
 export default function EliminacionFormScreen({ onVolver, onMenuPress, registroEditar, perfil }) {
   const [paso, setPaso] = useState(0);
-  const [form, setForm] = useState(() => (registroEditar
-    ? Object.fromEntries(Object.keys(VACIO).map(k => [k, registroEditar[k] ?? VACIO[k]]))
-    : { ...VACIO, fecha: fechaISO(), elaborado_por: perfil?.nombre || '' }));
+  const realizar = porRealizar(registroEditar); // lo creó la baja del equipo: falta llenarlo
+  const editar   = !!registroEditar && !realizar;
+  const [form, setForm] = useState(() => ({
+    ...Object.fromEntries(Object.keys(VACIO).map(k => [k, registroEditar?.[k] ?? VACIO[k]])),
+    ...(!editar && { fecha: fechaISO(), elaborado_por: perfil?.nombre || '' }),
+  }));
   const [fotos, setFotos] = useState({
     foto1: registroEditar?.fotos?.foto1 || null, foto2: registroEditar?.fotos?.foto2 || null,
   });
@@ -86,7 +91,7 @@ export default function EliminacionFormScreen({ onVolver, onMenuPress, registroE
   };
 
   const guardar = async () => {
-    const falta = primeraFalta(form, fotos);
+    const falta = primeraFalta(form, fotos, registroEditar);
     if (falta) { setPaso(falta[1]); Alert.alert('Falta un dato', falta[0]); return; }
     setGuardando(true);
     try {
@@ -111,7 +116,7 @@ export default function EliminacionFormScreen({ onVolver, onMenuPress, registroE
         <TouchableOpacity onPress={onMenuPress} style={UI.cabeceraBoton} accessibilityLabel="Menú">
           <Ionicons name="grid-outline" size={18} color="#fff" />
         </TouchableOpacity>
-        <Text style={UI.cabeceraTitulo} numberOfLines={1}>{registroEditar ? 'Editar eliminación' : 'Nueva eliminación'}</Text>
+        <Text style={UI.cabeceraTitulo} numberOfLines={1}>{realizar ? 'Realizar eliminación' : editar ? 'Editar eliminación' : 'Nueva eliminación'}</Text>
         <TouchableOpacity onPress={onVolver} style={SHARED.headerBackBtn}>
           <Text style={SHARED.headerBackTxt}>← Volver</Text>
         </TouchableOpacity>
@@ -215,7 +220,7 @@ export default function EliminacionFormScreen({ onVolver, onMenuPress, registroE
             onPress={() => (ultimo ? guardar() : setPaso(paso + 1))}>
             {guardando
               ? <ActivityIndicator color="#fff" size="small" />
-              : <Text style={UI.botonTxt}>{!ultimo ? 'Siguiente' : registroEditar ? 'Guardar cambios' : 'Guardar eliminación'}</Text>}
+              : <Text style={UI.botonTxt}>{!ultimo ? 'Siguiente' : editar ? 'Guardar cambios' : 'Guardar eliminación'}</Text>}
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
@@ -226,7 +231,7 @@ export default function EliminacionFormScreen({ onVolver, onMenuPress, registroE
             <Ionicons name={resultado?.offline ? 'cloud-offline-outline' : 'checkmark-circle'} size={46}
               color={resultado?.offline ? C.warning : C.success} />
             <Text style={s.avisoTitulo}>
-              {resultado?.offline ? 'Guardado sin conexión' : registroEditar ? 'Cambios guardados' : 'Eliminación guardada'}
+              {resultado?.offline ? 'Guardado sin conexión' : editar ? 'Cambios guardados' : 'Eliminación guardada'}
             </Text>
             <Text style={s.avisoTxt}>
               {resultado?.offline
