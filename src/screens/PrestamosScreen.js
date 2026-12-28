@@ -95,6 +95,7 @@ function Detalle({ r, puedeEliminar, onCerrar, onEditar, onEstado, onEliminar, o
         <PanelDatos titulo="Préstamo">
           <View style={s.vigencia}><Estado texto={estadoVisible(r, fechaISO())} /></View>
           <Fila label="Equipo" valor={r.solicitud} />
+          <Fila label="Código de activo" valor={r.codigo_activo} />
           <Fila label="Motivo" valor={r.motivo} />
           <Fila label="Ticket" valor={r.ticket} />
           <Fila label="Observaciones" valor={r.observaciones} />
@@ -185,7 +186,7 @@ export default function PrestamosScreen({ onMenuPress, onNuevo, onEditar, perfil
   const filtrados  = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
     return registros.filter(r => (filtro === 'Todos' || estadoVisible(r, hoy) === filtro) &&
-      (!q || [r.nombre_colaborador, r.codigo_colaborador, r.area, r.empresa, r.ticket, r.solicitud, r.tecnico_entrega, r.observaciones]
+      (!q || [r.nombre_colaborador, r.codigo_colaborador, r.codigo_activo, r.area, r.empresa, r.ticket, r.solicitud, r.tecnico_entrega, r.observaciones]
         .some(v => (v || '').toLowerCase().includes(q))));
   }, [registros, busqueda, filtro, hoy]);
 
@@ -254,7 +255,7 @@ export default function PrestamosScreen({ onMenuPress, onNuevo, onEditar, perfil
           <Ficha modulo="prestamo_equipo" onPress={() => setSeleccion(r)}
             id={r.codigo_colaborador} estado={estadoVisible(r, hoy)}
             titulo={r.nombre_colaborador} subtitulo={r.solicitud}
-            datos={[['Entrega', fechaCorta(r.fecha_entrega)], ['Devolución', fechaCorta(r.fecha_devolucion)]]}
+            datos={[['Activo', r.codigo_activo], ['Entrega', fechaCorta(r.fecha_entrega)], ['Devolución', fechaCorta(r.fecha_devolucion)]]}
             fecha={r.area}
             pie={r._localId
               ? <Marca icono="cloud-offline-outline" texto="Sin enviar" tono="alerta" />

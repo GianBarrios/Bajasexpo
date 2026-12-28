@@ -16,9 +16,11 @@ import { cargarUbicacionesFinca } from '../components/SelectorUbicacion';
 import FirmaTab from './FirmaTab';
 import { obtenerSedes, sedesGuardadas } from '../services/EscalamientoService';
 import { actualizarPrestamo, guardarPrestamo } from '../services/PrestamoService';
+import { buscarEquipoPorActivo, claveActivo, prestamosVigentes } from '../services/InventarioService';
 import { observacionesCaben } from '../services/PrestamoPdfService';
 import { fechaCorta, fechaISO } from '../utils/eliminacion';
-import { EQUIPOS, FIRMANTES, MOTIVOS, primeraFalta, proponerNombres } from '../utils/prestamos';
+import { EQUIPOS, FIRMANTES, MOTIVOS, primeraFalta, proponerNombres, textoObservaciones } from '../utils/prestamos';
+import { describirActivo } from '../utils/traslados';
 import { C, R, SH, SHARED, UI } from '../theme';
 
 const PASOS = ['Solicitante', 'Préstamo', 'Firmas'];
@@ -26,7 +28,7 @@ const PASOS = ['Solicitante', 'Préstamo', 'Firmas'];
 const VACIO = {
   solicitud: '', codigo_colaborador: '', nombre_colaborador: '', puesto: '', area: '', empresa: '',
   lugar_trabajo: '', correo: '', jefe_inmediato: '',
-  ticket: '', motivo: '', observaciones: '', tecnico_entrega: '', fecha_entrega: '', fecha_devolucion: '',
+  codigo_activo: '', ticket: '', motivo: '', observaciones: '', tecnico_entrega: '', fecha_entrega: '', fecha_devolucion: '',
 };
 
 const aFecha = iso => new Date(`${iso || fechaISO()}T12:00:00`);
@@ -41,6 +43,8 @@ export default function PrestamoFormScreen({ onVolver, onMenuPress, registroEdit
   const [firmante,    setFirmante]    = useState(FIRMANTES[0].key);
   const [empresas,    setEmpresas]    = useState([]);
   const [ubicaciones, setUbicaciones] = useState([]);
+  const [equipo,      setEquipo]      = useState(null); // equipo del inventario con ese código
+  const [prestados,   setPrestados]   = useState({});   // por código de activo
   const [guardando,   setGuardando]   = useState(false);
   const [resultado,   setResultado]   = useState(null); // { offline } al terminar
 
@@ -54,8 +58,24 @@ export default function PrestamoFormScreen({ onVolver, onMenuPress, registroEdit
     // Primero la lista guardada: sin red, la consulta tarda en rendirse
     sedesGuardadas().then(recibir).then(obtenerSedes).then(recibir).catch(() => {});
     cargarUbicacionesFinca().then(l => { if (vivo) setUbicaciones([...new Set(l)]); });
+    prestamosVigentes().then(p => { if (vivo) setPrestados(p); });
     return () => { vivo = false; };
   }, []);
+
+  // Busca el activo en inventario mientras se escribe el código
+  useEffect(() => {
+    setEquipo(null);
+    const codigo = form.codigo_activo.trim();
+    if (!codigo) return undefined;
+    let vigente = true;
+    const t = setTimeout(async () => {
+      const eq = await buscarEquipoPorActivo(codigo).catch(() => null);
+      if (vigente) setEquipo(eq);
+    }, 600);
+    return () => { vigente = false; clearTimeout(t); };
+  }, [form.codigo_activo]);
+  const otroPrestamo = form.codigo_activo ? prestados[claveActivo(form.codigo_activo)] : null;
+  const yaPrestado   = otroPrestamo && otroPrestamo.id !== registroEditar?.id ? otroPrestamo : null;
 
   const ultimo = paso === PASOS.length - 1;
   const irA = i => {
@@ -68,7 +88,7 @@ export default function PrestamoFormScreen({ onVolver, onMenuPress, registroEdit
     if (falta) { setPaso(falta[1]); Alert.alert('Falta un dato', falta[0]); return; }
     setGuardando(true);
     try {
-      if (!await observacionesCaben(form.observaciones)) {
+      if (!await observacionesCaben(textoObservaciones(form))) {
         setPaso(1);
         throw new Error('Las observaciones no caben en el formato, acórtalas un poco.');
       }
@@ -130,9 +150,18 @@ export default function PrestamoFormScreen({ onVolver, onMenuPress, registroEdit
             <SelectorLista label="Motivo de préstamo" value={form.motivo} onChange={set('motivo')} opciones={MOTIVOS} placeholder="Seleccionar motivo" />
             <CampoForm label="Ticket (opcional)" value={form.ticket} onChangeText={set('ticket')} />
             <CampoForm label="Observaciones (opcional)" multiline lines={3} autoCapitalize="sentences" value={form.observaciones} onChangeText={set('observaciones')}
-              placeholder="Código de activo, accesorios entregados, estado del equipo" />
+              placeholder="Accesorios entregados, estado del equipo" />
 
             <SeccionHeader titulo="PRÉSTAMO DE EQUIPO" />
+            <CampoForm label="Código de Activo (opcional)" value={form.codigo_activo} onChangeText={set('codigo_activo')} placeholder="Solo números, se busca en inventario" numeric />
+            {equipo && (
+              <View style={s.hallado}>
+                <Text style={s.halladoEtiqueta}>En inventario</Text>
+                <Text style={s.halladoTxt}>{describirActivo(equipo) || equipo.activo}</Text>
+                {!!equipo.estado && <Text style={s.halladoEtiqueta}>Estado {equipo.estado}</Text>}
+              </View>
+            )}
+            {yaPrestado && <Text style={s.alerta}>Ese equipo figura prestado a {yaPrestado.nombre_colaborador} y sin devolver.</Text>}
             <CampoForm label="Técnico que Entrega" value={form.tecnico_entrega} onChangeText={set('tecnico_entrega')} />
             <View style={s.fila}>
               <CampoReloj label="Fecha de entrega" modo="date" icono="calendar-outline" texto={fechaCorta(form.fecha_entrega) || 'Seleccionar'}
@@ -211,6 +240,10 @@ const s = StyleSheet.create({
   pantalla:  { backgroundColor: C.bg },
   contenido: { padding: 16, paddingBottom: 40 },
   fila:      { flexDirection: 'row', gap: 10 },
+  hallado:         { backgroundColor: C.primarySoft, borderRadius: 10, padding: 12, marginBottom: 14 },
+  halladoEtiqueta: { fontSize: 11.5, color: C.t3 },
+  halladoTxt:      { fontSize: 14, fontWeight: '700', color: C.t1, marginVertical: 2 },
+  alerta:          { fontSize: 13, color: C.warning, marginBottom: 14 },
   firmantes:   { paddingHorizontal: 12, paddingTop: 14, backgroundColor: '#F1F5F9' },
   firmante:    { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 4 },
   firmanteTxt: { fontSize: 12.5, flexShrink: 1 },

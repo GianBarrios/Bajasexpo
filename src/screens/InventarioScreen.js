@@ -8,13 +8,14 @@ import { CampoForm, SeccionHeader } from '../components/FormField';
 import SelectorUbicacion from '../components/SelectorUbicacion';
 import {
   guardarEquipo, buscarEquipos, actualizarEquipo, eliminarEquipo,
-  obtenerEquipos,
+  obtenerEquipos, claveActivo, prestamosVigentes,
 } from '../services/InventarioService';
 import { exportarInventarioExcel, filtrarEquipos } from '../services/ReporteInventarioService';
 import { C, T, R, SH, SHARED, UI } from '../theme';
 import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
-import { BotonIcono, Ficha } from '../components/ui';
+import { BotonIcono, Ficha, Marca } from '../components/ui';
+import HistorialActivo from '../components/HistorialActivo';
 
 // ─── Estado inicial del formulario ───────────────────────────────────────────
 
@@ -143,7 +144,7 @@ function SelectorEstadoFiltro({ value, onChange }) {
 
 // ─── Tarjeta de equipo en la lista ───────────────────────────────────────────
 
-function TarjetaEquipo({ equipo, onVer, onEliminar }) {
+function TarjetaEquipo({ equipo, prestamo, onVer, onEliminar }) {
   return (
     <Ficha modulo="inventario_computo" onPress={() => onVer(equipo)}
       id={equipo.activo || '—'}
@@ -152,6 +153,7 @@ function TarjetaEquipo({ equipo, onVer, onEliminar }) {
       subtitulo={[equipo.empresa, equipo.responsableActivo].filter(Boolean).join('  ·  ')}
       datos={[['Tipo', equipo.tipo], ['Serie', equipo.serie], ['Host', equipo.host], ['IP', equipo.ip]]}
       fecha={equipo.fecha}
+      pie={prestamo && <Marca icono="time-outline" texto={`Prestado a ${prestamo.nombre_colaborador}`} tono="info" />}
       acciones={<BotonIcono icono="trash-outline" peligro etiqueta="Eliminar" onPress={() => onEliminar(equipo.id)} />} />
   );
 }
@@ -204,6 +206,12 @@ function FormularioEquipo({ visible, inicial, nombreTecnico, onGuardar, onCerrar
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
         >
+          {!!inicial?.id && !inicial._offline && !!inicial.activo && (
+            <>
+              <SeccionHeader titulo="HISTORIAL" />
+              <HistorialActivo codigo={inicial.activo} />
+            </>
+          )}
           {/* ── IDENTIFICACIÓN ── */}
           <SeccionHeader titulo="IDENTIFICACIÓN" icono="🏷️" />
           <CampoForm label="Activo *"            value={datos.activo}            onChangeText={set('activo')} numeric />
@@ -387,6 +395,7 @@ function ModalReporte({ visible, onCerrar }) {
 
 export default function InventarioScreen({ onMenuPress }) {
   const [equipos, setEquipos] = useState([]);
+  const [prestados, setPrestados] = useState({}); // por código de activo
   const [query, setQuery] = useState('');
   const [cargando, setCargando] = useState(true);
   const [modalForm, setModalForm] = useState(false);
@@ -412,7 +421,7 @@ export default function InventarioScreen({ onMenuPress }) {
     setCargando(false);
   }, []);
 
-  useEffect(() => { cargar(''); }, [cargar]);
+  useEffect(() => { cargar(''); prestamosVigentes().then(setPrestados); }, [cargar]);
 
   const handleBuscar = (txt) => {
     setQuery(txt);
@@ -535,6 +544,7 @@ export default function InventarioScreen({ onMenuPress }) {
           renderItem={({ item }) => (
             <TarjetaEquipo
               equipo={item}
+              prestamo={prestados[claveActivo(item.activo)]}
               onVer={handleVer}
               onEliminar={handleEliminar}
             />

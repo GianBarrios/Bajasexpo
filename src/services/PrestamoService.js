@@ -13,6 +13,7 @@ function armarFila(form, firmas) {
   const limpio = sanitizarObjeto(form);
   return {
     ...limpio,
+    codigo_activo: limpio.codigo_activo || null,
     correo: limpio.correo || null,
     ticket: limpio.ticket || null,
     // Sin sanitizar: juntaría los saltos de línea. Solo se muestra como texto.

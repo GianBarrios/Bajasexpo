@@ -8,7 +8,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { Asset } from 'expo-asset';
 import { dibujarFirma } from '../utils/firmaPdf';
 import { fechaCorta } from '../utils/eliminacion';
-import { FIRMANTES } from '../utils/prestamos';
+import { FIRMANTES, textoObservaciones } from '../utils/prestamos';
 import { escribir } from './EliminacionPdfService';
 import { acomodar } from './EscalamientoPdfService';
 import { b64ToBytes } from './PdfService';
@@ -46,7 +46,7 @@ export async function generarPdfPrestamo(r) {
     escribir(page, valores[campo], { ...DATO, y }, font, false, campo !== 'correo');
   }
 
-  const texto = acomodar(r.observaciones, font, OBSERVACIONES);
+  const texto = acomodar(textoObservaciones(r), font, OBSERVACIONES);
   if (!texto) throw new Error('Las observaciones son demasiado largas para el formato, edítalas para acortarlas.');
   texto.lineas.forEach((linea, i) => {
     page.drawText(linea, { x: OBSERVACIONES.x, y: OBSERVACIONES.arriba - texto.size * (1 + i * 1.25), size: texto.size, font });

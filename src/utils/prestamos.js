@@ -17,6 +17,12 @@ export const FIRMANTES = [
   { key: 'service_desk', label: 'Service Desk', de: 'tecnico_entrega' },
 ];
 
+/** Observaciones del PDF: el formato no tiene casilla para el código de activo, va al inicio */
+export const textoObservaciones = r => {
+  const obs = (r.observaciones || '').trim();
+  return r.codigo_activo && !obs.includes(r.codigo_activo) ? [`Activo ${r.codigo_activo}.`, obs].filter(Boolean).join(' ') : obs;
+};
+
 export const firmasHechas = r => FIRMANTES.filter(f => r.autorizaciones?.[f.key]?.firma).length;
 
 /**

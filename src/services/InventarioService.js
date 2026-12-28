@@ -273,6 +273,26 @@ export async function sincronizarInventarioOffline() {
   return { sincronizados, errores };
 }
 
+export const claveActivo = codigo => String(codigo ?? '').trim().toUpperCase();
+
+/** Préstamos sin devolver, por código de activo: { [clave]: préstamo }. Vacío si no hay red. */
+export async function prestamosVigentes() {
+  try {
+    const { data } = await supabase.from('prestamos_equipo')
+      .select('id,codigo_activo,nombre_colaborador').eq('estado', 'Prestado').not('codigo_activo', 'is', null);
+    return Object.fromEntries((data || []).map(p => [claveActivo(p.codigo_activo), p]));
+  } catch {
+    return {};
+  }
+}
+
+/** Bajas, entregas, traslados y préstamos de un activo, el más reciente primero */
+export async function historialActivo(codigo) {
+  const { data, error } = await supabase.rpc('historial_activo', { codigo });
+  if (error) throw new Error(esErrorDeRed(error) ? 'El historial necesita conexión a internet.' : `No se pudo cargar el historial: ${error.message}`);
+  return data || [];
+}
+
 /** Busca un equipo exacto por código de activo (para autocompletar en el formulario) */
 export async function buscarEquipoPorActivo(codigoActivo) {
   if (!codigoActivo?.trim()) return null;
