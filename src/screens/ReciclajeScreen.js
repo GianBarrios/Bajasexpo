@@ -14,7 +14,9 @@ import { RECICLAJE_MAX_EQUIPOS, MOTIVOS_RECICLAJE, equipoVacio } from '../consta
 import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { BotonIcono, CampoLabel, Ficha, Seccion } from '../components/ui';
-import { UI } from '../theme';
+import CampoListado from '../components/CampoListado';
+import { destinoDeProveedor, useProveedores } from '../services/CatalogosService';
+import { C, UI } from '../theme';
 
 const ACCENT = '#4F46E5';
 
@@ -118,6 +120,21 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
 
   const set = campo => val => setForm(f => ({ ...f, [campo]: val }));
 
+  // Destinatario: se elige un proveedor de Configuración y de ahí salen su dirección y su nombre
+  const proveedores = useProveedores(visible);
+  const destino = destinoDeProveedor(proveedores, form.destinatarioEmpresa);
+  const sinElegir = proveedores.length > 0 && !form.destinatarioEmpresa;
+  // Solo se bloquea lo que coincide con el proveedor: un acta antigua con otros datos los conserva y se puede corregir
+  const direccionFija = sinElegir || (!!destino?.direccion && form.destinatarioDireccion === destino.direccion);
+  const nombreFijo    = sinElegir || (!!destino && form.destinatarioNombre === destino.nombre);
+
+  function elegirEmpresa(valor) {
+    const d = proveedores.length ? destinoDeProveedor(proveedores, valor) : null;
+    setForm(f => proveedores.length
+      ? { ...f, destinatarioEmpresa: d?.empresa ?? valor, destinatarioDireccion: d?.direccion ?? '', destinatarioNombre: d?.nombre ?? '' }
+      : { ...f, destinatarioEmpresa: valor });
+  }
+
   function toggleMotivo(motivo) {
     setForm(f => {
       const activo = f.motivos.includes(motivo);
@@ -203,18 +220,20 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
               placeholder="2026-10-30" placeholderTextColor="#94A3B8" style={s.input} />
 
             <Seccion label="DESTINATARIO" />
-            <CampoLabel label="🏢 Empresa *" />
-            <TextInput value={form.destinatarioEmpresa} onChangeText={set('destinatarioEmpresa')}
-              placeholder="Ej: Recicladora Guatemala S.A."
-              placeholderTextColor="#94A3B8" style={s.input} autoCapitalize="characters" />
+            <View style={{ marginTop: 12 }}>
+              <CampoListado label="Empresa *" value={form.destinatarioEmpresa} onChange={elegirEmpresa} opciones={proveedores.map(p => p.nombre)} />
+            </View>
 
             <CampoLabel label="📍 Dirección" />
             <TextInput value={form.destinatarioDireccion} onChangeText={set('destinatarioDireccion')}
-              placeholderTextColor="#94A3B8" style={s.input} autoCapitalize="characters" />
+              editable={!direccionFija} multiline placeholder={sinElegir ? 'Se llena al elegir la empresa' : ''}
+              placeholderTextColor="#94A3B8" style={[s.input, direccionFija && s.fijo]} autoCapitalize="characters" />
+            {!!destino && !destino.direccion && <Text style={s.nota}>Este proveedor no tiene dirección registrada en Configuración.</Text>}
 
             <CampoLabel label="👤 Destinatario (nombre)" />
             <TextInput value={form.destinatarioNombre} onChangeText={set('destinatarioNombre')}
-              placeholderTextColor="#94A3B8" style={s.input} autoCapitalize="characters" />
+              editable={!nombreFijo} placeholder={sinElegir ? 'Se llena al elegir la empresa' : ''}
+              placeholderTextColor="#94A3B8" style={[s.input, nombreFijo && s.fijo]} autoCapitalize="characters" />
 
             <CampoLabel label="✍️ Recibido por" />
             <TextInput value={form.recibidoPor} onChangeText={set('recibidoPor')}
@@ -442,6 +461,8 @@ const s = StyleSheet.create({
   emptySub: { ...UI.vacioTxt, marginTop: 4, textAlign: 'center' },
 
   input:        { ...UI.campo },
+  fijo:         { backgroundColor: '#F1F5F9', color: C.t2 },
+  nota:         { fontSize: 11, color: '#B45309', marginTop: 4 },
   multiline:    { minHeight: 80 },
   row:          { flexDirection: 'row', gap: 10 },
   col:          { flex: 1 },
