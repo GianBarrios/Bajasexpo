@@ -10,6 +10,7 @@ import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { CampoLabel, Ficha, InfoFila, Seccion } from '../components/ui';
 import { C, UI } from '../theme';
+import { cantidadDe, esArticulo, faltaEnSolicitud, filaDeSolicitud } from '../utils/requerimientos';
 
 const ACCENT       = '#4F46E5';
 const TONER_ACCENT = '#4F46E5';
@@ -198,6 +199,20 @@ function ItemRow({ item, index, articulos, onChange, onRemove }) {
         onChange={art => onChange({ ...item, articulo: art })}
       />
 
+      {esArticulo(item.articulo) ? (
+        <>
+          <CampoLabel label="Cantidad" />
+          <TextInput
+            style={s.input}
+            value={item.cantidad}
+            onChangeText={v => onChange({ ...item, cantidad: v.replace(/\D/g, '') })}
+            placeholder="Ej: 2"
+            placeholderTextColor="#94A3B8"
+            keyboardType="numeric"
+            maxLength={5}
+          />
+        </>
+      ) : (<>
       <CampoLabel label="👤 Nombre del responsable" />
       <TextInput
         style={s.input}
@@ -227,6 +242,7 @@ function ItemRow({ item, index, articulos, onChange, onRemove }) {
         placeholderTextColor="#94A3B8"
         autoCapitalize="characters"
       />
+      </>)}
     </View>
   );
 }
@@ -278,6 +294,7 @@ function TonerItemRow({ item, index, impresoras, onChange, onRemove }) {
 const ITEM_VACIO = () => ({
   id: mkId(),
   articulo: null,
+  cantidad: '',
   nombre_responsable: '',
   codigo_responsable: '',
   unidad_negocio: '',
@@ -315,37 +332,14 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
   }
 
   async function guardar() {
-    if (!fecha) { setError('Selecciona la fecha.'); return; }
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i];
-      if (!it.articulo) { setError(`Selecciona el artículo ${i + 1}.`); return; }
-      if (!it.nombre_responsable.trim()) { setError(`Ingresa el responsable del artículo ${i + 1}.`); return; }
-    }
+    const falta = faltaEnSolicitud({ fecha, autoriza: nombreAutoriza, items });
+    if (falta) { setError(falta); return; }
     setGuardando(true); setError('');
     try {
       const { data: userData } = await supabase.auth.getUser();
       const uid = userData?.user?.id ?? null;
-      const itemsGuardar = items.map(it => ({
-        articulo_id:        it.articulo.id,
-        codigo_articulo:    it.articulo.codigo,
-        tipo:               it.articulo.nombre,
-        nombre_responsable: it.nombre_responsable.trim(),
-        codigo_responsable: it.codigo_responsable.trim() || null,
-        unidad_negocio:     it.unidad_negocio.trim().toUpperCase() || null,
-        codigo_principal:   null,
-        codigo_secundario:  null,
-      }));
-      const { error: err } = await supabase.from('requerimientos').insert({
-        tecnico_id:         uid,
-        fecha,
-        tipo:               itemsGuardar.map(i => i.tipo).join(', '),
-        items:              itemsGuardar,
-        nombre_responsable: itemsGuardar[0].nombre_responsable,
-        codigo_responsable: itemsGuardar[0].codigo_responsable || null,
-        unidad_negocio:     itemsGuardar[0].unidad_negocio || null,
-        nombre_autoriza:    nombreAutoriza.trim() || null,
-        estado:             'pendiente',
-      });
+      const { error: err } = await supabase.from('requerimientos')
+        .insert(filaDeSolicitud({ fecha, autoriza: nombreAutoriza, items, tecnicoId: uid }));
       if (err) throw err;
       onGuardado();
     } catch (e) { setError(e.message); }
@@ -375,7 +369,7 @@ function ModalNuevo({ visible, onClose, onGuardado }) {
             <Seccion label="SOLICITUD" />
             <CampoFecha label="📅 Fecha de solicitud" value={fecha} onChange={setFecha} />
 
-            <CampoLabel label="✅ Nombre de quien autoriza" opcional />
+            <CampoLabel label="✅ Nombre de quien autoriza" opcional={!items.some(i => esArticulo(i.articulo))} />
             <TextInput
               style={s.input}
               value={nombreAutoriza}
@@ -436,6 +430,8 @@ function ModalActivos({ visible, onClose, registro, onGuardado }) {
     setItemsActivos(fuente.map(i => ({
       tipo:               i.tipo || i.nombre || '',
       nombre_responsable: i.nombre_responsable || '',
+      categoria:          i.categoria,
+      cantidad:           cantidadDe(i),
       principal:          '',
       secundario:         '',
     })));
@@ -482,7 +478,7 @@ function ModalActivos({ visible, onClose, registro, onGuardado }) {
             <View style={sh.dragArea}><View style={sh.dragPill} /></View>
             <View style={sh.titleRow}>
               <View style={{ flex: 1 }}>
-                <Text style={sh.titulo}>🏷 Activos Fijos</Text>
+                <Text style={sh.titulo}>{itemsActivos.every(esArticulo) ? '📋 Completar requerimiento' : '🏷 Activos Fijos'}</Text>
                 <Text style={sh.sub}>{itemsActivos.length} artículo{itemsActivos.length !== 1 ? 's' : ''}</Text>
               </View>
               <TouchableOpacity onPress={onClose} style={sh.closeBtn}>
@@ -496,7 +492,7 @@ function ModalActivos({ visible, onClose, registro, onGuardado }) {
 
             {itemsActivos.map((item, idx) => (
               <View key={idx}>
-                <Seccion label={`ARTÍCULO ${idx + 1}: ${item.tipo.toUpperCase()}`} />
+                <Seccion label={`ARTÍCULO ${idx + 1}: ${item.tipo.toUpperCase()}${esArticulo(item) ? ` (CANTIDAD ${item.cantidad})` : ''}`} />
                 {item.nombre_responsable ? (
                   <View style={s.responsableBadge}>
                     <Text style={s.responsableBadgeTxt}>👤 {item.nombre_responsable}</Text>
@@ -507,6 +503,7 @@ function ModalActivos({ visible, onClose, registro, onGuardado }) {
                     ) : null}
                   </View>
                 ) : null}
+                {!esArticulo(item) && (<>
                 <CampoLabel label="🏷 Código de activo fijo" opcional />
                 <TextInput
                   value={item.principal}
@@ -523,6 +520,7 @@ function ModalActivos({ visible, onClose, registro, onGuardado }) {
                   placeholderTextColor="#94A3B8"
                   style={s.input}
                 />
+                </>)}
               </View>
             ))}
 
@@ -600,6 +598,9 @@ function ModalVer({ visible, onClose, registro }) {
                   </View>
                   <Text style={s.itemDetalleTipo}>{item.tipo || item.nombre || '—'}</Text>
                 </View>
+                {esArticulo(item) && (
+                  <InfoFila label="Cantidad" valor={String(cantidadDe(item))} />
+                )}
                 {item.nombre_responsable && (
                   <InfoFila label="👤 Responsable"  valor={item.nombre_responsable} />
                 )}
@@ -896,14 +897,15 @@ function TarjetaReq({ item, onPress }) {
   const count = items ? items.length : 1;
   const primerTipo = items ? (items[0]?.tipo || items[0]?.nombre || '—') : (item.tipo || '—');
   const responsables = items
-    ? [...new Set(items.map(i => i.nombre_responsable).filter(Boolean))].join(' · ') || '—' : '';
+    ? [...new Set(items.map(i => i.nombre_responsable).filter(Boolean))].join(' · ') : '';
 
   return (
     <Ficha modulo="requerimiento" onPress={() => onPress(item)}
       id={item.numero_requerimiento || 'SIN NÚMERO'}
       estado={completado ? 'Completado' : 'Pendiente'}
       titulo={count > 1 ? `${primerTipo} y ${count - 1} más` : primerTipo}
-      datos={[['Artículos', String(count)], ['Responsable', responsables]]}
+      datos={[['Cantidad', String((items || [item]).reduce((n, i) => n + cantidadDe(i), 0))],
+        responsables || !item.nombre_autoriza ? ['Responsable', responsables || '—'] : ['Autoriza', item.nombre_autoriza]]}
       fecha={fmtFecha(item.fecha)} />
   );
 }
