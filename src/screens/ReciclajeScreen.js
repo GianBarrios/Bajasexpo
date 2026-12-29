@@ -15,6 +15,7 @@ import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { BotonIcono, CampoLabel, Ficha, Seccion } from '../components/ui';
 import CampoListado from '../components/CampoListado';
+import ResumenReciclaje from '../components/ResumenReciclaje';
 import { destinoDeProveedor, useProveedores } from '../services/CatalogosService';
 import { C, UI } from '../theme';
 
@@ -306,7 +307,7 @@ function ModalForm({ visible, onClose, registro, onGuardado }) {
 }
 
 /* ── Tarjeta ─────────────────────────────────────────────────────────────── */
-function TarjetaReciclaje({ item, onPress, onEliminar, onCompartir, compartiendo }) {
+function TarjetaReciclaje({ item, onPress, onEliminar, onCompartir, compartiendo, marcada, onMarcar }) {
   return (
     <Ficha modulo="reciclaje" onPress={() => onPress(item)}
       id={item.numero ? `No. ${item.numero}` : ''} estado={!item.numero && item._offline ? 'Sin sincronizar' : ''} tono="alerta"
@@ -315,6 +316,7 @@ function TarjetaReciclaje({ item, onPress, onEliminar, onCompartir, compartiendo
       fecha={item.fecha}
       acciones={(
         <>
+          <BotonIcono icono={marcada ? 'checkbox' : 'square-outline'} etiqueta={marcada ? 'Quitar del resumen' : 'Elegir para el resumen'} onPress={() => onMarcar(item.id)} />
           <BotonIcono icono="document-outline" etiqueta="Compartir Excel" cargando={compartiendo} onPress={() => onCompartir(item)} />
           <BotonIcono icono="trash-outline" peligro etiqueta="Eliminar" onPress={() => onEliminar(item.id)} />
         </>
@@ -331,6 +333,8 @@ export default function ReciclajeScreen({ onMenuPress }) {
   const [modalForm,    setModalForm]    = useState(false);
   const [editando,     setEditando]     = useState(null);
   const [compartiendoId, setCompartiendoId] = useState(null);
+  const [marcadas,     setMarcadas]     = useState([]); // actas elegidas para el resumen
+  const [resumen,      setResumen]      = useState(false);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -349,10 +353,13 @@ export default function ReciclajeScreen({ onMenuPress }) {
   const filtradas = lista.filter(r => {
     const q = busqueda.toLowerCase();
     return !q || [
-      r.destinatarioEmpresa, r.destinatarioNombre, (r.motivos || []).join(' '), String(r.numero || ''),
+      r.destinatarioEmpresa, r.destinatarioNombre, (r.motivos || []).join(' '), String(r.numero || ''), r.fecha,
       ...(r.equipos || []).map(eq => eq.descripcion),
     ].some(v => (v || '').toLowerCase().includes(q));
   });
+
+  const elegidas = lista.filter(r => marcadas.includes(r.id));
+  const marcar = id => setMarcadas(l => (l.includes(id) ? l.filter(x => x !== id) : [...l, id]));
 
   function abrirNuevo()      { setEditando(null); setModalForm(true); }
   function abrirEditar(item) { setEditando(item); setModalForm(true); }
@@ -406,7 +413,7 @@ export default function ReciclajeScreen({ onMenuPress }) {
         <Text style={{ fontSize: 15 }}>🔍</Text>
         <TextInput
           value={busqueda} onChangeText={setBusqueda}
-          placeholder="Buscar por empresa, destinatario, equipo..."
+          placeholder="Buscar por empresa, equipo o fecha (2026-12)..."
           placeholderTextColor="#94A3B8" style={s.searchInput}
         />
         {busqueda ? (
@@ -415,6 +422,21 @@ export default function ReciclajeScreen({ onMenuPress }) {
           </TouchableOpacity>
         ) : null}
       </View>
+
+      {!cargando && (elegidas.length > 0 || filtradas.length > 0) && (
+        <View style={s.barraResumen}>
+          <Text style={s.barraTxt}>{elegidas.length ? `${elegidas.length} elegida(s)` : `${filtradas.length} acta(s)`}</Text>
+          {elegidas.length > 0 && (
+            <TouchableOpacity onPress={() => setMarcadas([])} hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}>
+              <Text style={s.barraLink}>Quitar</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity style={s.barraBtn} onPress={() => setResumen(true)} activeOpacity={0.8} accessibilityRole="button">
+            <Ionicons name="stats-chart-outline" size={15} color={C.primary} />
+            <Text style={s.barraBtnTxt}>{elegidas.length ? 'Ver resumen' : 'Resumen de todas'}</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {cargando ? (
         <View style={s.centrado}>
@@ -431,17 +453,21 @@ export default function ReciclajeScreen({ onMenuPress }) {
       ) : (
         <FlatList
           data={filtradas}
+          extraData={marcadas}
           keyExtractor={item => item.id}
           renderItem={({ item }) => (
             <TarjetaReciclaje
               item={item} onPress={abrirEditar} onEliminar={confirmarEliminar}
               onCompartir={compartir} compartiendo={compartiendoId === item.id}
+              marcada={marcadas.includes(item.id)} onMarcar={marcar}
             />
           )}
           contentContainerStyle={{ padding: 14, paddingBottom: insets.bottom + 20 }}
           showsVerticalScrollIndicator={false}
         />
       )}
+
+      {resumen && <ResumenReciclaje actas={elegidas.length ? elegidas : filtradas} onClose={() => setResumen(false)} />}
 
       <ModalForm
         visible={modalForm}
@@ -463,6 +489,12 @@ const s = StyleSheet.create({
 
   searchWrap:  { ...UI.buscador, marginHorizontal: 14, marginTop: 12, gap: 8, marginBottom: 4 },
   searchInput: { ...UI.buscadorTxt, flex: 1 },
+
+  barraResumen: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 14, marginTop: 8 },
+  barraTxt:     { flex: 1, fontSize: 12, color: C.t2 },
+  barraLink:    { fontSize: 12, fontWeight: '700', color: C.primary },
+  barraBtn:     { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 10, backgroundColor: C.primarySoft },
+  barraBtnTxt:  { fontSize: 12.5, fontWeight: '700', color: C.primary },
 
   centrado: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 60 },
   emptyTxt: { ...UI.vacioTitulo },
