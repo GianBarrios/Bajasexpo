@@ -60,8 +60,10 @@ export function crearAlmacen({ tabla, tipo, estadoInicial, fotos = [] }) {
 
   async function actualizar(id, datos, para = 'guardar los cambios') {
     try {
-      const { error } = await supabase.from(tabla).update(await subirFotos(datos, id)).eq('id', id);
+      const { data, error } = await supabase.from(tabla).update(await subirFotos(datos, id)).eq('id', id).select('id');
       if (error) throw error;
+      // Sin sesión la base no da error: simplemente no cambia nada
+      if (!data?.length) throw new Error('No se guardó: el registro ya no existe o tu sesión se cerró.');
     } catch (e) {
       throw sinRed(e, para);
     }

@@ -80,7 +80,7 @@ export async function login(email, password) {
 /** Cerrar sesión (intencional — el usuario tocó el botón) */
 export async function logout() {
   _cierreSesionIntencional = true;   // marcar ANTES de llamar signOut
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: 'local' }); // solo este teléfono: no cierra la web
   // Limpiar cache de perfil al cerrar sesión
   await AsyncStorage.removeItem(PERFIL_CACHE_KEY).catch(() => {});
 }

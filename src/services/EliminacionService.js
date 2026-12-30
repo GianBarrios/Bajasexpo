@@ -37,15 +37,15 @@ export async function prepararFoto(foto, nombre) {
   const base64 = await FileSystem.readAsStringAsync(foto.uri, { encoding: 'base64' });
   const mimeType = base64.startsWith('iVBOR') ? 'image/png' : base64.startsWith('UklGR') ? 'image/webp' : 'image/jpeg';
   const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error('No autenticado: revisa tu conexión o inicia sesión de nuevo');
   const res = await fetch(`${WEB_API_URL}/api/upload-foto`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+      Authorization: `Bearer ${session.access_token}`,
     },
     body: JSON.stringify({ base64, mimeType, fileName: `${nombre}.${mimeType.split('/')[1].replace('jpeg', 'jpg')}` }),
   });
-  if (res.status === 401) throw new Error('HTTP 401: no autenticado');
   if (res.ok) {
     const { driveId } = await res.json();
     if (driveId) return { driveId };
@@ -115,8 +115,10 @@ export async function actualizarEliminacion(original, form, fotos, firma) {
   if (porRealizar(original) || (firma || null) !== (original.firma || null)) fila.estado = estadoPorFirma(firma);
   try {
     fila.fotos = await prepararFotos(fotos, original.id);
-    const { error } = await supabase.from(TABLA).update(fila).eq('id', original.id);
+    const { data, error } = await supabase.from(TABLA).update(fila).eq('id', original.id).select('id');
     if (error) throw error;
+    // Sin sesión la base no da error: simplemente no cambia nada
+    if (!data?.length) throw new Error('No se guardó: el registro ya no existe o tu sesión se cerró.');
   } catch (e) {
     throw esErrorDeRed(e) ? new Error('Para guardar los cambios necesitas conexión a internet.') : e;
   }
