@@ -1,6 +1,6 @@
 /**
  * EntregaFormularioScreen.js
- * Formulario de 4 tabs para crear un registro de Entrega de Equipo.
+ * Formulario de 5 tabs para crear un registro de Entrega de Equipo.
  *
  * Lógica principal:
  *  - El técnico ingresa el No. Activo → al salir del campo (onBlur / botón 🔍)
@@ -10,7 +10,7 @@
  *  - "No. Envío" se eliminó del flujo (Excel lo deja en blanco).
  */
 
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIndicator, Modal, KeyboardAvoidingView, Platform, Switch, Image,
 } from 'react-native';
@@ -20,100 +20,15 @@ import { guardarEntrega, actualizarEntrega }                      from '../servi
 import { supabase }                                              from '../services/SupabaseService';
 import { generarEntregaPDF, compartirPDFEntrega }                from '../services/PdfEntregaService';
 import { obtenerPerfil }                                         from '../services/SupabaseService';
-import { WebView }                                              from 'react-native-webview';
 import { C, T, R, SH, SHARED, UI } from '../theme';
 import { FOTOS_EQUIPO, getSrcByKey }                             from '../constants/fotosEquipo';
 import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { sinIconos } from '../constants/iconos';
 import CampoListado from '../components/CampoListado';
+import PanelFirmas from '../components/PanelFirmas';
+import { FIRMANTES, campoDe, firmasDe, nombresDe } from '../utils/firmasEntrega';
 import { fichaConListados, useCatalogos } from '../services/CatalogosService';
-
-// ─── Canvas de firma (mismo que FirmaTab) ─────────────────────────────────────
-const HTML_FIRMA = `
-<!DOCTYPE html><html><head>
-<meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
-<style>
-  *{margin:0;padding:0;box-sizing:border-box;}
-  body{background:#F8FAFC;display:flex;flex-direction:column;
-    align-items:center;justify-content:center;
-    height:100vh;overflow:hidden;touch-action:none;}
-  #wrap{border:2px dashed #94A3B8;border-radius:12px;overflow:hidden;background:#fff;}
-  #canvas{display:block;cursor:crosshair;touch-action:none;}
-</style></head><body>
-<div id="wrap"><canvas id="canvas"></canvas></div>
-<script>
-  const canvas=document.getElementById('canvas');
-  const ctx=canvas.getContext('2d');
-  const wrap=document.getElementById('wrap');
-  let trazos=[],trazoActual=null;
-
-  function dibujarGuia(){
-    const W=canvas.width,H=canvas.height,guiaY=Math.round(H*0.55);
-    ctx.save();
-    ctx.beginPath();ctx.moveTo(W*0.06,guiaY);ctx.lineTo(W*0.94,guiaY);
-    ctx.strokeStyle='#94A3B8';ctx.lineWidth=1.5;ctx.stroke();
-    ctx.font='13px sans-serif';ctx.fillStyle='#94A3B8';
-    ctx.fillText('Firme aquí',W*0.06,guiaY-6);
-    ctx.restore();
-  }
-  function redibujarTodo(){
-    ctx.clearRect(0,0,canvas.width,canvas.height);
-    dibujarGuia();
-    ctx.strokeStyle='#0B1020';ctx.lineWidth=2.5;ctx.lineCap='round';ctx.lineJoin='round';
-    for(const t of trazos){
-      if(t.pts.length<2)continue;
-      ctx.beginPath();ctx.moveTo(t.pts[0].x,t.pts[0].y);
-      for(let i=1;i<t.pts.length;i++)ctx.lineTo(t.pts[i].x,t.pts[i].y);
-      ctx.stroke();
-    }
-  }
-  function resize(){
-    const W=window.innerWidth-32,H=window.innerHeight-24;
-    canvas.width=W;canvas.height=H;
-    wrap.style.width=W+'px';wrap.style.height=H+'px';
-    redibujarTodo();
-  }
-  resize();window.addEventListener('resize',resize);
-
-  function getPos(e){
-    const r=canvas.getBoundingClientRect(),src=e.touches?e.touches[0]:e;
-    return{x:src.clientX-r.left,y:src.clientY-r.top};
-  }
-  let drawing=false;
-  function start(e){e.preventDefault();drawing=true;const p=getPos(e);
-    trazoActual={pts:[p]};ctx.strokeStyle='#0B1020';ctx.lineWidth=2.5;
-    ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(p.x,p.y);}
-  function move(e){e.preventDefault();if(!drawing||!trazoActual)return;
-    const p=getPos(e);trazoActual.pts.push(p);ctx.lineTo(p.x,p.y);ctx.stroke();}
-  function end(e){e.preventDefault();
-    if(trazoActual){trazos.push(trazoActual);trazoActual=null;}drawing=false;}
-
-  canvas.addEventListener('mousedown',start,{passive:false});
-  canvas.addEventListener('mousemove',move,{passive:false});
-  canvas.addEventListener('mouseup',end,{passive:false});
-  canvas.addEventListener('touchstart',start,{passive:false});
-  canvas.addEventListener('touchmove',move,{passive:false});
-  canvas.addEventListener('touchend',end,{passive:false});
-
-  function handleMsg(e){
-    if(e.data==='limpiar'){trazos=[];trazoActual=null;redibujarTodo();}
-    else if(e.data==='exportar'){
-      const off=document.createElement('canvas');
-      off.width=canvas.width;off.height=canvas.height;
-      const c=off.getContext('2d');
-      c.strokeStyle='#0B1020';c.lineWidth=2.5;c.lineCap='round';c.lineJoin='round';
-      for(const t of trazos){if(t.pts.length<2)continue;
-        c.beginPath();c.moveTo(t.pts[0].x,t.pts[0].y);
-        for(let i=1;i<t.pts.length;i++)c.lineTo(t.pts[i].x,t.pts[i].y);c.stroke();}
-      window.ReactNativeWebView.postMessage(JSON.stringify({tipo:'firma',data:off.toDataURL('image/png')}));
-    }
-  }
-  document.addEventListener('message',handleMsg);
-  window.addEventListener('message',handleMsg);
-</script></body></html>
-`;
 
 // FOTOS_EQUIPO se importa desde ../constants/fotosEquipo
 
@@ -124,6 +39,7 @@ const TABS = [
   { key: 'datos',    label: '📋 Datos' },
   { key: 'software', label: '✅ Software' },
   { key: 'entrega',  label: '📝 Entrega' },
+  { key: 'firmas',   label: '✍️ Firmas' },
 ];
 
 // ─── Estado inicial ───────────────────────────────────────────────────────────
@@ -168,7 +84,9 @@ const INICIAL = {
   estado_fisico: 'EQUIPO NUEVO',
   estado_fisico_entrega: '',
   nombre_tecnico: '',
-  firma_tecnico: '',
+  // Tab 5
+  firma_tecnico: '', // la del colaborador, ver utils/firmasEntrega
+  firma_entrega: '',
 };
 
 // ─── Componentes de campo ─────────────────────────────────────────────────────
@@ -504,8 +422,6 @@ const ESTADOS_FISICOS = ['EQUIPO NUEVO', 'EQUIPO SEMINUEVO', 'EQUIPO REACONDICIO
 
 function TabEntrega({ datos, onChange, fotoEquipo, onFotoChange, modelosCustom = [] }) {
   const set = (k) => (v) => onChange({ ...datos, [k]: v });
-  const wvRef = useRef(null);
-  const [modalFirma, setModalFirma] = useState(false);
   const [busqFoto, setBusqFoto] = useState(() => fotoEquipo?.label || (fotoEquipo?.key ? FOTOS_EQUIPO.find(f => f.key === fotoEquipo.key)?.label : '') || '');
   const [listaAbierta, setListaAbierta] = useState(false);
 
@@ -520,16 +436,6 @@ function TabEntrega({ datos, onChange, fotoEquipo, onFotoChange, modelosCustom =
     })),
     ...FOTOS_EQUIPO,
   ];
-
-  const inject = (cmd) =>
-    wvRef.current?.injectJavaScript(`document.dispatchEvent(new MessageEvent('message',{data:'${cmd}'}));true;`);
-
-  const onMensaje = useCallback((event) => {
-    try {
-      const { tipo, data } = JSON.parse(event.nativeEvent.data);
-      if (tipo === 'firma') { set('firma_tecnico')(data); setModalFirma(false); }
-    } catch {}
-  }, [datos, onChange]);
 
   const fotosFiltradas = todosModelos.filter(f =>
     f.label.toLowerCase().includes(busqFoto.toLowerCase())
@@ -612,69 +518,6 @@ function TabEntrega({ datos, onChange, fotoEquipo, onFotoChange, modelosCustom =
         </View>
       </View>
 
-      {/* Nombre del usuario — solo lectura, viene del perfil */}
-      <Text style={[st.seccionTitulo, { marginTop: 16 }]}>Nombre del usuario</Text>
-      <View style={st.tecnicoReadOnly}>
-        <Text style={st.tecnicoReadOnlyTxt}>{datos.nombre_tecnico || '—'}</Text>
-      </View>
-
-      {/* Firma del usuario */}
-      <Text style={[st.seccionTitulo, { marginTop: 16 }]}>Firma del usuario</Text>
-      {datos.firma_tecnico ? (
-        <View style={st.firmaPreviewWrap}>
-          <Image
-            source={{ uri: datos.firma_tecnico }}
-            style={st.firmaPreviewImg}
-            resizeMode="contain"
-          />
-          <TouchableOpacity
-            style={st.firmaBorrarBtn}
-            onPress={() => set('firma_tecnico')('')}
-          >
-            <Text style={st.firmaBorrarTxt}>🗑  Limpiar firma</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <TouchableOpacity
-          style={st.firmaAbrirBtn}
-          onPress={() => setModalFirma(true)}
-        >
-          <Text style={st.firmaAbrirTxt}>✍️  Toca aquí para firmar</Text>
-        </TouchableOpacity>
-      )}
-
-      {/* Modal de firma — pantalla completa para evitar conflicto con ScrollView */}
-      <Modal visible={modalFirma} transparent={false} animationType="slide">
-        <SafeAreaView style={st.firmaModal}>
-          <Text style={st.firmaModalTitulo}>Firma del usuario</Text>
-          <Text style={st.firmaModalSub}>Firme con el dedo dentro del recuadro</Text>
-          <View style={st.firmaModalCanvas}>
-            <WebView
-              ref={wvRef}
-              source={{ html: HTML_FIRMA }}
-              style={{ flex: 1 }}
-              scrollEnabled={false}
-              onMessage={onMensaje}
-              originWhitelist={['*']}
-              javaScriptEnabled
-              bounces={false}
-              overScrollMode="never"
-            />
-          </View>
-          <View style={st.firmaBotonesRow}>
-            <TouchableOpacity style={st.firmaLimpiarBtn} onPress={() => inject('limpiar')}>
-              <Text style={st.firmaLimpiarTxt}>🗑  Limpiar</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={st.firmaConfirmarBtn} onPress={() => inject('exportar')}>
-              <Text style={st.firmaConfirmarTxt}>✅  Confirmar firma</Text>
-            </TouchableOpacity>
-          </View>
-          <TouchableOpacity style={st.firmaCancelarBtn} onPress={() => setModalFirma(false)}>
-            <Text style={st.firmaCancelarTxt}>Cancelar</Text>
-          </TouchableOpacity>
-        </SafeAreaView>
-      </Modal>
-
       <View style={{ height: 40 }} />
     </ScrollView>
   );
@@ -751,8 +594,8 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress, entrega
       setTabActiva(1); return false;
     }
     if (!datos.nombre_tecnico?.trim()) {
-      Alert.alert('Campo requerido', 'Ingresa el nombre del técnico\n(pestaña Entrega)');
-      setTabActiva(3); return false;
+      Alert.alert('Campo requerido', 'Ingresa el nombre del técnico\n(pestaña Firmas)');
+      setTabActiva(4); return false;
     }
     return true;
   };
@@ -786,11 +629,9 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress, entrega
     try {
       const datosFinales = { ...datos };
 
-      // No incluir firma_tecnico (base64 grande) en el PDF local.
       // Pasar el src de la foto del equipo para que el servicio lo convierta a base64.
       const datosParaArchivos = {
         ...datosFinales,
-        firma_tecnico:   null,
         foto_equipo_src: fotoEquipo?.src ?? null,
       };
 
@@ -858,6 +699,13 @@ export default function EntregaFormularioScreen({ onVolver, onMenuPress, entrega
           <View style={[{ flex: 1 }, tabActiva !== 3 && { display: 'none' }]}>
             <TabEntrega  datos={datos} onChange={setDatos} fotoEquipo={fotoEquipo} onFotoChange={setFotoEquipo} modelosCustom={modelosCustom} />
           </View>
+          {/* Solo se monta al abrirla: el recuadro de firma toma su tamaño al aparecer */}
+          {tabActiva === 4 && (
+            <PanelFirmas firmantes={FIRMANTES} firmas={firmasDe(datos)} nombres={nombresDe(datos)}
+              nota="Puedes guardar sin firmas y agregarlas después con Editar."
+              onFirma={(quien, v) => setDatos(d => ({ ...d, [campoDe(quien, 'firma')]: v || '' }))}
+              onNombre={(quien, v) => setDatos(d => ({ ...d, [campoDe(quien, 'nombre')]: v }))} />
+          )}
         </View>
 
         <TouchableOpacity
@@ -1064,46 +912,4 @@ const st = StyleSheet.create({
     padding: 12, borderWidth: 1, borderColor: C.borderL,
   },
   fotoEquipoImg: { width: '100%', height: 180, borderRadius: R.sm },
-
-  // ── Técnico solo lectura ──
-  tecnicoReadOnly: {
-    backgroundColor: C.surface2, borderRadius: R.md, borderWidth: 1.5,
-    borderColor: C.border, paddingHorizontal: 12, paddingVertical: 11, marginTop: 4,
-  },
-  tecnicoReadOnlyTxt: { fontSize: T.md, color: C.t2, fontWeight: '600' },
-
-  // ── Firma ──
-  firmaAbrirBtn: {
-    marginTop: 4, paddingVertical: 20, borderRadius: R.md,
-    borderWidth: 2, borderColor: C.primary, borderStyle: 'dashed',
-    alignItems: 'center', backgroundColor: C.successBg,
-  },
-  firmaAbrirTxt: { color: C.primary, fontSize: T.md, fontWeight: '700' },
-
-  // ── Modal de firma ──
-  firmaModal:       { flex: 1, backgroundColor: C.bg, padding: 16 },
-  firmaModalTitulo: { fontSize: T.xl, fontWeight: '700', color: C.primary, textAlign: 'center', marginBottom: 4 },
-  firmaModalSub:    { fontSize: T.sm, color: C.t3, textAlign: 'center', marginBottom: 12 },
-  firmaModalCanvas: {
-    flex: 1, borderWidth: 2, borderColor: C.border, borderRadius: R.md,
-    overflow: 'hidden', backgroundColor: C.surface, marginBottom: 12,
-  },
-  firmaCancelarBtn: { alignItems: 'center', paddingVertical: 12 },
-  firmaCancelarTxt: { color: C.t3, fontSize: T.base },
-  firmaBotonesRow:  { flexDirection: 'row', gap: 10, marginTop: 10 },
-  firmaLimpiarBtn: {
-    flex: 1, paddingVertical: 11, borderRadius: R.md,
-    backgroundColor: C.warningBg, borderWidth: 1, borderColor: '#FCD34D',
-    alignItems: 'center',
-  },
-  firmaLimpiarTxt:   { color: C.warning, fontSize: T.sm, fontWeight: '600' },
-  firmaConfirmarBtn: { flex: 2, paddingVertical: 11, borderRadius: R.md, backgroundColor: C.primary, alignItems: 'center' },
-  firmaConfirmarTxt: { color: C.white, fontSize: T.sm, fontWeight: '700' },
-  firmaPreviewWrap:  { marginTop: 4, alignItems: 'center' },
-  firmaPreviewImg:   { width: '100%', height: 160, borderRadius: R.sm, borderWidth: 1, borderColor: C.border },
-  firmaBorrarBtn: {
-    marginTop: 8, paddingVertical: 6, paddingHorizontal: 16,
-    backgroundColor: C.errorBg, borderRadius: R.sm, borderWidth: 1, borderColor: '#FCA5A5',
-  },
-  firmaBorrarTxt: { color: C.error, fontSize: T.sm, fontWeight: '600' },
 });

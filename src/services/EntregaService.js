@@ -61,7 +61,8 @@ export async function guardarEntrega(datos, archivos) {
       estado_fisico:           d.estado_fisico           || 'EQUIPO NUEVO',
       estado_fisico_entrega:   d.estado_fisico_entrega   || '',
       nombre_tecnico:          d.nombre_tecnico          || '',
-      firma_tecnico:           datos.firma_tecnico        || null, // sin sanitizar: es base64 data URL
+      firma_tecnico:           datos.firma_tecnico        || null, // colaborador. Sin sanitizar: es base64 data URL
+      firma_entrega:           datos.firma_entrega        || null, // técnico
       archivos: {
         xlsx:        archivos?.xlsx        || null,
         pdf:         archivos?.pdf         || null,
@@ -130,7 +131,8 @@ export async function actualizarEntrega(id, datos, foto_key) {
     estado_fisico:           d.estado_fisico           || 'EQUIPO NUEVO',
     estado_fisico_entrega:   d.estado_fisico_entrega   || '',
     nombre_tecnico:          d.nombre_tecnico          || '',
-    firma_tecnico:           datos.firma_tecnico        || null,
+    firma_tecnico:           datos.firma_tecnico        || null, // colaborador
+    firma_entrega:           datos.firma_entrega        || null, // técnico
     // Actualizar foto en el objeto archivos cuando se proporciona
     ...(foto_key !== undefined && {
       archivos: {

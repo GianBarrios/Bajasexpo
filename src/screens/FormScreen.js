@@ -6,7 +6,8 @@ import { SafeAreaView } from '../components/Pantalla';
 import DiagnosticoTab from './DiagnosticoTab';
 import BajasTab from './BajasTab';
 import FotosTab from './FotosTab';
-import FirmaTab from './FirmaTab';
+import PanelFirmas from '../components/PanelFirmas';
+import { FIRMANTES, NOTA_GERENTE, firmasDe, nombresDe, verFirma } from '../utils/firmasBaja';
 import { generarPDF, compartirPDF } from '../services/PdfService';
 import { guardarRegistro, actualizarRegistro } from '../services/StorageService';
 import { supabase } from '../services/SupabaseService';
@@ -38,7 +39,7 @@ const TABS = [
   { label: '🔧 Diagnóstico', key: 'diag' },
   { label: '📋 Baja AF', key: 'baja' },
   { label: '📷 Fotos', key: 'fotos' },
-  { label: '✍️ Firma', key: 'firma' },
+  { label: '✍️ Firmas', key: 'firma' },
 ];
 
 export default function FormScreen({ onVolver, onMenuPress, registroEditar }) {
@@ -56,7 +57,7 @@ export default function FormScreen({ onVolver, onMenuPress, registroEditar }) {
       : { foto1: null, foto2: null }
   );
   const [firma, setFirma] = useState(
-    registroEditar?.bajas?.firma || null
+    verFirma(registroEditar?.bajas?.firma)
   );
   const [generando, setGenerando] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
@@ -71,6 +72,18 @@ export default function FormScreen({ onVolver, onMenuPress, registroEditar }) {
       setBajas(b => ({ ...b, numCompania: numeroDeEmpresa(empresas, nuevo.empresa) }));
     }
     setDiagnostico(nuevo);
+  };
+
+  // La firma del responsable va aparte (`firma`); las otras dos, dentro de `bajas`
+  const cambiarFirma = (quien, imagen) => {
+    if (quien === 'responsable') return setFirma(imagen);
+    const campo = FIRMANTES.find(f => f.key === quien).firma;
+    setBajas(b => ({ ...b, [campo]: imagen }));
+  };
+  const cambiarNombre = (quien, nombre) => {
+    const campo = FIRMANTES.find(f => f.key === quien).nombre;
+    if (campo) setBajas(b => ({ ...b, [campo]: nombre.slice(0, 50) }));
+    else setDiagnostico(d => ({ ...d, nombre }));
   };
 
   const validar = () => {
@@ -219,7 +232,11 @@ export default function FormScreen({ onVolver, onMenuPress, registroEditar }) {
           {tabActiva === 0 && <DiagnosticoTab data={diagnostico} onChange={cambiarDiagnostico} nombresEmpresas={nombresEmpresas} ubicaciones={ubicaciones} />}
           {tabActiva === 1 && <BajasTab data={bajas} onChange={setBajas} empresa={diagnostico.empresa} empresas={empresas} />}
           {tabActiva === 2 && <FotosTab fotos={fotos} onChange={setFotos} />}
-          {tabActiva === 3 && <FirmaTab firma={firma} onChange={setFirma} />}
+          {tabActiva === 3 && (
+            <PanelFirmas firmantes={FIRMANTES} nota={NOTA_GERENTE}
+              firmas={firmasDe({ ...bajas, firma })} nombres={nombresDe(bajas, diagnostico)}
+              onFirma={cambiarFirma} onNombre={cambiarNombre} />
+          )}
         </View>
 
         <TouchableOpacity

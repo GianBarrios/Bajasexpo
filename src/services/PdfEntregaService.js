@@ -11,6 +11,7 @@ import fontkit from '@pdf-lib/fontkit';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { Asset } from 'expo-asset';
+import { dibujarFirmasEntrega } from '../utils/firmasEntrega';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 const BLACK = rgb(0, 0, 0);
@@ -221,20 +222,8 @@ export async function generarEntregaPDF(datos) {
   dt(p2, s(datos.nombre_colaborador), 97.9,  424.5, 8.8, true);
   dt(p2, s(datos.nombre_tecnico),    270.8,  424.5, 8.8, true);
 
-  // Firma del colaborador como imagen (sobre la línea mupdf y=368-468, ancho 151)
-  const firmaData = datos.firma_tecnico || datos.firma_colaborador || datos.firma || null;
-  if (firmaData && firmaData.includes('base64,')) {
-    try {
-      const [header, b64] = firmaData.split('base64,');
-      const imgBytes = b64ToBytes(b64);
-      const img = header.includes('png')
-        ? await pdfDoc.embedPng(imgBytes)
-        : await pdfDoc.embedJpg(imgBytes);
-      p2.drawImage(img, { x: 96.3, y: rY(368, 100), width: 151, height: 100 });
-    } catch (err) {
-      console.warn('[PdfEntregaService] firma error:', err?.message);
-    }
-  }
+  // Firmas del colaborador y del técnico — encima de cada nombre
+  await dibujarFirmasEntrega(pdfDoc, p2, datos, b64ToBytes);
 
   // Estado físico en que se entregó (mupdf y=510, x=93)
   dt(p2, s(datos.estado_fisico_entrega), 93, 510, 8.8);

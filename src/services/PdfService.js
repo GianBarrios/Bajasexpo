@@ -11,6 +11,7 @@
 
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { dibujarFirma } from '../utils/firmaPdf';
+import { firmasDe, nombreDistinto } from '../utils/firmasBaja';
 import { ajustarAlPdf } from '../utils/textoEnLineas';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -143,6 +144,9 @@ const P1 = {
   // se lea bien, como una firma hecha a mano.
   firmaResponsableNombre: { xStart: 209.3, xEnd: 405.1, y: 234.5 },
   firmaCasilla:           { x: 437.5, y: 226, w: 83, h: 31 },
+  // Los otros dos nombres vienen impresos; `tapa` los cubre si firma otra persona
+  evaluador: { firma: { x: 437.5, y: 247, w: 83, h: 22 }, nombre: { xStart: 198.8, xEnd: 405.1, y: 252.8 }, tapa: { x: 262, y: 251.4, w: 82, h: 8.5 } },
+  gestor:    { firma: { x: 437.5, y: 204, w: 83, h: 26 }, nombre: { xStart: 209.3, xEnd: 405.1, y: 215.3 }, tapa: { x: 252, y: 214,   w: 112, h: 8.5 } },
 };
 
 // ─── Coordenadas — Página 2: BAJAS ───────────────────────────────────────────
@@ -178,6 +182,9 @@ const P2 = {
     normal:   { y: 479,   lh: 16.9, max: 5,  size: 8 },
     compacta: { y: 485.4, lh: 8.45, max: 10, size: 6.5 },
   },
+
+  // Fila "Nombre Gestor de Activos Fijos". La del Gerente de Área se firma a mano.
+  gestor: { firma: { x: 417, y: 242, w: 97, h: 32 }, nombre: { xStart: 194.9, xEnd: 360.7, y: 253.1 }, tapa: { x: 221, y: 250.7, w: 115, h: 10 } },
 
   // DOCUMENTOS QUE ACOMPAÑAN — checkboxes SI/NO
   denuncia:    { xSi: 177, xNo: 197, y: 353 },
@@ -262,20 +269,31 @@ export async function generarPDF(diagnostico, bajas, fotos, firma, carpeta = Fil
   multi(p1, d.solucion, P1.solucion, font);
   multi(p1, d.observaciones, P1.observaciones, font);
 
-  // Nombre del Responsable en la fila de firmas
   // Nombre centrado en su línea; si es muy largo se reduce la letra para que quepa
-  const lineaNombre = P1.firmaResponsableNombre;
-  const anchoNombre = font.widthOfTextAtSize(s(d.nombre), FS_SM);
-  const tamNombre   = FS_SM * Math.min(1, (lineaNombre.xEnd - lineaNombre.xStart - 4) / (anchoNombre || 1));
-  txtC(p1, d.nombre, lineaNombre.xStart, lineaNombre.xEnd, lineaNombre.y, font, tamNombre);
-
-  // Imagen de firma digital
-  if (firma) {
+  const escribirNombre = (page, nombre, linea) => {
+    const ancho = font.widthOfTextAtSize(s(nombre), FS_SM);
+    txtC(page, nombre, linea.xStart, linea.xEnd, linea.y, font, FS_SM * Math.min(1, (linea.xEnd - linea.xStart - 4) / (ancho || 1)));
+  };
+  const firmar = async (page, imagen, casilla) => {
+    if (!imagen) return;
     try {
-      await dibujarFirma(pdfDoc, p1, b64ToBytes(firma), P1.firmaCasilla);
+      await dibujarFirma(pdfDoc, page, b64ToBytes(imagen), casilla);
     } catch (e) {
       console.warn('[PdfService] No se pudo embeber firma:', e.message);
     }
+  };
+
+  escribirNombre(p1, d.nombre, P1.firmaResponsableNombre);
+  await firmar(p1, firma, P1.firmaCasilla);
+
+  // El Gestor de Activos Fijos aparece en las dos hojas: firma una vez y sale en ambas
+  for (const [page, quien, lugar] of [[p1, 'evaluador', P1.evaluador], [p1, 'gestor', P1.gestor], [p2, 'gestor', P2.gestor]]) {
+    const otro = nombreDistinto(b, quien);
+    if (otro) {
+      page.drawRectangle({ x: lugar.tapa.x, y: lugar.tapa.y, width: lugar.tapa.w, height: lugar.tapa.h, color: WHITE });
+      escribirNombre(page, otro, lugar.nombre);
+    }
+    await firmar(page, firmasDe(b)[quien], lugar.firma);
   }
 
   // ── Página 2: BAJAS ───────────────────────────────────────────────────────

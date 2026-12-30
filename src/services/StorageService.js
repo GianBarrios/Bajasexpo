@@ -2,6 +2,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { supabase } from './SupabaseService';
 import { WEB_API_URL } from '../config';
 import { sanitizarObjeto } from '../utils/sanitizar';
+import { limpiarBaja } from '../utils/firmasBaja';
 import {
   agregarAColaOffline,
   obtenerBajasOffline,
@@ -203,7 +204,7 @@ export async function guardarRegistro(diagnostico, bajas, fotos, archivos, firma
   if (!user) throw new Error('No autenticado');
 
   diagnostico = sanitizarObjeto(diagnostico);
-  bajas       = sanitizarObjeto(bajas);
+  bajas       = limpiarBaja(bajas, sanitizarObjeto);
 
   // 1. Copiar fotos a ubicación permanente local (siempre, no requiere internet)
   const localId = Date.now().toString();
@@ -396,7 +397,7 @@ export async function resubirFotos(registro) {
  */
 export async function actualizarRegistro(id, diagnostico, bajas, fotos, firma) {
   diagnostico = sanitizarObjeto(diagnostico);
-  bajas       = sanitizarObjeto(bajas);
+  bajas       = limpiarBaja(bajas, sanitizarObjeto);
 
   const fotosGuardadas = {
     foto1: fotos?.foto1 ? { uri: fotos.foto1.uri || null, driveId: fotos.foto1.driveId || null } : null,
